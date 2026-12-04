@@ -352,7 +352,6 @@ body[data-view="subapp"] .tb-sub{display:block}
       <div class="navsub" id="navSub" hidden>
         <button type="button" data-sub="ac" class="on">Maintenance AC</button>
         <button type="button" data-sub="pool">Maintenance Pool</button>
-        <button type="button" data-sub="mep">MEP TKU</button>
         <button type="button" data-sub="peppers">Maintenance Pappers</button>
       </div>
     </div>
@@ -1751,7 +1750,7 @@ function refreshAvatar(){
   if(CLOUD.user){t.textContent=String((CLOUD.user.email||'?')[0]||'?').toUpperCase();a.classList.add('on')}
   else{t.textContent='OJ';a.classList.remove('on')}
 }
-const SUBAPPS={ac:{name:'Laporan Maintenance AC',file:''},pool:{name:'Laporan maintenance Pool',short:'Maintenance Pool',file:'laporan-pool.html'},mep:{name:'Laporan MEP TKU',short:'MEP TKU',file:'laporan-mep-tku.html'},peppers:{name:'Laporan Maintenance Pappers',short:'Maintenance Pappers',file:'laporan-peppers.html'}};
+const SUBAPPS={ac:{name:'Laporan Maintenance AC',file:''},pool:{name:'Laporan maintenance Pool',short:'Maintenance Pool',file:'laporan-pool.html'},peppers:{name:'Laporan Maintenance Pappers',short:'Maintenance Pappers',file:'laporan-peppers.html'}};
 function openSubApp(key){
   const a=SUBAPPS[key];if(!a)return;
   if(key==='ac'){setView('laporan');return}
