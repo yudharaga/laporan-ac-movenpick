@@ -229,6 +229,19 @@ textarea{min-height:64px;resize:vertical}
 .prog{height:8px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:10px 0 4px}
 .prog>div{height:100%;background:var(--after);width:0%}
 input[type=email],input[type=password]{width:100%;border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:10px 11px;min-height:44px}
+
+@media (min-width:900px){
+  body>.wrap{max-width:1140px;padding:28px 28px 170px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:22px;align-items:start}
+  body>.wrap>.kop,body>.wrap>.kop-rule,body>.wrap>header.top,body>.wrap>.due,body>.wrap>.cloudbar,body>.wrap>.warn,body>.wrap>#pepBox{grid-column:1/-1}
+  body>.wrap>section.panel{grid-column:1}
+  body>.wrap>#forkBar{grid-column:2}
+  body>.wrap>#units{grid-column:2}
+  .bar-in{max-width:1140px}
+  .bg-logo img{width:min(46vw,680px)}
+  .top h1{font-size:2.1rem}
+  .kop img{max-width:280px}
+  .overlay .wrap{max-width:1140px}
+}
 </style>
 </head>
 <body>
