@@ -246,7 +246,7 @@ input[type=email],input[type=password]{width:100%;border:1px solid var(--line);b
 .mainnav{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 14px;background:var(--card)}
 .mainnav button{border:0;background:var(--soft);padding:10px;font-weight:600;cursor:pointer;min-height:44px;color:var(--muted)}
 .mainnav button+button{border-left:1px solid var(--line)}
-.mainnav button.on{background:var(--ink);color:var(--card)}
+.mainnav button.on{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff}
 #view-dashboard,#view-setting{display:none}
 body[data-view="dashboard"] #view-dashboard{display:block}
 body[data-view="setting"] #view-setting{display:block}
@@ -259,9 +259,21 @@ body[data-view="dashboard"]>.wrap,body[data-view="setting"]>.wrap{padding-bottom
 .dashcard{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}
 .dashcard>span{display:block;font-size:.82rem;color:var(--muted);font-weight:500}
 .dashcard>b{display:block;font-family:"Archivo Narrow",sans-serif;font-size:1.7rem;font-weight:700;margin:4px 0 8px}
+.dashcard.hero{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(135deg,#1d4ed8,#0ea5e9);border-color:transparent;color:#fff}
+.dashcard.hero>span,.hero-txt>span{color:rgba(255,255,255,.85)}
+.hero-txt b small{font-size:1rem;font-weight:600;opacity:.85}
+.hero-txt .dashpct{color:#fff}
+.ring{position:relative;width:104px;height:104px;flex-shrink:0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:rgba(255,255,255,.28);stroke-width:10}
+.ring-fg{fill:none;stroke:#fff;stroke-width:10;stroke-linecap:round;stroke-dasharray:326.7;stroke-dashoffset:326.7;transition:stroke-dashoffset .6s ease}
+.ring>span{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:1.25rem}
 .dashpct{font-size:.85rem;font-weight:600;color:var(--after)}
 .dashtech{margin-top:6px;font-weight:600;line-height:1.5}
 .dashtech small{display:block;color:var(--muted);font-weight:500}
+.tchip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 4px;margin:3px 6px 3px 0;font-weight:600}
+.tchip i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-style:normal;font-weight:700}
+.tchip small{color:var(--muted);font-weight:500}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
 .setrow:first-of-type{border-top:0}
 .setrow b{display:block;font-size:1rem}
@@ -335,11 +347,16 @@ body[data-view="dashboard"]>.wrap,body[data-view="setting"]>.wrap{padding-bottom
     <h2 class="vh">Dashboard</h2>
     <p class="minfo" id="dashMonth">—</p>
     <div class="dashgrid">
-      <div class="dashcard">
-        <span>Unit selesai bulan ini</span>
-        <b><span id="dashDone">0</span> / 60 unit</b>
-        <div class="prog"><div id="dashBar"></div></div>
-        <span class="dashpct" id="dashPct">0% dari target</span>
+      <div class="dashcard hero">
+        <div class="hero-txt">
+          <span>Unit selesai bulan ini</span>
+          <b><span id="dashDone">0</span> <small>/ 60 unit</small></b>
+          <span class="dashpct" id="dashPct">0% dari target</span>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="52"></circle><circle class="ring-fg" id="dashRing" cx="60" cy="60" r="52"></circle></svg>
+          <span id="dashRingPct">0%</span>
+        </div>
       </div>
       <div class="dashcard">
         <span>Teknisi hari ini</span>
@@ -1594,13 +1611,14 @@ async function renderDash(){
   const pct=Math.min(100,Math.round(done/TARGET_BULAN*100));
   $('#dashMonth').textContent=monthName(m)+' • '+month.length+' laporan • target '+TARGET_BULAN+' unit';
   $('#dashDone').textContent=done;
-  $('#dashBar').style.width=pct+'%';
+  $('#dashRing').style.strokeDashoffset=(326.7*(1-pct/100)).toFixed(1);
+  $('#dashRingPct').textContent=pct+'%';
   $('#dashPct').textContent=pct+'% dari target';
   const rooms=month.slice().sort((a,b)=>(b.tanggal||'').localeCompare(a.tanggal||'')||String(b.kamar).localeCompare(String(a.kamar),'id',{numeric:true}));
   $('#dashRooms').innerHTML=rooms.length?rooms.map(r=>'<div><b>'+esc(String(r.kamar||'—'))+'</b><span>'+esc(r.hotel||'')+'</span><span>'+fmtTgl(r.tanggal||'')+'</span></div>').join(''):'<div><b>—</b><span>Belum ada room selesai bulan ini.</span><span></span></div>';
   const tech=new Map();
   ALL.filter(r=>(r.tanggal||'')===t).forEach(r=>(r.staff||[]).forEach(s=>{const n=(s.nama||'').trim();if(n&&!tech.has(n))tech.set(n,s.jabatan||'Teknisi')}));
-  $('#dashTech').innerHTML=tech.size?[...tech.entries()].map(([n,j])=>esc(n)+' <small>'+esc(j)+'</small>').join('<br>'):'Belum ada laporan hari ini.';
+  $('#dashTech').innerHTML=tech.size?[...tech.entries()].map(([n,j])=>'<span class="tchip"><i>'+esc(n.trim()[0].toUpperCase())+'</i>'+esc(n)+' <small>'+esc(j)+'</small></span>').join(''):'Belum ada laporan hari ini.';
 }
 function setView(v){
   document.body.dataset.view=v;
