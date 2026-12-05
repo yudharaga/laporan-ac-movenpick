@@ -138,6 +138,12 @@ nav.bot button.on svg{stroke:var(--aqua)}
 .spin{width:34px;height:34px;border:4px solid #cfe;border-top-color:var(--aqua);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hide{display:none!important}
+/* tanda tangan digital */
+.sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.sig-grid{grid-template-columns:1fr}}
+.sigpad{display:block;width:100%;height:120px;background:#fff;border:1.5px solid var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
+.sig-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.sig-name{font-weight:700;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -193,6 +199,23 @@ nav.bot button.on svg{stroke:var(--aqua)}
         <div class="seg full mb" id="segAir"><button data-v="jernih" data-c="ok">Jernih</button><button data-v="keruh" data-c="bad">Keruh</button><button data-v="tindak" data-c="w">Perlu tindak lanjut</button></div>
         <div class="mb"><label class="f">Bahan kimia yang ditambahkan</label><input class="in" id="fKimia" placeholder="Mis. Kaporit 2 kg, pH minus 0,5 kg"></div>
         <div><label class="f">Catatan / rekomendasi</label><textarea class="in" id="fCatatan" placeholder="Mis. ganti seal pompa, cek panel minggu depan…"></textarea></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-t"><span class="n">6</span>Tanda Tangan</div>
+        <div class="note" style="margin-bottom:10px">Opsional — gambar dengan jari di kotak putih. Tanda tangan ikut tersimpan, tersinkron ke cloud, dan muncul di PDF.</div>
+        <div class="sig-grid">
+          <div>
+            <label class="f">Tanda tangan teknisi</label>
+            <canvas class="sigpad" id="sigTek" width="600" height="200" aria-label="Tanda tangan teknisi"></canvas>
+            <div class="sig-row"><span class="sig-name" id="sigTekName">—</span><button type="button" class="btn gh sm" id="sigTekClear">Hapus</button></div>
+          </div>
+          <div>
+            <label class="f">Tanda tangan pengawas (opsional)</label>
+            <canvas class="sigpad" id="sigSup" width="600" height="200" aria-label="Tanda tangan pengawas"></canvas>
+            <div class="sig-row"><span class="sig-name" id="sigSupName">—</span><button type="button" class="btn gh sm" id="sigSupClear">Hapus</button></div>
+          </div>
+        </div>
       </div>
 
       <button class="btn aq blk mb" id="btnSavePdf">⬇ Simpan & Unduh PDF</button>
@@ -509,7 +532,7 @@ async function processPhoto(file,label){
 let form,showAllTek=false;
 function newForm(){
   const last=lsGet(LS_LAST,{});
-  return{id:null,propId:last.propId||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',photos:{},
+  return{id:null,propId:last.propId||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',sig:'',sigSup:'',photos:{},
     kit:{ph:{b:'',a:''},fc:{b:'',a:''},ta:{b:'',a:''}},cek:CEK.map(()=>({done:'',note:''})),
     alat:Object.fromEntries(ALAT.map(a=>[a.k,{v:'',note:''}])),air:'',kimia:'',catatan:''};
 }
@@ -530,6 +553,7 @@ function renderTekChips(){
   $('#tekChips').innerHTML=!all.length?'<div class="note">Belum ada teknisi.</div>':(shown.length?shown.map(chip).join(''):'<div class="note">Belum ada teknisi in-charge di property ini.</div>');
   const mb=$('#tekMore');const hiddenOthers=others.filter(t=>!form.tekIds.includes(t.id)).length;
   if(others.length&&(showAllTek||hiddenOthers)){mb.classList.remove('hide');mb.textContent=showAllTek?'Sembunyikan teknisi dari property lain':`+ Teknisi bantuan dari property lain (${hiddenOthers})`}else mb.classList.add('hide');
+  const tn=$('#sigTekName');if(tn)tn.textContent=(form.tekIds||[]).map(id=>(tekById(id)||{}).nama).filter(Boolean).join(', ')||'Teknisi';
 }
 function renderPhotos(){
   $('#phGrid').innerHTML=PHOTOS.map(p=>{const v=form.photos[p.k];
@@ -563,7 +587,22 @@ function renderForm(){
   renderPhotos();renderKit();renderCek();renderAlat();
   renderSeg('segAir',form.air);$('#fKimia').value=form.kimia||'';$('#fCatatan').value=form.catatan||'';
   $('#btnSave').textContent=form.id?'Simpan Perubahan':'Simpan Laporan';$('#btnSavePdf').textContent=form.id?'⬇ Simpan Perubahan & Unduh PDF':'⬇ Simpan & Unduh PDF';
+  paintPoolSigs();
 }
+/* ---------- tanda tangan digital (canvas, gambar pakai jari/mouse) ---------- */
+function sigBlank(cv){const c=cv.getContext('2d');c.fillStyle='#ffffff';c.fillRect(0,0,cv.width,cv.height)}
+function sigPaint(cv,data){sigBlank(cv);if(!data)return;const im=new Image();im.onload=()=>{cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height)};im.src=data}
+function sigBindPool(cv,key,clearBtn){if(!cv)return;const ctx=cv.getContext('2d');let drawing=false,last=null;
+  const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}drawing=true;last=pos(e)});
+  cv.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=pos(e);ctx.strokeStyle='#15202a';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p});
+  const done=()=>{if(!drawing)return;drawing=false;form[key]=cv.toDataURL('image/jpeg',0.85)};
+  cv.addEventListener('pointerup',done);cv.addEventListener('pointercancel',done);
+  if(clearBtn)clearBtn.addEventListener('click',()=>{form[key]='';sigBlank(cv)})}
+function paintPoolSigs(){const t=$('#sigTek'),s=$('#sigSup');if(!t||!s)return;
+  sigPaint(t,form.sig||'');sigPaint(s,form.sigSup||'');
+  const tn=$('#sigTekName');if(tn)tn.textContent=(form.tekIds||[]).map(id=>(tekById(id)||{}).nama).filter(Boolean).join(', ')||'Teknisi';
+  const sn=$('#sigSupName');if(sn)sn.textContent=(form.pengawas||'').trim()||'Pengawas'}
 let curPh=null;
 function bindForm(){
   $('#goMaster').onclick=()=>show('master');
@@ -575,7 +614,7 @@ function bindForm(){
   $('#tekMore').onclick=()=>{showAllTek=!showAllTek;renderTekChips()};
   $('#fTgl').onchange=e=>form.tgl=e.target.value;
   $('#fJam').onchange=e=>form.jam=e.target.value;
-  $('#fPengawas').oninput=e=>form.pengawas=e.target.value;
+  $('#fPengawas').oninput=e=>{form.pengawas=e.target.value;const sn=$('#sigSupName');if(sn)sn.textContent=(form.pengawas||'').trim()||'Pengawas'};
   $('#fKimia').oninput=e=>form.kimia=e.target.value;
   $('#fCatatan').oninput=e=>form.catatan=e.target.value;
   $('#kitBody').addEventListener('input',e=>{const t=e.target;if(!t.dataset.kit)return;form.kit[t.dataset.kit][t.dataset.w]=t.value;t.className='in '+kitStat(t.dataset.kit,t.value)});
@@ -602,6 +641,7 @@ function bindForm(){
     try{form.photos[curPh]=await processPhoto(f,PHOTOS.find(p=>p.k===curPh).t);renderPhotos()}catch(err){toast('Foto gagal diproses')}finally{busy(false)}};
   $('#camPick').onchange=onPick;$('#galPick').onchange=onPick;
   $('#btnReset').onclick=async()=>{if(await confirmBox('Kosongkan form?','Semua isian yang belum disimpan akan hilang.','Kosongkan',true)){form=newForm();form.tekIds=[];renderForm()}};
+  sigBindPool($('#sigTek'),'sig',$('#sigTekClear'));sigBindPool($('#sigSup'),'sigSup',$('#sigSupClear'));
   $('#btnSave').onclick=()=>submitForm(false);
   $('#btnSavePdf').onclick=()=>submitForm(true);
 }
@@ -651,7 +691,7 @@ function renderList(){
     return`<div class="card rep"><div class="th" data-open="${esc(r.id)}" style="${ph?`background-image:url('${ph.data}')`:''}"></div>
     <div class="m" data-open="${esc(r.id)}"><div class="p">${esc(r.propNama)}</div><div class="s">${fmtTgl(r.tgl)} · ${esc(r.jam||'')}</div><div class="s">${esc(r.tekNama)}</div>
     ${r.air?`<span class="chip ${r.air==='jernih'?'ok':'bad'}">Air: ${AIR[r.air]}</span>`:''}${n?`<span class="chip bad">${n} temuan</span>`:'<span class="chip ok">Semua normal</span>'}</div>
-    <button class="pdfb" data-pdf="${esc(r.id)}" aria-label="Download PDF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>PDF</button></div>`}).join('');
+    <button class="pdfb" data-pdf="${esc(r.id)}" aria-label="Download PDF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>PDF</button><button class="pdfb" data-share="${esc(r.id)}" aria-label="Bagikan WA" style="color:var(--ok)">WA</button></div>`}).join('');
 }
 
 /* ================= DETAIL ================= */
@@ -667,7 +707,7 @@ function renderDetail(){
   v.innerHTML=`
   <div class="row mb"><button class="btn gh sm" id="dBack">← Kembali</button><span class="sp"></span><span class="chip" style="margin:0">${esc(r.no||'')}</span></div>
   ${justSaved===r.id?`<div class="card" style="background:var(--ok-l);border-color:#9fd9c6;color:#0d5e4c;font-weight:600">✓ Laporan tersimpan. Unduh PDF-nya sekarang lewat tombol di bawah.</div>`:''}
-  <div class="row mb"><button class="btn aq sp" id="dPdf">⬇ Download PDF</button>${canShare()?'<button class="btn gh" id="dShare">Bagikan</button>':''}</div>
+  <div class="row mb"><button class="btn aq sp" id="dPdf">⬇ Download PDF</button><button class="btn gh" id="dShare">Bagikan WA</button></div>
   <div class="card"><div class="kv">
     <div class="k">Proyek / Lokasi</div><div><b>${esc(r.propNama)}</b>${r.propAlamat?`<div class="note">${esc(r.propAlamat)}</div>`:''}</div>
     <div class="k">Teknisi</div><div>${esc(r.tekNama||'-')}</div>
@@ -683,6 +723,10 @@ function renderDetail(){
     <div class="k">Bahan kimia</div><div>${esc(r.kimia||'-')}</div>
     <div class="k">Catatan</div><div style="white-space:pre-wrap">${esc(r.catatan||'-')}</div>
   </div></div>
+  ${(r.sig||r.sigSup)?`<div class="card"><div class="sec-t"><span class="n">6</span>Tanda Tangan</div><div class="kv">
+    <div class="k">Teknisi</div><div>${r.sig?`<img src="${r.sig}" alt="Tanda tangan teknisi" style="max-width:190px;background:#fff;border:1px solid var(--line);border-radius:8px">`:''}<div>${esc(r.tekNama||'-')}</div></div>
+    <div class="k">Pengawas</div><div>${r.sigSup?`<img src="${r.sigSup}" alt="Tanda tangan pengawas" style="max-width:190px;background:#fff;border:1px solid var(--line);border-radius:8px">`:''}<div>${esc(r.pengawas||'-')}</div></div>
+  </div></div>`:''}
   <div class="row"><button class="btn gh sp" id="dEdit">Edit</button><button class="btn dn sp" id="dDel">Hapus</button></div>`;
   justSaved=null;
   $('#dBack').onclick=()=>show('list');
@@ -806,6 +850,17 @@ function buildPdf(r){
   box('Catatan / rekomendasi',r.catatan,14);
   y+=5;ensure(8);
   d.split('Catatan: Isi dengan hasil test kit aktual. Rentang acuan bersifat umum dan perlu disesuaikan dengan standar fasilitas.',CW,7.3,false).forEach(l=>{d.text(l,M,y,{size:7.3,color:MUTE});y+=3.4});
+  secT('6. TANDA TANGAN');
+  ensure(36);
+  const half=(CW-10)/2;
+  const sigCol=(x,img,nama,role)=>{d.text(role,x,y+4,{bold:1,size:8.5,color:MUTE});
+    if(img){if(!d.image(img,x,y+8,52,17))d.text('(tanda tangan tidak didukung)',x,y+16,{size:8,color:MUTE})}
+    else{d.stroke(LINE);d.line(x,y+20,x+52,y+20)}
+    d.text(String(nama||'(belum ditandatangani)').slice(0,42),x,y+26,{bold:1,size:9.5,color:INK});
+    d.text(fmtTgl(r.tgl)||'',x,y+31,{size:8.5,color:MUTE})};
+  sigCol(M,r.sig,r.tekNama||'','Teknisi / Pelaksana');
+  sigCol(M+half+10,r.sigSup,r.pengawas||'','Pengawas / Owner');
+  y+=36;
   const n=d.pages.length;d.pages.forEach((ops,i)=>{d.ops=ops;d.stroke(LINE);d.line(M,288,W-M,288);d.text((r.no||'')+(r.propNama?'  •  '+r.propNama:''),M,292,{size:7,color:MUTE});d.text('Halaman '+(i+1)+' dari '+n,W-M,292,{size:7,color:MUTE,align:'right'})});
   return d.output();
 }
@@ -813,7 +868,18 @@ const pdfName=r=>('Laporan Kolam '+(r.propNama||'')+' '+(r.tgl||'')+' '+(r.no||'
 function saveFile(filename,blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 function canShare(){try{return!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(e){return false}}
 function downloadPdf(r){busy(true,'Membuat PDF…');setTimeout(()=>{try{const b=buildPdf(r);busy(false);saveFile(pdfName(r),b);toast('PDF diunduh — cek folder Download')}catch(e){busy(false);toast('PDF gagal dibuat: '+(e.message||e))}},30)}
-async function sharePdf(r){try{busy(true,'Membuat PDF…');const b=buildPdf(r);busy(false);await navigator.share({files:[new File([b],pdfName(r),{type:'application/pdf'})],title:pdfName(r)})}catch(e){busy(false);if(e&&e.name!=='AbortError')toast('Gagal membagikan, gunakan Download PDF')}}
+async function sharePdf(r){
+  const txt='Laporan Maintenance Kolam Renang — '+(r.propNama||'')+', '+fmtTgl(r.tgl)+', Teknisi: '+(r.tekNama||'-')+'.';
+  try{busy(true,'Membuat PDF…');const b=buildPdf(r);busy(false);
+    const file=new File([b],pdfName(r),{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:pdfName(r),text:txt});toast('Dibagikan — pilih WhatsApp');return}
+      catch(e){if(e&&e.name==='AbortError')return}
+    }
+    saveFile(pdfName(r),b);
+    window.open('https://wa.me/?text='+encodeURIComponent(txt+' PDF sudah diunduh — silakan lampirkan file PDF yang baru diunduh.'),'_blank');
+    toast('PDF diunduh — buka WhatsApp lalu lampirkan file PDF-nya');
+  }catch(e){busy(false);if(e&&e.name!=='AbortError')toast('Gagal membagikan, gunakan Download PDF')}}
 function exportCsv(){
   const L=filtered();if(!L.length){toast('Tidak ada data');return}
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -1014,7 +1080,7 @@ function show(v){
 $$('nav.bot button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 ['lfProp','lfTek','lfBulan'].forEach(id=>$('#'+id).onchange=renderList);
 $('#btnCsv').onclick=exportCsv;
-$('#repList').onclick=e=>{const p=e.target.closest('[data-pdf]');if(p){const r=S.reports.find(x=>x.id===p.dataset.pdf);if(r)downloadPdf(r);return}const c=e.target.closest('[data-open]');if(c)openDetail(c.dataset.open)};
+$('#repList').onclick=e=>{const sh=e.target.closest('[data-share]');if(sh){const r=S.reports.find(x=>x.id===sh.dataset.share);if(r)sharePdf(r);return}const p=e.target.closest('[data-pdf]');if(p){const r=S.reports.find(x=>x.id===p.dataset.pdf);if(r)downloadPdf(r);return}const c=e.target.closest('[data-open]');if(c)openDetail(c.dataset.open)};
 
 form=newForm();bindForm();poolInitCloud();
 loadAll().then(()=>show('form')).catch(()=>{S.master=S.master||emptyMaster();show('form')});
