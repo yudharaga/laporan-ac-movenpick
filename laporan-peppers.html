@@ -17,9 +17,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 :root{
-  --bg:#EEF1F3; --card:#FFFFFF; --ink:#15202A; --muted:#5A6774; --line:#D3DAE0; --soft:#F5F7F9;
+  --bg:#F2EEE7; --card:#FFFFFF; --ink:#15202A; --muted:#5A6774; --line:#D3DAE0; --soft:#F5F7F9;
   --before:#9A5B12; --before-bg:#FBF1E3; --after:#0A6A93; --after-bg:#E3F1F8;
   --good:#2C7A4C; --good-bg:#E4F3EA; --dirty:#8A6200; --dirty-bg:#FBF0CC; --bad:#B4471A; --bad-bg:#FBE9E1;
   --focus:#0A6A93;
@@ -37,7 +41,7 @@
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);background-image:linear-gradient(180deg,rgba(154,91,18,.10),rgba(154,91,18,0) 260px);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit;color:inherit}
 html{-webkit-tap-highlight-color:transparent}
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:max(16px,1em)!important}}
@@ -46,6 +50,7 @@ input[type=date],input[type=time],input[type=month]{-webkit-appearance:none;appe
 .iostip.show{display:flex}.iostip p{margin:0;flex:1}.iostip button{border:0;background:transparent;font-size:1.2rem;color:var(--muted);cursor:pointer;min-width:32px;min-height:32px}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .wrap{max-width:720px;margin:0 auto;padding:16px 14px 150px}
+.cloudpill{display:inline-flex;align-items:center;font-size:.78rem;font-weight:600;color:var(--muted);border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 10px;white-space:nowrap}
 .chk{display:flex;align-items:center;gap:10px;margin:12px 0 4px;min-height:40px;font-weight:500}
 .chk input{width:20px;height:20px;accent-color:var(--after)}
 .minfo{color:var(--muted);font-size:.88rem;margin:4px 0 12px}
@@ -259,7 +264,7 @@ textarea{min-height:64px;resize:vertical}
       <h1 id="appTitle">Maintenance AC Peppers Seminyak</h1>
       <p>AC Split dan Cassette, data sebelum dan sesudah per unit</p>
     </div>
-    <div class="topbtns"><button class="btn" id="openMaster">Master data</button><button class="btn" id="openSched">Jadwal</button><button class="btn" id="openList">Laporan tersimpan</button></div>
+    <div class="topbtns"><button class="btn" id="openMaster">Master data</button><button class="btn" id="openSched">Jadwal</button><button class="btn" id="openList">Laporan tersimpan</button><span class="cloudpill" id="cloudPill">☁ Belum login</span></div>
   </header>
   <div class="due" id="dueBanner" role="status"><p id="dueText"></p><button class="btn" id="dueBtn">Lihat jadwal</button></div>
 
@@ -450,7 +455,7 @@ let saveT=null;
 function queueSave(){setStatus('Menyimpan…');clearTimeout(saveT);saveT=setTimeout(saveNow,500)}
 async function saveNow(){clearTimeout(saveT);if(!hasData(R)){setStatus('Belum ada perubahan');return}
   R.updated=Date.now();savePrefs();
-  try{const snap=JSON.parse(JSON.stringify(R));await dbPut(snap);ALL=ALL.filter(x=>x.id!==snap.id).concat(snap);refreshDue();const tm=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  try{const snap=JSON.parse(JSON.stringify(R));await dbPut(snap);pcCloudSyncReport(snap);ALL=ALL.filter(x=>x.id!==snap.id).concat(snap);refreshDue();const tm=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
     setStatus(storeOK?'Tersimpan '+tm:'Tersimpan sementara '+tm+' - simpan file data sebelum menutup')}
   catch(e){setStatus('Gagal menyimpan: memori perangkat mungkin penuh')}}
 function setStatus(t){$('#status').textContent=t}
@@ -920,7 +925,7 @@ async function renderList(){const box=$('#listBox');await loadAll();const all=AL
 $('#listBox').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.open){const r=await dbGet(b.dataset.open);if(r){R=r;Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits();savePrefs();setStatus('Laporan dibuka');$('#list').classList.remove('open');scrollTo(0,0)}}
   if(b.dataset.del){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Yakin?';return}
-    await dbDel(b.dataset.del);if(b.dataset.del===R.id){R=newReport();renderHeader();renderUnits();setStatus('Belum ada perubahan')}renderList();toast('Laporan dihapus')}});
+    await dbDel(b.dataset.del);pcCloudMarkDeleted(b.dataset.del);if(b.dataset.del===R.id){R=newReport();renderHeader();renderUnits();setStatus('Belum ada perubahan')}renderList();toast('Laporan dihapus')}});
 $('#newRep').onclick=async()=>{await saveNow();R=newReport();Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits();setStatus('Laporan baru');scrollTo(0,0)};
 function fdate(s){if(!s)return'';const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
 
@@ -1006,7 +1011,7 @@ $('#pdfBtn').onclick=async()=>{
   const btn=$('#pdfBtn');btn.disabled=true;btn.textContent='Menyiapkan…';
   try{await saveNow();
     const blob=makePdf(R);const name=`Laporan AC ${R.kamar.trim()} ${R.tanggal||''}`.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'.pdf';
-    await saveBlob(blob,name)}
+     await saveBlob(blob,name);pcUploadPdfBlob(R,blob)}
   catch(e){toast('PDF gagal dibuat: '+(e.message||e))}
   finally{btn.disabled=false;btn.textContent='Unduh PDF'}};
 
@@ -1265,6 +1270,203 @@ function buildPdf(list,opt){
   return doc.output('blob');
 }
 
+/* ================= CLOUD — Peppers (Firebase + Supabase, proyek sama dgn main app) =================
+   Satu login dgn main app (sesi Firebase/Supabase dipakai bersama, origin sama).
+   Firestore: koleksi peppers_reports. Supabase: peppers/pdfs/<id>.pdf + peppers/backups/YYYY-MM-DD.json.
+   Foto base64 TIDAK pernah naik: hanya ada di HP & di dalam PDF. Tanpa login, semua tetap lokal.
+   PDF diunggah lewat antrean (debounce 15 dtk setelah simpan terakhir) supaya autosave tidak
+   membangun PDF berkali-kali; PDF yang diunduh lewat tombol "Unduh PDF" langsung diunggah. */
+const PC_FIREBASE_CONFIG = { apiKey: "AIzaSyBTX5HcN--v-LKVjTKaukTBYiyE2YnT8ps", authDomain: "laporan-ac-movenpick.firebaseapp.com", projectId: "laporan-ac-movenpick", storageBucket: "laporan-ac-movenpick.firebasestorage.app", messagingSenderId: "949443782856", appId: "1:949443782856:web:a679b1da44184bfadeddfd" };
+const PC_SUPABASE_CONFIG = { url: "https://hdadjbhwzbycldftniqd.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhkYWRqYmh3emJ5Y2xkZnRuaXFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzc4NjcsImV4cCI6MjExMTkxMzg2N30.7ZOMYG9bwOppdWir0s6uvH7utfWW49hEnCQ0NoYJAMI", bucket: "laporan-ac" };
+const PC_PHOTO_PLACEHOLDER='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const PC_LAST_BAK_KEY='peppers-last-backup';
+const PC_PDF_QUEUE_KEY='peppers-pending-pdfs';
+const PC_PDF_VER_KEY='peppers-pdf-versions';
+const PC={configured:false,user:null,db:null,auth:null,sb:null,sbUser:null,lastSync:0,syncing:false,pending:new Set(),backupBusy:false,pdfState:'unknown',lastPdfAt:0};
+const pcCloudConfigured=()=>!Object.values(PC_FIREBASE_CONFIG).some(v=>!v||/^__.*__$/.test(String(v)));
+const pcCloudReady=()=>PC.configured&&!!PC.user;
+const pcSbReady=()=>!!PC.sb&&!!PC.sbUser;
+function pcCloudSetStatus(t){const p=$('#cloudPill');if(p)p.textContent=t;const s=$('#status');if(s&&/^☁/.test(t))s.textContent=t}
+function pcInitCloud(){
+  if(!pcCloudConfigured()){pcCloudSetStatus('☁ Cloud belum dikonfigurasi');return}
+  if(typeof firebase==='undefined'){pcCloudSetStatus('☁ Firebase gagal dimuat');return}
+  try{
+    if(!firebase.apps||!firebase.apps.length)firebase.initializeApp(PC_FIREBASE_CONFIG);
+    PC.db=firebase.firestore();PC.auth=firebase.auth();
+    if(typeof supabase!=='undefined'&&window.supabase&&window.supabase.createClient){
+      try{PC.sb=window.supabase.createClient(PC_SUPABASE_CONFIG.url,PC_SUPABASE_CONFIG.anonKey)}catch(e){PC.sb=null}
+    }
+    PC.configured=true;
+    pcCloudSetStatus('☁ Menghubungkan…');
+    if(PC.sb){
+      PC.sb.auth.getSession().then(({data})=>{PC.sbUser=(data&&data.session&&data.session.user)||null;if(PC.sbUser&&PC.user){pcMaybeDailyBackup();pcRetryPendingPdfs()}}).catch(()=>{});
+      PC.sb.auth.onAuthStateChange((_ev,session)=>{PC.sbUser=(session&&session.user)||null;if(PC.sbUser&&PC.user){pcMaybeDailyBackup();pcRetryPendingPdfs()}});
+    }
+    PC.auth.onAuthStateChanged(async u=>{
+      PC.user=u||null;
+      if(u){pcCloudSetStatus('☁ Menghubungkan…');await pcCloudSyncFrom();pcMaybeDailyBackup();pcRetryPendingPdfs()}
+      else pcCloudSetStatus('☁ Belum login — data hanya di HP');
+    });
+  }catch(e){pcCloudSetStatus('☁ Cloud gagal diaktifkan')}
+}
+function pcStripPhotos(o){
+  if(!o||typeof o!=='object')return;
+  if(Array.isArray(o)){o.forEach(pcStripPhotos);return}
+  Object.keys(o).forEach(k=>{
+    const v=o[k];
+    if(k==='src'&&typeof v==='string'&&/^data:/.test(v)){delete o[k];return}
+    if(k==='src'&&typeof v==='string'&&/^https?:/.test(v)){o.url=v;delete o[k];return}
+    if(v&&typeof v==='object')pcStripPhotos(v);
+  });
+}
+function pcCloudDoc(r){const c=JSON.parse(JSON.stringify(r));pcStripPhotos(c);return c}
+function pcResolvePhotos(cr){
+  const r=JSON.parse(JSON.stringify(cr));delete r.deleted;
+  const fixArr=a=>{if(!Array.isArray(a))return;a.forEach(ph=>{if(!ph||typeof ph!=='object')return;if(ph.url){ph.src=ph.url;delete ph.url}else if(!ph.src)ph.src=PC_PHOTO_PLACEHOLDER})};
+  (r.units||[]).forEach(u=>{['before','after'].forEach(k=>{const p=u[k];if(!p)return;fixArr(p.photos);fixArr(p.catPhotos)});
+    if(u.cek)fixArr(u.cek.photos);
+    if(u.kom){fixArr(u.kom.photosB);fixArr(u.kom.photosA)}});
+  return r;
+}
+function pcMergePhotos(cr,local){
+  const m=pcResolvePhotos(cr);
+  if(!local)return m;
+  const keep=(cloudArr,localArr)=>{
+    if(!Array.isArray(localArr))return cloudArr;
+    const real=localArr.filter(p=>p&&p.src&&/^data:/.test(p.src));
+    return real.length?localArr:cloudArr;
+  };
+  (m.units||[]).forEach((u,i)=>{
+    const lu=(local.units||[])[i];if(!lu)return;
+    ['before','after'].forEach(k=>{if(!u[k]||!lu[k])return;u[k].photos=keep(u[k].photos,lu[k].photos);u[k].catPhotos=keep(u[k].catPhotos,lu[k].catPhotos)});
+    if(u.cek&&lu.cek)u.cek.photos=keep(u.cek.photos,lu.cek.photos);
+    if(u.kom&&lu.kom){u.kom.photosB=keep(u.kom.photosB,lu.kom.photosB);u.kom.photosA=keep(u.kom.photosA,lu.kom.photosA)}
+  });
+  return m;
+}
+async function pcCloudSyncReport(r){
+  if(!r||!r.id)return false;
+  if(!pcCloudConfigured())return false;
+  if(!pcCloudReady()){PC.pending.add(r.id);pcCloudSetStatus('☁ Tersimpan di HP • menunggu koneksi');return false}
+  if(PC.syncing){PC.pending.add(r.id);return false}
+  PC.syncing=true;
+  try{
+    await PC.db.collection('peppers_reports').doc(r.id).set(pcCloudDoc(r));
+    PC.lastSync=Date.now();
+    pcCloudSetStatus('☁ Tersinkron ✓ '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
+    pcQueuePdf(r.id);pcSchedulePdfRetry();
+    return true;
+  }catch(e){PC.pending.add(r.id);pcCloudSetStatus('☁ Tersimpan di HP • menunggu koneksi');return false}
+  finally{
+    PC.syncing=false;
+    if(PC.pending.size){const nid=[...PC.pending][0];PC.pending.delete(nid);const rr=await dbGet(nid);if(rr)pcCloudSyncReport(rr)}
+  }
+}
+async function pcCloudSyncFrom(){
+  if(!pcCloudReady())return;
+  try{
+    await loadAll();
+    const snap=await PC.db.collection('peppers_reports').get();
+    const cloudMap=new Map();
+    snap.forEach(d=>{const data=d.data();if(data&&data.id)cloudMap.set(data.id,data)});
+    let added=0,upd=0,del=0,rTouched=false;
+    for(const [id,cr] of cloudMap){
+      const local=await dbGet(id);
+      if(cr.deleted){
+        if(local&&(cr.deleted||0)>(local.updated||0)){await dbDel(id);del++;if(R.id===id){R=newReport();rTouched=true}}
+        continue;
+      }
+      if(!local){await dbPut(pcResolvePhotos(cr));added++}
+      else if((cr.updated||0)>(local.updated||0)){await dbPut(pcMergePhotos(cr,local));upd++;if(R.id===id)rTouched=true}
+    }
+    const toPush=[];
+    for(const r of (await dbAll())){const c=cloudMap.get(r.id);if(!c||(r.updated||0)>(c.updated||0))toPush.push(r)}
+    let pushed=0;
+    if(toPush.length){pcCloudSetStatus('☁ Mengunggah '+toPush.length+' laporan ke cloud…');for(const r of toPush){if(await pcCloudSyncReport(r))pushed++}}
+    if(added||upd||del||pushed||rTouched){
+      await loadAll();refreshDue();
+      if(rTouched){const nr=await dbGet(R.id);if(nr){R=nr}Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits()}
+      if($('#list').classList.contains('open'))renderList();
+    }
+    PC.lastSync=Date.now();
+    pcCloudSetStatus('☁ Tersinkron ✓ '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
+    if(added||upd||del||pushed)toast('Cloud: '+added+' baru, '+upd+' diperbarui, '+pushed+' diunggah'+(del?', '+del+' dihapus':'')+'.');
+    pcRetryPendingPdfs();
+  }catch(e){pcCloudSetStatus('☁ Tersimpan di HP • menunggu koneksi')}
+}
+async function pcCloudMarkDeleted(id){
+  if(!pcCloudReady())return;
+  try{await PC.db.collection('peppers_reports').doc(id).set({deleted:Date.now(),updated:Date.now()},{merge:true})}catch(e){}
+  try{if(pcSbReady())await PC.sb.storage.from(PC_SUPABASE_CONFIG.bucket).remove(['peppers/pdfs/'+id+'.pdf'])}catch(e){}
+  pcUnqueuePdf(id);
+}
+const PC_PDF_FLIGHT=new Map();
+function pcPdfQueueLoad(){try{return JSON.parse(localStorage.getItem(PC_PDF_QUEUE_KEY)||'[]')}catch(e){return[]}}
+function pcPdfQueueSave(a){try{localStorage.setItem(PC_PDF_QUEUE_KEY,JSON.stringify(a))}catch(e){}}
+function pcQueuePdf(id){const q=pcPdfQueueLoad();if(!q.includes(id)){q.push(id);pcPdfQueueSave(q)}PC.pdfState='pending'}
+function pcUnqueuePdf(id){pcPdfQueueSave(pcPdfQueueLoad().filter(x=>x!==id))}
+function pcPdfVerLoad(){try{return JSON.parse(localStorage.getItem(PC_PDF_VER_KEY)||'{}')}catch(e){return{}}}
+function pcPdfVerSave(m){try{localStorage.setItem(PC_PDF_VER_KEY,JSON.stringify(m))}catch(e){}}
+let pcPdfTimer=null;
+function pcSchedulePdfRetry(){clearTimeout(pcPdfTimer);pcPdfTimer=setTimeout(()=>{pcRetryPendingPdfs()},15000)}
+async function pcUploadReportPdf(r){
+  if(!r||!r.id)return false;
+  if(PC_PDF_FLIGHT.has(r.id))return PC_PDF_FLIGHT.get(r.id);
+  const p=(async()=>{
+    if(!pcSbReady()){pcQueuePdf(r.id);return false}
+    const vers=pcPdfVerLoad();
+    if(vers[r.id]===(r.updated||0)){pcUnqueuePdf(r.id);return true}
+    let blob=null;
+    try{if(window.jspdf)blob=makePdf(r)}catch(e){blob=null}
+    if(!blob){pcQueuePdf(r.id);return false}
+    return pcUploadPdfBlob(r,blob);
+  })();
+  PC_PDF_FLIGHT.set(r.id,p);
+  try{return await p}finally{PC_PDF_FLIGHT.delete(r.id)}
+}
+async function pcUploadPdfBlob(r,blob){
+  if(!r||!r.id||!blob)return false;
+  if(!pcSbReady()){pcQueuePdf(r.id);return false}
+  try{
+    const {error}=await PC.sb.storage.from(PC_SUPABASE_CONFIG.bucket).upload('peppers/pdfs/'+r.id+'.pdf',blob,{contentType:'application/pdf',upsert:true});
+    if(error)throw error;
+    const vers=pcPdfVerLoad();vers[r.id]=r.updated||0;pcPdfVerSave(vers);pcUnqueuePdf(r.id);
+    PC.lastPdfAt=Date.now();PC.pdfState='ok';
+    return true;
+  }catch(e){pcQueuePdf(r.id);return false}
+}
+async function pcRetryPendingPdfs(){
+  if(!pcSbReady())return;
+  if(!ALL.length){try{await loadAll()}catch(e){}}
+  for(const id of pcPdfQueueLoad().slice()){
+    try{const r=await dbGet(id);if(r)await pcUploadReportPdf(r);else pcUnqueuePdf(id)}catch(e){}
+  }
+}
+async function pcDoDailyBackup(force){
+  if(!pcCloudReady()||PC.backupBusy)return false;
+  const t=today();
+  if(!force&&localStorage.getItem(PC_LAST_BAK_KEY)===t)return false;
+  PC.backupBusy=true;
+  try{
+    const all=await dbAll();
+    const json=JSON.stringify({app:'peppers-ac-maintenance',version:1,exported:new Date().toISOString(),reports:(all||[]).map(pcCloudDoc)});
+    if(!pcSbReady())return false;
+    const {error}=await PC.sb.storage.from(PC_SUPABASE_CONFIG.bucket).upload('peppers/backups/'+t+'.json',new Blob([json],{type:'application/json'}),{contentType:'application/json',upsert:true});
+    if(error)throw error;
+    await PC.db.collection('meta').doc('peppers-backup').set({date:t,uploadedAt:Date.now(),by:PC.user.email||'',reports:(all||[]).length},{merge:true});
+    localStorage.setItem(PC_LAST_BAK_KEY,t);
+    return true;
+  }catch(e){return false}
+  finally{PC.backupBusy=false}
+}
+async function pcMaybeDailyBackup(){
+  if(!pcCloudReady())return;
+  const t=today();
+  if(localStorage.getItem(PC_LAST_BAK_KEY)===t)return;
+  try{const m=await PC.db.collection('meta').doc('peppers-backup').get();if(m.exists&&m.data()&&m.data().date===t){localStorage.setItem(PC_LAST_BAK_KEY,t);return}}catch(e){}
+  await pcDoDailyBackup(false);
+}
+
 /* ---------- init ---------- */
 (async()=>{
   try{await idb();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}catch(e){storeOK=false;
@@ -1276,7 +1478,7 @@ function buildPdf(list,opt){
   $('#iosTipX').onclick=()=>{$('#iosTip').classList.remove('show');try{localStorage.setItem('acm-peppers-iostip','1')}catch(e){}};
   $('#mMonth').value=today().slice(0,7);$('#dDate').value=today();
   await loadAll();refreshDue();$('#pepBox').open=true;
-  renderHeader();renderUnits();renderPep();
+  renderHeader();renderUnits();renderPep();pcInitCloud();
 })();
 </script>
 </body>

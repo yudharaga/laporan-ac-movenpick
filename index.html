@@ -538,6 +538,7 @@ body[data-view="subapp"] .tb-sub{display:block}
     <label class="f" style="margin-top:12px"><span>Kata sandi (min. 6 karakter)</span><input type="password" id="authPass" placeholder="••••••••" autocomplete="current-password"></label>
     <p class="minfo" id="authErr" style="color:var(--bad);display:none"></p>
     <div class="acts" style="margin-top:14px"><button class="btn primary" id="authLogin">Masuk</button><button class="btn" id="authSignup">Daftar akun baru</button></div>
+    <p style="margin-top:10px"><button type="button" class="linkbtn" id="authForgot" style="color:var(--after)">Lupa password?</button></p>
     <p class="minfo" style="margin-top:12px" id="authInfo">Belum masuk. Tanpa login, laporan tetap tersimpan di HP ini.</p>
   </section>
 </div></div>
@@ -920,6 +921,13 @@ $('#cloudAuthBtn').addEventListener('click',()=>{if(CLOUD.user){cloudSignOut()}e
 $('#closeAuth').addEventListener('click',()=>$('#authOv').classList.remove('open'));
 $('#authLogin').addEventListener('click',()=>cloudAuthGo('in'));
 $('#authSignup').addEventListener('click',()=>cloudAuthGo('up'));
+$('#authForgot').addEventListener('click',async()=>{
+  const em=(($('#authEmail').value)||'').trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){showAuthErr('Masukkan email dulu di kolom Email, lalu ketuk "Lupa password".');return}
+  if(!CLOUD.auth){showAuthErr('Cloud belum siap. Periksa koneksi lalu coba lagi.');return}
+  try{await CLOUD.auth.sendPasswordResetEmail(em);const ai=$('#authInfo');if(ai)ai.textContent='Email reset kata sandi dikirim ke '+em+'. Cek inbox (dan folder spam), buka tautannya, lalu buat kata sandi baru.';toast('Email reset dikirim ke '+em)}
+  catch(e){showAuthErr(authErrMsg(e))}
+});
 $('#cloudLogoutBtn').addEventListener('click',()=>cloudSignOut());
 $('#cloudSyncBtn').addEventListener('click',async()=>{if(!cloudReady()){toast('Masuk cloud dulu untuk sinkron.');return}toast('Menyinkronkan dengan cloud…');await cloudSyncFrom();retryPendingPdfs()});
 $('#cloudBackupBtn').addEventListener('click',async()=>{if(!cloudReady()){toast('Masuk cloud dulu untuk backup.');return}await doDailyBackup(true)});
