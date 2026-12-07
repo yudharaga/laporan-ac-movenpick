@@ -138,12 +138,6 @@ nav.bot button.on svg{stroke:var(--aqua)}
 .spin{width:34px;height:34px;border:4px solid #cfe;border-top-color:var(--aqua);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hide{display:none!important}
-/* tanda tangan digital */
-.sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:560px){.sig-grid{grid-template-columns:1fr}}
-.sigpad{display:block;width:100%;height:120px;background:#fff;border:1.5px solid var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
-.sig-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
-.sig-name{font-weight:700;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -201,22 +195,6 @@ nav.bot button.on svg{stroke:var(--aqua)}
         <div><label class="f">Catatan / rekomendasi</label><textarea class="in" id="fCatatan" placeholder="Mis. ganti seal pompa, cek panel minggu depan…"></textarea></div>
       </div>
 
-      <div class="card">
-        <div class="sec-t"><span class="n">6</span>Tanda Tangan</div>
-        <div class="note" style="margin-bottom:10px">Opsional — gambar dengan jari di kotak putih. Tanda tangan ikut tersimpan, tersinkron ke cloud, dan muncul di PDF.</div>
-        <div class="sig-grid">
-          <div>
-            <label class="f">Tanda tangan teknisi</label>
-            <canvas class="sigpad" id="sigTek" width="600" height="200" aria-label="Tanda tangan teknisi"></canvas>
-            <div class="sig-row"><span class="sig-name" id="sigTekName">—</span><button type="button" class="btn gh sm" id="sigTekClear">Hapus</button></div>
-          </div>
-          <div>
-            <label class="f">Tanda tangan pengawas (opsional)</label>
-            <canvas class="sigpad" id="sigSup" width="600" height="200" aria-label="Tanda tangan pengawas"></canvas>
-            <div class="sig-row"><span class="sig-name" id="sigSupName">—</span><button type="button" class="btn gh sm" id="sigSupClear">Hapus</button></div>
-          </div>
-        </div>
-      </div>
 
       <button class="btn aq blk mb" id="btnSavePdf">⬇ Simpan & Unduh PDF</button>
       <div class="row">
@@ -532,7 +510,7 @@ async function processPhoto(file,label){
 let form,showAllTek=false;
 function newForm(){
   const last=lsGet(LS_LAST,{});
-  return{id:null,propId:last.propId||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',sig:'',sigSup:'',photos:{},
+  return{id:null,propId:last.propId||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',photos:{},
     kit:{ph:{b:'',a:''},fc:{b:'',a:''},ta:{b:'',a:''}},cek:CEK.map(()=>({done:'',note:''})),
     alat:Object.fromEntries(ALAT.map(a=>[a.k,{v:'',note:''}])),air:'',kimia:'',catatan:''};
 }
@@ -553,7 +531,6 @@ function renderTekChips(){
   $('#tekChips').innerHTML=!all.length?'<div class="note">Belum ada teknisi.</div>':(shown.length?shown.map(chip).join(''):'<div class="note">Belum ada teknisi in-charge di property ini.</div>');
   const mb=$('#tekMore');const hiddenOthers=others.filter(t=>!form.tekIds.includes(t.id)).length;
   if(others.length&&(showAllTek||hiddenOthers)){mb.classList.remove('hide');mb.textContent=showAllTek?'Sembunyikan teknisi dari property lain':`+ Teknisi bantuan dari property lain (${hiddenOthers})`}else mb.classList.add('hide');
-  const tn=$('#sigTekName');if(tn)tn.textContent=(form.tekIds||[]).map(id=>(tekById(id)||{}).nama).filter(Boolean).join(', ')||'Teknisi';
 }
 function renderPhotos(){
   $('#phGrid').innerHTML=PHOTOS.map(p=>{const v=form.photos[p.k];
@@ -587,22 +564,7 @@ function renderForm(){
   renderPhotos();renderKit();renderCek();renderAlat();
   renderSeg('segAir',form.air);$('#fKimia').value=form.kimia||'';$('#fCatatan').value=form.catatan||'';
   $('#btnSave').textContent=form.id?'Simpan Perubahan':'Simpan Laporan';$('#btnSavePdf').textContent=form.id?'⬇ Simpan Perubahan & Unduh PDF':'⬇ Simpan & Unduh PDF';
-  paintPoolSigs();
 }
-/* ---------- tanda tangan digital (canvas, gambar pakai jari/mouse) ---------- */
-function sigBlank(cv){const c=cv.getContext('2d');c.fillStyle='#ffffff';c.fillRect(0,0,cv.width,cv.height)}
-function sigPaint(cv,data){sigBlank(cv);if(!data)return;const im=new Image();im.onload=()=>{cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height)};im.src=data}
-function sigBindPool(cv,key,clearBtn){if(!cv)return;const ctx=cv.getContext('2d');let drawing=false,last=null;
-  const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
-  cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}drawing=true;last=pos(e)});
-  cv.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=pos(e);ctx.strokeStyle='#15202a';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p});
-  const done=()=>{if(!drawing)return;drawing=false;form[key]=cv.toDataURL('image/jpeg',0.85)};
-  cv.addEventListener('pointerup',done);cv.addEventListener('pointercancel',done);
-  if(clearBtn)clearBtn.addEventListener('click',()=>{form[key]='';sigBlank(cv)})}
-function paintPoolSigs(){const t=$('#sigTek'),s=$('#sigSup');if(!t||!s)return;
-  sigPaint(t,form.sig||'');sigPaint(s,form.sigSup||'');
-  const tn=$('#sigTekName');if(tn)tn.textContent=(form.tekIds||[]).map(id=>(tekById(id)||{}).nama).filter(Boolean).join(', ')||'Teknisi';
-  const sn=$('#sigSupName');if(sn)sn.textContent=(form.pengawas||'').trim()||'Pengawas'}
 let curPh=null;
 function bindForm(){
   $('#goMaster').onclick=()=>show('master');
@@ -614,7 +576,7 @@ function bindForm(){
   $('#tekMore').onclick=()=>{showAllTek=!showAllTek;renderTekChips()};
   $('#fTgl').onchange=e=>form.tgl=e.target.value;
   $('#fJam').onchange=e=>form.jam=e.target.value;
-  $('#fPengawas').oninput=e=>{form.pengawas=e.target.value;const sn=$('#sigSupName');if(sn)sn.textContent=(form.pengawas||'').trim()||'Pengawas'};
+  $('#fPengawas').oninput=e=>{form.pengawas=e.target.value};
   $('#fKimia').oninput=e=>form.kimia=e.target.value;
   $('#fCatatan').oninput=e=>form.catatan=e.target.value;
   $('#kitBody').addEventListener('input',e=>{const t=e.target;if(!t.dataset.kit)return;form.kit[t.dataset.kit][t.dataset.w]=t.value;t.className='in '+kitStat(t.dataset.kit,t.value)});
@@ -641,7 +603,6 @@ function bindForm(){
     try{form.photos[curPh]=await processPhoto(f,PHOTOS.find(p=>p.k===curPh).t);renderPhotos()}catch(err){toast('Foto gagal diproses')}finally{busy(false)}};
   $('#camPick').onchange=onPick;$('#galPick').onchange=onPick;
   $('#btnReset').onclick=async()=>{if(await confirmBox('Kosongkan form?','Semua isian yang belum disimpan akan hilang.','Kosongkan',true)){form=newForm();form.tekIds=[];renderForm()}};
-  sigBindPool($('#sigTek'),'sig',$('#sigTekClear'));sigBindPool($('#sigSup'),'sigSup',$('#sigSupClear'));
   $('#btnSave').onclick=()=>submitForm(false);
   $('#btnSavePdf').onclick=()=>submitForm(true);
 }
@@ -723,10 +684,6 @@ function renderDetail(){
     <div class="k">Bahan kimia</div><div>${esc(r.kimia||'-')}</div>
     <div class="k">Catatan</div><div style="white-space:pre-wrap">${esc(r.catatan||'-')}</div>
   </div></div>
-  ${(r.sig||r.sigSup)?`<div class="card"><div class="sec-t"><span class="n">6</span>Tanda Tangan</div><div class="kv">
-    <div class="k">Teknisi</div><div>${r.sig?`<img src="${r.sig}" alt="Tanda tangan teknisi" style="max-width:190px;background:#fff;border:1px solid var(--line);border-radius:8px">`:''}<div>${esc(r.tekNama||'-')}</div></div>
-    <div class="k">Pengawas</div><div>${r.sigSup?`<img src="${r.sigSup}" alt="Tanda tangan pengawas" style="max-width:190px;background:#fff;border:1px solid var(--line);border-radius:8px">`:''}<div>${esc(r.pengawas||'-')}</div></div>
-  </div></div>`:''}
   <div class="row"><button class="btn gh sp" id="dEdit">Edit</button><button class="btn dn sp" id="dDel">Hapus</button></div>`;
   justSaved=null;
   $('#dBack').onclick=()=>show('list');
@@ -850,17 +807,6 @@ function buildPdf(r){
   box('Catatan / rekomendasi',r.catatan,14);
   y+=5;ensure(8);
   d.split('Catatan: Isi dengan hasil test kit aktual. Rentang acuan bersifat umum dan perlu disesuaikan dengan standar fasilitas.',CW,7.3,false).forEach(l=>{d.text(l,M,y,{size:7.3,color:MUTE});y+=3.4});
-  secT('6. TANDA TANGAN');
-  ensure(36);
-  const half=(CW-10)/2;
-  const sigCol=(x,img,nama,role)=>{d.text(role,x,y+4,{bold:1,size:8.5,color:MUTE});
-    if(img){if(!d.image(img,x,y+8,52,17))d.text('(tanda tangan tidak didukung)',x,y+16,{size:8,color:MUTE})}
-    else{d.stroke(LINE);d.line(x,y+20,x+52,y+20)}
-    d.text(String(nama||'(belum ditandatangani)').slice(0,42),x,y+26,{bold:1,size:9.5,color:INK});
-    d.text(fmtTgl(r.tgl)||'',x,y+31,{size:8.5,color:MUTE})};
-  sigCol(M,r.sig,r.tekNama||'','Teknisi / Pelaksana');
-  sigCol(M+half+10,r.sigSup,r.pengawas||'','Pengawas / Owner');
-  y+=36;
   const n=d.pages.length;d.pages.forEach((ops,i)=>{d.ops=ops;d.stroke(LINE);d.line(M,288,W-M,288);d.text((r.no||'')+(r.propNama?'  •  '+r.propNama:''),M,292,{size:7,color:MUTE});d.text('Halaman '+(i+1)+' dari '+n,W-M,292,{size:7,color:MUTE,align:'right'})});
   return d.output();
 }
