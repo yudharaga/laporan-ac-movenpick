@@ -14,11 +14,12 @@
 <style>
 :root{
   --navy:#16324f; --aqua:#0fa3b1; --aqua-l:#e3f6f8; --sky:#e6eef6;
-  --bg:#e8f4f6; --card:#fff; --ink:#15202b; --mute:#5f6f7f; --line:#d9e2ea;
+  --bg:transparent; --card:#fff; --ink:#15202b; --mute:#5f6f7f; --line:#d9e2ea;
   --ok:#14866d; --ok-l:#e2f4ee; --bad:#c2410c; --bad-l:#fdece3; --warn:#b7791f;
+  color-scheme:light;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:linear-gradient(180deg,#cfeef4 0%,var(--bg) 260px);color:var(--ink);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px}
+html,body{margin:0;background:transparent;color:var(--ink);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px}
 button,input,select,textarea{font:inherit;color:inherit}
 .app{max-width:760px;margin:0 auto;min-height:100vh;padding-bottom:84px}
 header.top{position:sticky;top:0;z-index:20;background:#fff;color:var(--navy);padding:14px 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
@@ -103,7 +104,7 @@ nav.bot button.on svg{stroke:var(--aqua)}
 .dimg figcaption{font-size:10.5px;font-weight:800;color:var(--navy);padding:6px 8px;background:#fff}
 .dimg img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
 .dimg .no{aspect-ratio:4/3;display:grid;place-items:center;font-size:12px;color:var(--mute)}
-.wz{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:none}
+.wz{position:fixed;inset:0;z-index:50;background:var(--card);overflow:auto;display:none}
 .wz.open{display:block}
 .wz-h{background:var(--navy);color:#fff;padding:18px 16px 16px}
 .wz-h .k{font-size:12px;opacity:.75;font-weight:600}
@@ -138,6 +139,18 @@ nav.bot button.on svg{stroke:var(--aqua)}
 .spin{width:34px;height:34px;border:4px solid #cfe;border-top-color:var(--aqua);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hide{display:none!important}
+
+/* [2026-12-09] Desktop: latar transparan, lebar 1140px, kartu form 2 kolom */
+@media (min-width:900px){
+  .app{max-width:1140px;padding:0 28px 100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+  .app>header.top{grid-column:1/-1}
+  .app>.due{grid-column:1/-1}
+  .app>.card{margin-bottom:0}
+  nav.bot .in2{max-width:1140px}
+  .wz-b{max-width:1140px}
+  .wz-f .in2{max-width:1140px}
+  .ph-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>

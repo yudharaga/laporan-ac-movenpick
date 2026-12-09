@@ -24,25 +24,28 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 :root{
-  --bg:#F2EEE7; --card:#FFFFFF; --ink:#15202A; --muted:#5A6774; --line:#D3DAE0; --soft:#F5F7F9;
+  --bg:transparent; --card:#FFFFFF; --ink:#15202A; --muted:#5A6774; --line:#D3DAE0; --soft:#F5F7F9;
   --before:#9A5B12; --before-bg:#FBF1E3; --after:#0A6A93; --after-bg:#E3F1F8;
   --good:#2C7A4C; --good-bg:#E4F3EA; --dirty:#8A6200; --dirty-bg:#FBF0CC; --bad:#B4471A; --bad-bg:#FBE9E1;
   --focus:#0A6A93;
+  color-scheme:light;
   box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#12171C; --card:#1B2229; --ink:#E7ECF0; --muted:#97A3AE; --line:#2F3943; --soft:#222A32;
+  --bg:transparent; --card:#1B2229; --ink:#E7ECF0; --muted:#97A3AE; --line:#2F3943; --soft:#222A32;
   --before:#E2A35A; --before-bg:#2E2418; --after:#5BB8E0; --after-bg:#16303D;
   --good:#6CCB92; --good-bg:#18301F; --dirty:#E9C25A; --dirty-bg:#352B10; --bad:#F08C62; --bad-bg:#3A2219; --focus:#5BB8E0;
+  color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#12171C; --card:#1B2229; --ink:#E7ECF0; --muted:#97A3AE; --line:#2F3943; --soft:#222A32;
+  --bg:transparent; --card:#1B2229; --ink:#E7ECF0; --muted:#97A3AE; --line:#2F3943; --soft:#222A32;
   --before:#E2A35A; --before-bg:#2E2418; --after:#5BB8E0; --after-bg:#16303D;
   --good:#6CCB92; --good-bg:#18301F; --dirty:#E9C25A; --dirty-bg:#352B10; --bad:#F08C62; --bad-bg:#3A2219; --focus:#5BB8E0;
+  color-scheme:dark;
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);background-image:linear-gradient(180deg,rgba(154,91,18,.10),rgba(154,91,18,0) 260px);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit;color:inherit}
 html{-webkit-tap-highlight-color:transparent}
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:max(16px,1em)!important}}
@@ -236,7 +239,7 @@ textarea{min-height:64px;resize:vertical}
 .bar .status{grid-column:1/-1;font-size:.8rem;color:var(--muted);text-align:center;margin-bottom:-2px}
 .bar .btn{padding:10px 6px;font-size:.92rem}
 .btn.save{background:var(--good);border-color:var(--good);color:#fff}
-.overlay{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:auto;padding-top:env(safe-area-inset-top,0px);display:none}
+.overlay{position:fixed;inset:0;background:var(--card);z-index:10;overflow:auto;padding-top:env(safe-area-inset-top,0px);display:none}
 .overlay.open{display:block}
 .rep{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .rep:first-child{border-top:0}
@@ -251,6 +254,17 @@ textarea{min-height:64px;resize:vertical}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acts .btn{font-size:.9rem;padding:10px 8px}
 @media (max-width:380px){.reads{grid-template-columns:1fr 1fr 1fr;gap:6px}.read input{font-size:1.35rem}.seg button{padding:8px 8px;font-size:.84rem}}
+
+/* [2026-12-09] Desktop: latar transparan, lebar 1140px, form 2 kolom (cerminkan aplikasi utama) */
+@media (min-width:900px){
+  .wrap{max-width:1140px;padding:28px 28px 170px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:22px;align-items:start}
+  .wrap>.kop,.wrap>.kop-rule,.wrap>header.top,.wrap>.due,.wrap>.warn,.wrap>#pepBox{grid-column:1/-1}
+  .wrap>section.panel{grid-column:1}
+  .wrap>#units{grid-column:2}
+  .bar-in{max-width:1140px}
+  .overlay .wrap{max-width:1140px}
+  .kop img{max-width:280px}
+}
 </style>
 </head>
 <body>
