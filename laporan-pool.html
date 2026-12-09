@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#e8f4f6">
+<meta name="theme-color" content="#ffffff">
 <title>Karya Utama Pool — Maintenance Kolam Renang</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 :root{
-  --navy:#16324f; --aqua:#0fa3b1; --aqua-l:#e3f6f8; --sky:#e6eef6;
+  --navy:#16324f; --aqua:#0fa3b1; --aqua-l:#e3f6f8; --sky:transparent;
   --bg:transparent; --card:#fff; --ink:#15202b; --mute:#5f6f7f; --line:#d9e2ea;
   --ok:#14866d; --ok-l:#e2f4ee; --bad:#c2410c; --bad-l:#fdece3; --warn:#b7791f;
   color-scheme:light;
@@ -140,12 +140,24 @@ nav.bot button.on svg{stroke:var(--aqua)}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hide{display:none!important}
 
-/* [2026-12-09] Desktop: latar transparan, lebar 1140px, kartu form 2 kolom */
+/* [2026-12-09] Desktop: latar transparan, lebar 1140px, form 2 kolom seimbang.
+   .app TIDAK lagi grid (dulu <main> jatuh ke kolom 1 saja sehingga semua kartu
+   menumpuk satu kolom panjang). Grid 2 kolom dipasang di #v-form dengan
+   penempatan eksplisit supaya kiri-kanan seimbang:
+   kiri = Data Kunjungan + Checklist + Kondisi Akhir,
+   kanan = Foto Kolam + Hasil Test Kit + Kondisi Peralatan. */
 @media (min-width:900px){
-  .app{max-width:1140px;padding:0 28px 100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-  .app>header.top{grid-column:1/-1}
-  .app>.due{grid-column:1/-1}
-  .app>.card{margin-bottom:0}
+  .app{max-width:1140px;padding:0 28px 100px}
+  #v-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+  #v-form>.card{margin-bottom:0}
+  #v-form>.card:nth-child(2){grid-column:1;grid-row:1}
+  #v-form>.card:nth-child(3){grid-column:2;grid-row:1}
+  #v-form>.card:nth-child(4){grid-column:2;grid-row:2}
+  #v-form>.card:nth-child(5){grid-column:1;grid-row:2}
+  #v-form>.card:nth-child(6){grid-column:2;grid-row:3}
+  #v-form>.card:nth-child(7){grid-column:1;grid-row:3}
+  #v-form>#btnSavePdf{grid-column:1/-1}
+  #v-form>.row{grid-column:1/-1}
   nav.bot .in2{max-width:1140px}
   .wz-b{max-width:1140px}
   .wz-f .in2{max-width:1140px}
