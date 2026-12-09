@@ -7,7 +7,7 @@
 <title>Laporan Maintenance AC</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -274,43 +274,125 @@ body[data-view="subapp"] .tb-search{display:none}
 body[data-view="subapp"] .tb-sub{display:block}
 .navsub button{padding-left:28px}
 .vh{margin:0 0 4px;font-family:"Archivo Narrow",sans-serif;font-size:1.5rem;font-weight:700}
-.dashgrid{display:grid;gap:12px;margin:12px 0 4px}
-.dashcard{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}
-.dashcard>span{display:block;font-size:.82rem;color:var(--muted);font-weight:500}
-.dashcard>b{display:block;font-family:"Archivo Narrow",sans-serif;font-size:1.7rem;font-weight:700;margin:4px 0 8px}
-.dashcard.hero{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(135deg,#1d4ed8,#0ea5e9);border-color:transparent;color:#fff}
-.dashcard.hero>span,.hero-txt>span{color:rgba(255,255,255,.85)}
-.hero-txt b small{font-size:1rem;font-weight:600;opacity:.85}
-.hero-txt .dashpct{color:#fff}
-.ring{position:relative;width:104px;height:104px;flex-shrink:0}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring-bg{fill:none;stroke:rgba(255,255,255,.28);stroke-width:10}
-.ring-fg{fill:none;stroke:#fff;stroke-width:10;stroke-linecap:round;stroke-dasharray:326.7;stroke-dashoffset:326.7;transition:stroke-dashoffset .6s ease}
-.ring>span{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:1.25rem}
-.dashpct{font-size:.85rem;font-weight:600;color:var(--after)}
-.dashtech{margin-top:6px;font-weight:600;line-height:1.5}
-.dashtech small{display:block;color:var(--muted);font-weight:500}
-.tchip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 4px;margin:3px 6px 3px 0;font-weight:600}
-.tchip i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-style:normal;font-weight:700}
-.tchip small{color:var(--muted);font-weight:500}
-.setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
-.setrow:first-of-type{border-top:0}
-.setrow b{display:block;font-size:1rem}
-.setrow span{display:block;font-size:.84rem;color:var(--muted);margin-top:2px}
-.switch{position:relative;display:inline-block;width:52px;height:30px;flex-shrink:0}
-.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.switch i{position:absolute;inset:0;background:var(--soft);border:1px solid var(--line);border-radius:99px;transition:.15s;pointer-events:none}
-.switch i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.15s}
-.switch input:checked+i{background:var(--good-bg);border-color:var(--good)}
-.switch input:checked+i::after{left:25px;background:var(--good)}
-.seg button.on{background:var(--ink);color:var(--card)}
-.chart{display:flex;align-items:flex-end;gap:8px;height:128px;padding:6px 2px 0}
-.chart .cbar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0;height:100%}
-.chart .cbar b{font-size:.82rem}
-.chart .cbar i{display:block;width:100%;max-width:34px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#38bdf8,#2563eb)}
-.chart .cbar.today i{background:linear-gradient(180deg,#fbbf24,#f97316)}
-.chart .cbar.today span{font-weight:700;color:var(--ink)}
-.chart .cbar span{font-size:.72rem;color:var(--muted)}
+/* ---------- Dashboard SaaS (gaya Figma SAAS Dashboard) ---------- */
+#view-dashboard{
+  --saas-bg:#f5f6fa;--saas-card:#ffffff;--saas-card2:#fbfbfe;--saas-ink:#181b2a;--saas-muted:#767b90;--saas-faint:#a3a8bc;--saas-line:#e8eaf2;
+  --saas-primary:#5a5ce6;--saas-strong:#484bd4;--saas-soft:#ececfe;--saas-amber:#f5a623;--saas-amber-soft:#fef3dd;--saas-amber-ink:#b97a0e;
+  --saas-teal:#1db6a4;--saas-teal-soft:#ddf6f2;--saas-green:#22a06b;--saas-green-soft:#e2f5ec;--saas-violet:#8b5cf6;--saas-violet-soft:#efe8fe;
+  --saas-coral:#ff7a59;--saas-coral-soft:#ffe9e2;
+  background:var(--saas-bg);border:1px solid var(--saas-line);border-radius:18px;box-shadow:none;padding:0;overflow:hidden;
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--saas-ink);
+}
+:root[data-theme="dark"] #view-dashboard{--saas-bg:#0d0f16;--saas-card:#161926;--saas-card2:#1b1f30;--saas-ink:#e8eaf0;--saas-muted:#9aa0b5;--saas-faint:#6d7387;--saas-line:#262a3d;--saas-primary:#8b8cf5;--saas-strong:#a5a6f7;--saas-soft:#23264d;--saas-amber-soft:#3a2f14;--saas-amber-ink:#f5c15c;--saas-teal-soft:#123836;--saas-green-soft:#123626;--saas-violet-soft:#2a2145;--saas-coral-soft:#3d211a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #view-dashboard{--saas-bg:#0d0f16;--saas-card:#161926;--saas-card2:#1b1f30;--saas-ink:#e8eaf0;--saas-muted:#9aa0b5;--saas-faint:#6d7387;--saas-line:#262a3d;--saas-primary:#8b8cf5;--saas-strong:#a5a6f7;--saas-soft:#23264d;--saas-amber-soft:#3a2f14;--saas-amber-ink:#f5c15c;--saas-teal-soft:#123836;--saas-green-soft:#123626;--saas-violet-soft:#2a2145;--saas-coral-soft:#3d211a}}
+.saas-side{display:none}
+.saas-main{padding:20px 16px 24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.saas-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.saas-head h2{margin:0;font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.saas-head p{margin:4px 0 0;color:var(--saas-muted);font-size:14px}
+.saas-head-btns{display:flex;gap:8px;flex-wrap:wrap}
+.saas-head-btns .btn{border-color:var(--saas-line);background:var(--saas-card);color:var(--saas-ink);border-radius:12px}
+.saas-head-btns .btn.primary{background:var(--saas-primary);border-color:var(--saas-primary);color:#fff}
+.saas-stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.saas-card{background:var(--saas-card);border:1px solid var(--saas-line);border-radius:18px;padding:18px;box-shadow:0 1px 2px rgba(24,27,42,.04),0 10px 30px -18px rgba(24,27,42,.18)}
+.saas-card h3{margin:0;font-size:16px;font-weight:800}
+.saas-card>p{margin:4px 0 0;color:var(--saas-muted);font-size:13px}
+.saas-stat .saas-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;margin-bottom:12px}
+.saas-stat .saas-ic svg{width:20px;height:20px}
+.saas-stat>span{display:block;font-size:13px;font-weight:600;color:var(--saas-muted)}
+.saas-stat>b{display:block;font-size:31px;font-weight:800;line-height:1.1;margin:2px 0 6px}
+.saas-stat small{font-size:13px;color:var(--saas-muted)}
+.saas-pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}
+.saas-pill.green{background:var(--saas-green-soft);color:var(--saas-green)}
+.saas-pill.amber{background:var(--saas-amber-soft);color:var(--saas-amber-ink)}
+.saas-pill.violet{background:var(--saas-violet-soft);color:var(--saas-violet)}
+.saas-charts{display:grid;gap:16px}
+.saas-card-h{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.saas-legend{display:flex;gap:6px}
+.saas-legend button{border:1px solid var(--saas-line);background:var(--saas-card);color:var(--saas-muted);border-radius:99px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;min-height:34px}
+.saas-legend button.on{background:var(--saas-soft);border-color:var(--saas-primary);color:var(--saas-strong)}
+.saas-legend button i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.saas-chart-svg{width:100%;height:auto;display:block}
+.saas-donut-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.saas-donut{position:relative;width:186px;height:186px;flex-shrink:0}
+.saas-donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.saas-donut-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.saas-donut-c b{font-size:34px;font-weight:800;line-height:1}
+.saas-donut-c span{font-size:12px;color:var(--saas-muted);margin-top:4px}
+.saas-dlegend{width:100%;display:flex;flex-direction:column;gap:8px}
+.saas-dlegend div{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.saas-dlegend i{width:12px;height:12px;border-radius:4px;flex-shrink:0}
+.saas-dlegend b{margin-left:auto}
+.saas-dlegend span{color:var(--saas-muted)}
+.saas-table-tools{display:flex;flex-direction:column;gap:10px;width:100%}
+.saas-search{width:100%;border:1px solid var(--saas-line);background:var(--saas-card2);border-radius:12px;padding:10px 12px;min-height:44px;color:var(--saas-ink)}
+.saas-chips{display:flex;gap:6px;flex-wrap:wrap}
+.saas-chips button{border:1px solid var(--saas-line);background:var(--saas-card);color:var(--saas-muted);border-radius:99px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;min-height:36px}
+.saas-chips button.on{background:var(--saas-primary);border-color:var(--saas-primary);color:#fff}
+.saas-table-wrap{overflow-x:auto;margin:0 -6px;padding:0 6px}
+.saas-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+.saas-table th{text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--saas-muted);padding:10px 8px;border-bottom:1px solid var(--saas-line);white-space:nowrap}
+.saas-table td{padding:12px 8px;border-bottom:1px solid var(--saas-line);vertical-align:middle}
+.saas-table tr:last-child td{border-bottom:0}
+.saas-table .t-lok b{display:block;font-weight:700}
+.saas-table .t-lok span{color:var(--saas-muted);font-size:12.5px}
+.saas-link{border:0;background:transparent;color:var(--saas-primary);font-weight:700;cursor:pointer;padding:6px 0}
+.saas-status-pill{display:inline-block;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.saas-status-pill.done{background:var(--saas-green-soft);color:var(--saas-green)}
+.saas-status-pill.follow{background:var(--saas-amber-soft);color:var(--saas-amber-ink)}
+.saas-empty{color:var(--saas-muted);text-align:center;padding:26px 10px}
+.saas-bottom{display:grid;gap:16px}
+.saas-bar-row{margin-top:14px}
+.saas-bar-row .saas-bar-h{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;margin-bottom:6px}
+.saas-bar{height:9px;background:var(--saas-line);border-radius:99px;overflow:hidden}
+.saas-bar i{display:block;height:100%;border-radius:99px}
+.saas-kit{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.saas-kit li{display:flex;align-items:center;gap:10px}
+.saas-kit b{font-size:14px}
+.saas-kit small{display:block;color:var(--saas-muted);font-weight:500}
+.saas-kit .saas-kit-v{margin-left:auto;font-weight:800;white-space:nowrap}
+.saas-kit .saas-kit-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+@media (min-width:900px){
+  body[data-view="dashboard"]>.wrap>.topbar,body[data-view="dashboard"]>.wrap>.dropmenu{display:none!important}
+  body[data-view="dashboard"] #view-dashboard{display:grid;grid-template-columns:250px minmax(0,1fr);align-items:start}
+  .saas-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:0;background:var(--saas-card);border-right:1px solid var(--saas-line);padding:22px 16px 18px;min-height:100%;align-self:stretch}
+  .saas-brand{display:flex;align-items:center;gap:10px}
+  .saas-mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5a5ce6,#8b5cf6);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800;flex-shrink:0}
+  .saas-brand b{display:block;font-size:15.5px;font-weight:800;line-height:1.2}
+  .saas-brand small{display:block;font-size:11.5px;color:var(--saas-muted)}
+  .saas-label{margin:6px 0 0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--saas-faint)}
+  .saas-nav{display:flex;flex-direction:column;gap:2px}
+  .saas-nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:var(--saas-ink);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+  .saas-nav button svg{width:18px;height:18px;flex-shrink:0}
+  .saas-nav button.on{background:var(--saas-soft);color:var(--saas-strong)}
+  .saas-nav .saas-pill{margin-left:auto}
+  .saas-cta{margin-top:auto;background:linear-gradient(150deg,#5a5ce6,#7a4fe0);border-radius:16px;padding:16px;color:#fff}
+  .saas-cta b{display:block;font-size:15px}
+  .saas-cta span{display:block;font-size:12.5px;opacity:.85;margin:6px 0 12px;line-height:1.45}
+  .saas-cta button{display:block;width:100%;border:0;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;min-height:40px;margin-top:8px;background:#fff;color:#484bd4}
+  .saas-cta button.ghost{background:rgba(255,255,255,.18);color:#fff}
+  .saas-profile{display:flex;align-items:center;gap:10px;border-top:1px solid var(--saas-line);padding-top:14px}
+  .saas-ava{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#5a5ce6,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+  .saas-profile b{display:block;font-size:14px}
+  .saas-profile small{display:block;font-size:12px;color:var(--saas-muted)}
+  .saas-main{padding:26px 32px 56px}
+  .saas-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .saas-charts{grid-template-columns:1.9fr 1fr}
+  .saas-bottom{grid-template-columns:1fr 1fr}
+  .saas-table-tools{flex-direction:row;align-items:center;width:auto}
+  .saas-search{width:280px}
+}
+@media (max-width:640px){
+  .saas-table{min-width:0}
+  .saas-table thead{display:none}
+  .saas-table,.saas-table tbody,.saas-table tr,.saas-table td{display:block;width:100%}
+  .saas-table tr{border:1px solid var(--saas-line);border-radius:12px;margin-bottom:10px;padding:6px 12px}
+  .saas-table td{border:0;padding:6px 0;display:flex;justify-content:space-between;gap:12px}
+  .saas-table td::before{content:attr(data-l);font-weight:700;color:var(--saas-muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .saas-table td.t-aksi{justify-content:flex-end}
+  .saas-table td.t-aksi::before{display:none}
+}
+
 .topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:60;background:var(--bg);padding:10px 0;margin-bottom:12px}
 .burger{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:1.25rem;cursor:pointer;flex-shrink:0}
 .tb-logoimg{height:28px;width:auto;flex-shrink:0}
@@ -333,8 +415,6 @@ body[data-view="subapp"] .tb-sub{display:block}
 .dropmenu button{display:block;width:100%;text-align:left;border:0;background:var(--card);padding:13px 14px;font-weight:600;cursor:pointer;color:var(--ink);font-size:1rem}
 .dropmenu button+button{border-top:1px solid var(--line)}
 .dropmenu button.on{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff}
-#view-dashboard{background:transparent;border:0;box-shadow:none;padding:0}
-@media (min-width:900px){.dashgrid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body data-view="laporan">
@@ -408,31 +488,88 @@ body[data-view="subapp"] .tb-sub{display:block}
   <div class="fork" id="forkBar" role="status"><p id="forkText"></p>
     <div class="acts"><button type="button" class="btn primary" id="forkClear">Ini kamar baru: kosongkan isian unit</button><button type="button" class="btn" id="forkRename">Hanya salah ketik: buang laporan lama</button><button type="button" class="btn ghost" id="forkKeep">Biarkan keduanya</button></div></div>
   <div id="units"></div>
-  <section class="panel" id="view-dashboard" aria-label="Dashboard">
-    <h2 class="vh">Dashboard</h2>
-    <p class="minfo" id="dashMonth">—</p>
-    <div class="dashgrid">
-      <div class="dashcard hero">
-        <div class="hero-txt">
-          <span>Unit selesai bulan ini</span>
-          <b><span id="dashDone">0</span> <small>/ 60 unit</small></b>
-          <span class="dashpct" id="dashPct">0% dari target</span>
-        </div>
-        <div class="ring">
-          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="52"></circle><circle class="ring-fg" id="dashRing" cx="60" cy="60" r="52"></circle></svg>
-          <span id="dashRingPct">0%</span>
+  <section class="panel saas" id="view-dashboard" aria-label="Dashboard">
+    <aside class="saas-side" aria-label="Menu dashboard">
+      <div class="saas-brand"><span class="saas-mark">✳</span><span><b>Ocean Jaya</b><small>CV. Ocean Jaya Bali</small></span></div>
+      <p class="saas-label">Menu</p>
+      <nav class="saas-nav">
+        <button type="button" class="on" data-snav="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</button>
+        <button type="button" data-snav="ac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h13a3 3 0 1 1-3 3"/><path d="M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></svg>Maintenance AC<span class="saas-pill violet" id="saasPillAc">—</span></button>
+        <button type="button" data-snav="pool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>Maintenance Pool<span class="saas-pill violet" id="saasPillPool">—</span></button>
+        <button type="button" data-snav="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Laporan Tersimpan<span class="saas-pill violet" id="saasPillTotal">—</span></button>
+        <button type="button" data-snav="jadwal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Jadwal</button>
+        <button type="button" data-snav="setting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>Setting</button>
+      </nav>
+      <div class="saas-cta"><b>Buat laporan baru</b><span>Isi form maintenance langsung dari aplikasi laporan yang sudah berjalan.</span>
+        <button type="button" data-snav="new-ac">+ Laporan AC</button>
+        <button type="button" class="ghost" data-snav="new-pool">+ Laporan Pool</button>
+      </div>
+      <div class="saas-profile"><span class="saas-ava">Y</span><span><b>Yudha</b><small>Teknisi</small></span></div>
+    </aside>
+    <div class="saas-main">
+      <div class="saas-head">
+        <div><h2>Dashboard</h2><p id="saasSub">Ringkasan laporan maintenance — Mövenpick.</p></div>
+        <div class="saas-head-btns">
+          <button type="button" class="btn" data-snav="new-pool">Laporan Pool</button>
+          <button type="button" class="btn primary" data-snav="new-ac">+ Laporan AC Baru</button>
         </div>
       </div>
-      <div class="dashcard">
-        <span>Teknisi hari ini</span>
-        <div id="dashTech" class="dashtech">Belum ada laporan hari ini.</div>
+      <div class="saas-stats">
+        <article class="saas-card saas-stat">
+          <span class="saas-ic" style="background:var(--saas-soft);color:var(--saas-primary)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg></span>
+          <span>Total Laporan</span><b id="saasTotal">—</b><small>Laporan tersimpan bulan ini</small>
+        </article>
+        <article class="saas-card saas-stat">
+          <span class="saas-ic" style="background:var(--saas-violet-soft);color:var(--saas-violet)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h13a3 3 0 1 1-3 3"/><path d="M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></svg></span>
+          <span>Maintenance AC</span><b id="saasAc">—</b><span class="saas-pill green" id="saasAcPct">—</span> <small>dari total laporan</small>
+        </article>
+        <article class="saas-card saas-stat">
+          <span class="saas-ic" style="background:var(--saas-amber-soft);color:var(--saas-amber)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></span>
+          <span>Maintenance Pool</span><b id="saasPool">—</b><span class="saas-pill amber" id="saasPoolPct">—</span> <small>dari total laporan</small>
+        </article>
+        <article class="saas-card saas-stat">
+          <span class="saas-ic" style="background:var(--saas-teal-soft);color:var(--saas-teal)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+          <span>Status Selesai</span><b id="saasDone">—</b><span class="saas-pill amber" id="saasDonePill">—</span> <small>perlu tindak lanjut</small>
+        </article>
+      </div>
+      <div class="saas-charts">
+        <article class="saas-card">
+          <div class="saas-card-h"><div><h3>Aktivitas Laporan</h3><p>Jumlah laporan per pekan — <span id="saasChartMonth">—</span></p></div>
+          <div class="saas-legend"><button type="button" data-lg="ac" class="on"><i style="background:#5a5ce6"></i>AC</button><button type="button" data-lg="pool" class="on"><i style="background:#f5a623"></i>Pool</button></div></div>
+          <div id="saasChart"></div>
+          <p class="minfo" id="saasChartNote" style="margin-top:10px">—</p>
+        </article>
+        <article class="saas-card">
+          <h3>Komposisi Laporan</h3>
+          <p>Berdasarkan jenis maintenance</p>
+          <div class="saas-donut-wrap"><div class="saas-donut" id="saasDonut"></div><div class="saas-dlegend" id="saasDonutLegend"></div></div>
+        </article>
+      </div>
+      <article class="saas-card">
+        <div class="saas-card-h"><div><h3>Laporan Terbaru</h3><p id="saasTableNote">Memuat laporan…</p></div>
+        <div class="saas-table-tools"><input id="saasSearch" class="saas-search" type="text" placeholder="Cari laporan — kamar, unit, teknisi…" autocomplete="off"><div class="saas-chips"><button type="button" data-flt="all" class="on">Semua</button><button type="button" data-flt="ac">AC</button><button type="button" data-flt="pool">Pool</button></div></div></div>
+        <div class="saas-table-wrap"><table class="saas-table" id="saasTable">
+          <thead><tr><th>Tanggal</th><th>Jenis</th><th>Lokasi / Unit</th><th>Teknisi</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody><tr><td colspan="6"><div class="saas-empty">Memuat laporan…</div></td></tr></tbody>
+        </table></div>
+      </article>
+      <div class="saas-bottom">
+        <article class="saas-card">
+          <h3>Status Laporan</h3>
+          <p id="saasStatusMonth">—</p>
+          <div id="saasStatusBars"></div>
+        </article>
+        <article class="saas-card">
+          <h3>Standar Test Kit Pool</h3>
+          <p>Rentang ideal hasil pengukuran kolam</p>
+          <ul class="saas-kit">
+            <li><i class="saas-kit-dot" style="background:#5a5ce6"></i><div><b>pH</b><small>Keseimbangan air kolam</small></div><span class="saas-kit-v">7,2 – 7,8</span></li>
+            <li><i class="saas-kit-dot" style="background:#f5a623"></i><div><b>Free Chlorine</b><small>Disinfeksi air</small></div><span class="saas-kit-v">1 – 3 ppm</span></li>
+            <li><i class="saas-kit-dot" style="background:#1db6a4"></i><div><b>Total Alkalinity</b><small>Penstabil pH</small></div><span class="saas-kit-v">80 – 120 ppm</span></li>
+          </ul>
+        </article>
       </div>
     </div>
-    <h3 class="sub">Room selesai bulan ini</h3>
-    <div id="dashRooms" class="ulist"><div><b>—</b><span>Belum ada room selesai bulan ini.</span><span></span></div></div>
-    <h3 class="sub">7 hari terakhir</h3>
-    <div class="chart" id="chart7"></div>
-    <p class="minfo" id="chartProj">—</p>
   </section>
   <section class="panel" id="view-setting" aria-label="Setting">
     <h2 class="vh">Setting</h2>
@@ -1708,35 +1845,144 @@ const TARGET_BULAN=60;
 function applyTheme(){const t=(prefs().theme||'auto');const de=document.documentElement;if(t==='dark'||t==='light')de.setAttribute('data-theme',t);else de.removeAttribute('data-theme')}
 function monthName(m){const p=m.split('-');return new Date(+p[0],+p[1]-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})}
 function fmtTgl(d){if(!d)return'';const p=d.split('-');return p.length===3?p[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+p[1]-1]+' '+p[0]:d}
+let POOL_CACHE={m:'',rows:null};
+async function loadPoolMonth(m){
+  if(POOL_CACHE.m===m&&POOL_CACHE.rows!==null)return POOL_CACHE.rows;
+  let rows=null;
+  try{
+    if(cloudReady()&&CLOUD.db){
+      const snap=await CLOUD.db.collection('pool_reports').get();
+      rows=[];
+      snap.forEach(d=>{const r=d.data();if(r&&!r.deleted&&(r.tgl||'').slice(0,7)===m)rows.push(r)});
+    }
+  }catch(e){rows=null}
+  POOL_CACHE={m:m,rows:rows};
+  return rows;
+}
+const POOL_KIT_REF=[{k:'ph',min:7.2,max:7.8},{k:'fc',min:1,max:3},{k:'ta',min:80,max:120}];
+function poolKitBad(r){let n=0;POOL_KIT_REF.forEach(p=>{const v=parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].a);if(!isNaN(v)&&(v<p.min||v>p.max))n++});return n}
+function poolNeedsFollow(r){if(poolKitBad(r)>0)return true;if(r.air&&r.air!=='jernih')return true;return false}
+function poolWork(r){const L=['Skimming','Sikat dinding','Vacuum','Basket skimmer','Kimia air'];const a=(r.cek||[]).map((c,i)=>c&&c.done==='ya'?L[i]:null).filter(Boolean);if(r.alat&&r.alat.backwash&&r.alat.backwash.v==='sudah')a.push('Backwash');return a.join(', ')||'Kunjungan pool'}
+function acNeedsFollow(r){try{return (r.units||[]).some(u=>findCount(u)>0)}catch(e){return false}}
+const weekIdx=d=>{const n=parseInt((d||'').slice(8,10),10);return isNaN(n)?0:Math.min(3,Math.floor((n-1)/7))};
+function saasText(sel,v){const el=$(sel);if(el)el.textContent=v}
+function saasLineChart(acW,poolW,showAc,showPool){
+  const W=580,H=280,PL=38,PR=42,PT=20,PB=32;
+  const maxV=Math.max(4,acW[0],acW[1],acW[2],acW[3],poolW[0],poolW[1],poolW[2],poolW[3]);
+  const max=Math.ceil(maxV/2)*2;
+  const X=i=>PL+(W-PL-PR)*(i/3),Y=v=>PT+(H-PT-PB)*(1-v/max);
+  let g='';
+  for(let v=0;v<=max;v+=2){const y=Y(v);g+='<line x1="'+PL+'" y1="'+y+'" x2="'+(W-PR)+'" y2="'+y+'" stroke="var(--saas-line)" stroke-dasharray="3 5"/><text x="'+(PL-8)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" font-weight="600" fill="var(--saas-faint)">'+v+'</text>'}
+  let xl='';['Pekan 1','Pekan 2','Pekan 3','Pekan 4'].forEach((t,i)=>{xl+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" font-weight="600" fill="var(--saas-faint)">'+t+'</text>'});
+  const smooth=pts=>{if(pts.length<2)return'';let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);for(let i=0;i<pts.length-1;i++){const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];const c1x=p1[0]+(p2[0]-p0[0])/6,c1y=p1[1]+(p2[1]-p0[1])/6,c2x=p2[0]-(p3[0]-p1[0])/6,c2y=p2[1]-(p3[1]-p1[1])/6;d+='C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)}return d};
+  const series=(vals,color)=>{const pts=vals.map((v,i)=>[X(i),Y(v)]);const line=smooth(pts);const area=line+'L'+X(3).toFixed(1)+' '+Y(0).toFixed(1)+'L'+X(0).toFixed(1)+' '+Y(0).toFixed(1)+'Z';
+    return '<path d="'+area+'" fill="'+color+'" opacity="0.08"/><path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round"/>'+pts.map((p,i)=>'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="5" fill="'+color+'" stroke="var(--saas-card)" stroke-width="2.5"/><text x="'+p[0].toFixed(1)+'" y="'+(p[1]-12).toFixed(1)+'" text-anchor="middle" font-size="12" font-weight="800" fill="'+color+'">'+vals[i]+'</text>').join('')};
+  return '<svg class="saas-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik aktivitas laporan per pekan">'+g+xl+(showAc?series(acW,'#5a5ce6'):'')+(showPool?series(poolW,'#f5a623'):'')+'</svg>';
+}
+function saasDonut(ac,pool){
+  const C=2*Math.PI*78,total=ac+pool;
+  const acLen=total?ac/total*C:0,poolLen=total?pool/total*C:0;
+  const seg=(len,off,color)=>len>1?'<circle cx="93" cy="93" r="78" fill="none" stroke="'+color+'" stroke-width="24" stroke-dasharray="'+Math.max(0,len-5).toFixed(1)+' '+(C-Math.max(0,len-5)).toFixed(1)+'" stroke-dashoffset="'+(-off).toFixed(1)+'"/>':'';
+  return '<svg viewBox="0 0 186 186"><circle cx="93" cy="93" r="78" fill="none" stroke="var(--saas-line)" stroke-width="24"/>'+seg(poolLen,acLen,'#f5a623')+seg(acLen,0,'#5a5ce6')+'</svg><div class="saas-donut-c"><b>'+total+'</b><span>laporan</span></div>';
+}
+let SAAS={flt:'all',q:'',lgAc:true,lgPool:true,ac:[],pool:[],acW:[0,0,0,0],poolW:[0,0,0,0],m:''};
+function acUnitLabel(r){const u=(r.units||[])[0];if(!u)return'—';const t=(TYPES[u.tipe]||{}).label||'FCU';return t+((r.units||[]).length>1?' · '+(r.units||[]).length+' unit':'')}
+function acTek(r){const n=(r.staff||[]).map(s=>(s.nama||'').trim()).filter(Boolean);if(!n.length)return'—';if(n.length<=2)return n.join(' & ');return n[0]+' & '+n[1]+' +'+(n.length-2)}
+function saasRows(){
+  const q=SAAS.q.trim().toLowerCase();
+  let rows=[];
+  if(SAAS.flt!=='pool')rows=rows.concat(SAAS.ac.map(r=>({d:r.tanggal||'',jenis:'AC',lok:'Kamar '+(r.kamar||'—'),unit:acUnitLabel(r),tek:acTek(r),follow:acNeedsFollow(r),id:r.id,pool:false})));
+  if(SAAS.flt!=='ac')rows=rows.concat(SAAS.pool.map(r=>({d:r.tgl||'',jenis:'Pool',lok:r.propNama||'Kolam',unit:poolWork(r),tek:(r.tekNama||r.pengawas||'—'),follow:poolNeedsFollow(r),id:r.id,pool:true})));
+  rows.sort((a,b)=>(b.d||'').localeCompare(a.d||''));
+  if(q)rows=rows.filter(r=>(r.lok+' '+r.unit+' '+r.tek+' '+r.jenis+' '+r.d).toLowerCase().indexOf(q)>=0);
+  return rows;
+}
+function renderSaasTable(){
+  const rows=saasRows();
+  const total=SAAS.ac.length+SAAS.pool.length;
+  const show=rows.slice(0,8);
+  saasText('#saasTableNote',show.length+' laporan ditampilkan · total '+total+' laporan di '+monthName(SAAS.m||today().slice(0,7)));
+  const tb=$('#saasTable');
+  if(!tb)return;
+  tb.querySelector('tbody').innerHTML=show.length?show.map(r=>'<tr><td data-l="Tanggal">'+esc(fmtTgl(r.d))+'</td><td data-l="Jenis">'+r.jenis+'</td><td data-l="Lokasi / Unit" class="t-lok"><b>'+esc(r.lok)+'</b><span>'+esc(r.unit)+'</span></td><td data-l="Teknisi">'+esc(r.tek)+'</td><td data-l="Status"><span class="saas-status-pill '+(r.follow?'follow':'done')+'">'+(r.follow?'Tindak lanjut':'Selesai')+'</span></td><td data-l="Aksi" class="t-aksi">'+(r.pool?'<button type="button" class="saas-link" data-sapol="'+esc(r.id)+'">Lihat</button>':'<button type="button" class="saas-link" data-saar="'+esc(r.id)+'">Lihat</button>')+'</td></tr>').join(''):'<tr><td colspan="6"><div class="saas-empty">Tidak ada laporan yang cocok dengan pencarian ini.</div></td></tr>';
+}
+function renderSaasChart(){
+  const ch=$('#saasChart');if(!ch)return;
+  ch.innerHTML=saasLineChart(SAAS.acW,SAAS.poolW,SAAS.lgAc,SAAS.lgPool);
+}
 async function renderDash(){
   await loadAll();
-  const m=today().slice(0,7),t=today();
+  const m=today().slice(0,7);
   const month=ALL.filter(r=>inMonth(r,m));
-  const done=month.reduce((n,r)=>n+(r.units||[]).filter(unitHasData).length,0);
-  const pct=Math.min(100,Math.round(done/TARGET_BULAN*100));
-  $('#dashMonth').textContent=monthName(m)+' • '+month.length+' laporan • target '+TARGET_BULAN+' unit';
-  $('#dashDone').textContent=done;
-  $('#dashRing').style.strokeDashoffset=(326.7*(1-pct/100)).toFixed(1);
-  $('#dashRingPct').textContent=pct+'%';
-  $('#dashPct').textContent=pct+'% dari target';
-  const rooms=month.slice().sort((a,b)=>(b.tanggal||'').localeCompare(a.tanggal||'')||String(b.kamar).localeCompare(String(a.kamar),'id',{numeric:true}));
-  $('#dashRooms').innerHTML=rooms.length?rooms.map(r=>'<div><b>'+esc(String(r.kamar||'—'))+'</b><span>'+esc(r.hotel||'')+'</span><span>'+fmtTgl(r.tanggal||'')+'</span></div>').join(''):'<div><b>—</b><span>Belum ada room selesai bulan ini.</span><span></span></div>';
-  const tech=new Map();
-  ALL.filter(r=>(r.tanggal||'')===t).forEach(r=>(r.staff||[]).forEach(s=>{const n=(s.nama||'').trim();if(n&&!tech.has(n))tech.set(n,s.jabatan||'Teknisi')}));
-  $('#dashTech').innerHTML=tech.size?[...tech.entries()].map(([n,j])=>'<span class="tchip"><i>'+esc(n.trim()[0].toUpperCase())+'</i>'+esc(n)+' <small>'+esc(j)+'</small></span>').join(''):'Belum ada laporan hari ini.';
-  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d)}
-  const vals=days.map(d=>ALL.filter(r=>(r.tanggal||'')===iso(d)).reduce((n,r)=>n+(r.units||[]).filter(unitHasData).length,0));
-  const maxV=Math.max(1,...vals);
-  const ch=$('#chart7');
-  if(ch)ch.innerHTML=days.map((d,i)=>{const k=iso(d),v=vals[i],isT=k===t,h=v>0?Math.max(4,Math.round(v/maxV*72)):3;
-    return '<div class="cbar'+(isT?' today':'')+'"><b>'+v+'</b><i style="height:'+h+'px;'+(v===0?'opacity:.25':'')+'"></i><span>'+d.getDate()+'</span></div>'}).join('');
-  const cp=$('#chartProj');
-  if(cp){const dayNum=new Date().getDate(),dim=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate(),pace=done/dayNum;
-    if(done>=TARGET_BULAN)cp.textContent='Target 60 unit sudah tercapai. Perkiraan akhir bulan: ~'+Math.round(pace*dim)+' unit.';
-    else if(pace>0){const need=Math.ceil((TARGET_BULAN-done)/pace),td=new Date();td.setDate(td.getDate()+need);
-      cp.textContent='Kecepatan '+pace.toFixed(1).replace('.',',')+' unit/hari • Perkiraan akhir bulan: ~'+Math.round(pace*dim)+' unit • Target 60 tembus sekitar '+fmtTgl(iso(td))+'.'}
-    else cp.textContent='Belum ada unit bulan ini.'}
+  const poolRows=await loadPoolMonth(m);
+  const poolKnown=poolRows!==null;
+  const pool=poolKnown?poolRows:[];
+  SAAS.ac=month;SAAS.pool=pool;SAAS.m=m;
+  const acN=month.length,poolN=pool.length,total=acN+(poolKnown?poolN:0);
+  const followN=month.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
+  const doneN=total-followN;
+  const pct=v=>total?Math.round(v/total*100):0;
+  const hotels=[...new Set(month.map(r=>(r.hotel||'').trim()).filter(Boolean))];
+  saasText('#saasSub','Ringkasan laporan maintenance — '+(hotels.length===1?hotels[0]:'Mövenpick')+', '+monthName(m)+'.');
+  saasText('#saasPillAc',acN);
+  saasText('#saasPillPool',poolKnown?poolN:'—');
+  saasText('#saasPillTotal',total);
+  saasText('#saasTotal',total);
+  saasText('#saasAc',acN);
+  saasText('#saasAcPct',pct(acN)+'%');
+  saasText('#saasPool',poolKnown?poolN:'—');
+  saasText('#saasPoolPct',poolKnown?pct(poolN)+'%':'—');
+  saasText('#saasDone',doneN+' dari '+total);
+  saasText('#saasDonePill',followN+' laporan');
+  const acW=[0,0,0,0],poolW=[0,0,0,0];
+  month.forEach(r=>{acW[weekIdx(r.tanggal||'')]++});
+  pool.forEach(r=>{poolW[weekIdx(r.tgl||'')]++});
+  SAAS.acW=acW;SAAS.poolW=poolW;
+  renderSaasChart();
+  const dn=$('#saasDonut');if(dn)dn.innerHTML=saasDonut(acN,poolKnown?poolN:0);
+  const dl=$('#saasDonutLegend');
+  if(dl)dl.innerHTML='<div><i style="background:#5a5ce6"></i>Maintenance AC <span>· '+acN+' laporan</span><b>'+pct(acN)+'%</b></div><div><i style="background:#f5a623"></i>Maintenance Pool <span>· '+(poolKnown?poolN:'—')+' laporan</span><b>'+(poolKnown?pct(poolN)+'%':'—')+'</b></div>';
+  const sb=$('#saasStatusBars');
+  if(sb){const dp=total?Math.round(doneN/total*100):0,fp=total?100-dp:0;
+    sb.innerHTML='<div class="saas-bar-row"><div class="saas-bar-h"><span>Selesai · '+doneN+' laporan</span><b>'+dp+'%</b></div><div class="saas-bar"><i style="width:'+dp+'%;background:#1db6a4"></i></div></div><div class="saas-bar-row"><div class="saas-bar-h"><span>Perlu tindak lanjut · '+followN+' laporan</span><b>'+fp+'%</b></div><div class="saas-bar"><i style="width:'+fp+'%;background:#f5a623"></i></div></div>'+(poolKnown?'':'<p class="minfo" style="margin-top:10px">Data Pool belum termuat — masuk cloud untuk melihat angka Pool.</p>')}
+  saasText('#saasStatusMonth',monthName(m));
+  saasText('#saasChartMonth',monthName(m));
+  const doneUnits=month.reduce((n,r)=>n+(r.units||[]).filter(unitHasData).length,0);
+  const cp=$('#saasChartNote');
+  if(cp){const dayNum=new Date().getDate(),dim=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate(),pace=doneUnits/dayNum;
+    if(doneUnits>=TARGET_BULAN)cp.textContent='Target 60 unit sudah tercapai. Perkiraan akhir bulan: ~'+Math.round(pace*dim)+' unit.';
+    else if(pace>0){const need=Math.ceil((TARGET_BULAN-doneUnits)/pace),td=new Date();td.setDate(td.getDate()+need);
+      cp.textContent='Kecepatan '+pace.toFixed(1).replace('.',',')+' unit/hari • Perkiraan akhir bulan: ~'+Math.round(pace*dim)+' unit • Target tercapai sekitar '+fmtTgl(td.toISOString().slice(0,10))+'.';
+    }else cp.textContent='Belum ada unit selesai bulan ini.';}
+  renderSaasTable();
+}
+function initSaas(){
+  const dash=$('#view-dashboard');if(!dash)return;
+  dash.addEventListener('click',async e=>{
+    const nav=e.target.closest('[data-snav]');
+    if(nav){const k=nav.dataset.snav;
+      if(k==='dashboard'){setView('dashboard');return}
+      if(k==='ac'||k==='new-ac'){setView('laporan');return}
+      if(k==='pool'||k==='new-pool'){openSubApp('pool');return}
+      if(k==='saved'){const b=$('#openList');if(b)b.click();return}
+      if(k==='jadwal'){toast('Fitur Jadwal ditahan dulu — menyusul di tahap berikutnya.');return}
+      if(k==='setting'){toast('Fitur Setting ditahan dulu — menyusul di tahap berikutnya.');return}
+      return}
+    const lg=e.target.closest('[data-lg]');
+    if(lg){const k=lg.dataset.lg;
+      if(k==='ac'&&(SAAS.lgPool||!SAAS.lgAc))SAAS.lgAc=!SAAS.lgAc;
+      if(k==='pool'&&(SAAS.lgAc||!SAAS.lgPool))SAAS.lgPool=!SAAS.lgPool;
+      dash.querySelectorAll('[data-lg]').forEach(b=>{const on=b.dataset.lg==='ac'?SAAS.lgAc:SAAS.lgPool;b.classList.toggle('on',on)});
+      renderSaasChart();return}
+    const fl=e.target.closest('[data-flt]');
+    if(fl){SAAS.flt=fl.dataset.flt;dash.querySelectorAll('[data-flt]').forEach(b=>b.classList.toggle('on',b===fl));renderSaasTable();return}
+    const ar=e.target.closest('[data-saar]');
+    if(ar){await openReport(ar.dataset.saar);setView('laporan');return}
+    const ap=e.target.closest('[data-sapol]');
+    if(ap){openSubApp('pool');return}
+  });
+  const sq=$('#saasSearch');
+  if(sq)sq.addEventListener('input',()=>{SAAS.q=sq.value;renderSaasTable()});
 }
 function setView(v){
   document.body.dataset.view=v;
@@ -1832,7 +2078,7 @@ function initSettings(){
   await loadAll();refreshDue();if(sameName(R.hotel,PEP_HOTEL)&&R.units.some(u=>u.tipe==='split'))$('#pepBox').open=true;
   renderHeader();renderUnits();renderPep();
   initCloud();
-  applyTheme();initSettings();
+  applyTheme();initSettings();initSaas();
 })();
 </script>
 </body>
