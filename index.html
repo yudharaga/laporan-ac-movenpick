@@ -341,6 +341,12 @@ body[data-view="subapp"] .tb-sub{display:block}
 .saas-status-pill.done{background:var(--saas-green-soft);color:var(--saas-green)}
 .saas-status-pill.follow{background:var(--saas-amber-soft);color:var(--saas-amber-ink)}
 .saas-empty{color:var(--saas-muted);text-align:center;padding:26px 10px}
+.saas-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--saas-line);padding:14px 2px 2px;margin-top:6px}
+.saas-page-info{font-size:13px;font-weight:600;color:var(--saas-muted)}
+.saas-pager-btns{display:flex;gap:8px}
+.saas-page-btn{border:1px solid var(--saas-line);background:var(--saas-card);color:var(--saas-ink);border-radius:99px;padding:9px 16px;font-weight:700;font-size:13.5px;cursor:pointer;min-height:44px}
+.saas-page-btn:not(:disabled):hover{border-color:var(--saas-primary);color:var(--saas-strong)}
+.saas-page-btn:disabled{opacity:.45;cursor:not-allowed}
 .saas-bottom{display:grid;gap:16px}
 .saas-bar-row{margin-top:14px}
 .saas-bar-row .saas-bar-h{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;margin-bottom:6px}
@@ -391,6 +397,10 @@ body[data-view="subapp"] .tb-sub{display:block}
   .saas-table td::before{content:attr(data-l);font-weight:700;color:var(--saas-muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
   .saas-table td.t-aksi{justify-content:flex-end}
   .saas-table td.t-aksi::before{display:none}
+  .saas-pager{flex-direction:column;align-items:stretch}
+  .saas-page-info{text-align:center}
+  .saas-pager-btns{width:100%}
+  .saas-page-btn{flex:1}
 }
 
 /* ---------- Setting (dipulihkan: sempat terhapus saat ganti CSS dashboard) ---------- */
@@ -564,6 +574,7 @@ body[data-view="subapp"] .tb-sub{display:block}
           <thead><tr><th>Tanggal</th><th>Jenis</th><th>Lokasi / Unit</th><th>Teknisi</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody><tr><td colspan="6"><div class="saas-empty">Memuat laporan…</div></td></tr></tbody>
         </table></div>
+        <div class="saas-pager"><span id="saasPageInfo" class="saas-page-info">Halaman 1 dari 1</span><div class="saas-pager-btns"><button type="button" class="saas-page-btn" data-page="prev" id="saasPrev" disabled>‹ Sebelumnya</button><button type="button" class="saas-page-btn" data-page="next" id="saasNext" disabled>Berikutnya ›</button></div></div>
       </article>
       <div class="saas-bottom">
         <article class="saas-card">
@@ -1897,7 +1908,7 @@ function saasDonut(ac,pool){
   const seg=(len,off,color)=>len>1?'<circle cx="93" cy="93" r="78" fill="none" stroke="'+color+'" stroke-width="24" stroke-dasharray="'+Math.max(0,len-5).toFixed(1)+' '+(C-Math.max(0,len-5)).toFixed(1)+'" stroke-dashoffset="'+(-off).toFixed(1)+'"/>':'';
   return '<svg viewBox="0 0 186 186"><circle cx="93" cy="93" r="78" fill="none" stroke="var(--saas-line)" stroke-width="24"/>'+seg(poolLen,acLen,'#f5a623')+seg(acLen,0,'#5a5ce6')+'</svg><div class="saas-donut-c"><b>'+total+'</b><span>laporan</span></div>';
 }
-let SAAS={flt:'all',q:'',lgAc:true,lgPool:true,ac:[],pool:[],acW:[0,0,0,0],poolW:[0,0,0,0],m:''};
+let SAAS={flt:'all',q:'',page:1,lgAc:true,lgPool:true,ac:[],pool:[],acW:[0,0,0,0],poolW:[0,0,0,0],m:''};
 function acUnitLabel(r){const u=(r.units||[])[0];if(!u)return'—';const t=(TYPES[u.tipe]||{}).label||'FCU';return t+((r.units||[]).length>1?' · '+(r.units||[]).length+' unit':'')}
 function acTek(r){const n=(r.staff||[]).map(s=>(s.nama||'').trim()).filter(Boolean);if(!n.length)return'—';if(n.length<=2)return n.join(' & ');return n[0]+' & '+n[1]+' +'+(n.length-2)}
 function saasRows(){
@@ -1912,8 +1923,15 @@ function saasRows(){
 function renderSaasTable(){
   const rows=saasRows();
   const total=SAAS.ac.length+SAAS.pool.length;
-  const show=rows.slice(0,8);
+  const per=8,pages=Math.max(1,Math.ceil(rows.length/per));
+  if(SAAS.page>pages)SAAS.page=pages;
+  if(SAAS.page<1)SAAS.page=1;
+  const show=rows.slice((SAAS.page-1)*per,SAAS.page*per);
   saasText('#saasTableNote',show.length+' laporan ditampilkan · total '+total+' laporan di '+monthName(SAAS.m||today().slice(0,7)));
+  saasText('#saasPageInfo','Halaman '+SAAS.page+' dari '+pages);
+  const pv=$('#saasPrev'),nx=$('#saasNext');
+  if(pv)pv.disabled=SAAS.page<=1;
+  if(nx)nx.disabled=SAAS.page>=pages;
   const tb=$('#saasTable');
   if(!tb)return;
   tb.querySelector('tbody').innerHTML=show.length?show.map(r=>'<tr><td data-l="Tanggal">'+esc(fmtTgl(r.d))+'</td><td data-l="Jenis">'+r.jenis+'</td><td data-l="Lokasi / Unit" class="t-lok"><b>'+esc(r.lok)+'</b><span>'+esc(r.unit)+'</span></td><td data-l="Teknisi">'+esc(r.tek)+'</td><td data-l="Status"><span class="saas-status-pill '+(r.follow?'follow':'done')+'">'+(r.follow?'Tindak lanjut':'Selesai')+'</span></td><td data-l="Aksi" class="t-aksi">'+(r.pool?'<button type="button" class="saas-link" data-sapol="'+esc(r.id)+'">Lihat</button>':'<button type="button" class="saas-link" data-saar="'+esc(r.id)+'">Lihat</button>')+'</td></tr>').join(''):'<tr><td colspan="6"><div class="saas-empty">Tidak ada laporan yang cocok dengan pencarian ini.</div></td></tr>';
@@ -1987,14 +2005,16 @@ function initSaas(){
       dash.querySelectorAll('[data-lg]').forEach(b=>{const on=b.dataset.lg==='ac'?SAAS.lgAc:SAAS.lgPool;b.classList.toggle('on',on)});
       renderSaasChart();return}
     const fl=e.target.closest('[data-flt]');
-    if(fl){SAAS.flt=fl.dataset.flt;dash.querySelectorAll('[data-flt]').forEach(b=>b.classList.toggle('on',b===fl));renderSaasTable();return}
+    if(fl){SAAS.flt=fl.dataset.flt;SAAS.page=1;dash.querySelectorAll('[data-flt]').forEach(b=>b.classList.toggle('on',b===fl));renderSaasTable();return}
+    const pg=e.target.closest('[data-page]');
+    if(pg){if(pg.dataset.page==='prev'&&SAAS.page>1)SAAS.page--;if(pg.dataset.page==='next')SAAS.page++;renderSaasTable();return}
     const ar=e.target.closest('[data-saar]');
     if(ar){await openReport(ar.dataset.saar);setView('laporan');return}
     const ap=e.target.closest('[data-sapol]');
     if(ap){openSubApp('pool');return}
   });
   const sq=$('#saasSearch');
-  if(sq)sq.addEventListener('input',()=>{SAAS.q=sq.value;renderSaasTable()});
+  if(sq)sq.addEventListener('input',()=>{SAAS.q=sq.value;SAAS.page=1;renderSaasTable()});
 }
 function setView(v){
   document.body.dataset.view=v;
