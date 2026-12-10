@@ -425,7 +425,7 @@ body[data-view="subapp"] .tb-sub{display:block}
 .tb-search{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:0 12px;height:40px;color:var(--muted)}
 .tb-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font-size:1rem;height:100%}
 .tb-search svg{flex-shrink:0}
-/* Foto profil (localStorage, tidak ke cloud) */
+/* Foto profil (cloud + cache lokal) */
 .saas-profile{display:flex;align-items:center;gap:10px}
 .saas-ava{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7C5CF1,#A78BFA);color:#fff;display:inline-grid;place-items:center;font-weight:800;flex-shrink:0;overflow:hidden;cursor:pointer}
 .saas-ava img{width:100%;height:100%;object-fit:cover;display:block}
@@ -610,7 +610,7 @@ body[data-view="subapp"] .tb-sub{display:block}
     <h2 class="vh">Setting</h2>
     <div class="setrow">
       <span class="pf-ava" id="setAva" title="Ketuk untuk ganti foto profil" role="button" tabindex="0"><span id="setAvaTxt">Y</span><img id="setAvaImg" alt="Foto profil" hidden></span>
-      <div><b>Foto profil</b><span>Foto hanya tersimpan di HP ini (tidak di-upload ke cloud). Ketuk foto untuk mengganti.</span></div>
+      <div><b>Foto profil</b><span>Foto tersimpan di cloud akunmu — tampil di semua browser setelah login. Ketuk foto untuk mengganti.</span></div>
       <div class="pf-btns"><button class="btn" id="setPhotoChange" type="button">Ganti foto</button><button class="btn ghost" id="setPhotoRemove" type="button">Hapus</button></div>
     </div>
     <div class="setrow">
@@ -847,13 +847,13 @@ function initCloud(){
     CLOUD.configured=true;
     cloudSetStatus('☁️ Menghubungkan ke cloud…','warn');
     if(CLOUD.sb){
-      CLOUD.sb.auth.getSession().then(({data})=>{CLOUD.sbUser=(data&&data.session&&data.session.user)||null;refreshCloudUI();if(CLOUD.sbUser&&CLOUD.user){maybeDailyBackup();retryPendingPdfs()}}).catch(()=>{});
-      CLOUD.sb.auth.onAuthStateChange((_ev,session)=>{CLOUD.sbUser=(session&&session.user)||null;refreshCloudUI();if(CLOUD.sbUser&&CLOUD.user){maybeDailyBackup();retryPendingPdfs()}});
+      CLOUD.sb.auth.getSession().then(({data})=>{CLOUD.sbUser=(data&&data.session&&data.session.user)||null;refreshCloudUI();if(CLOUD.sbUser&&CLOUD.user){maybeDailyBackup();retryPendingPdfs();loadProfilePhotoFromCloud()}}).catch(()=>{});
+      CLOUD.sb.auth.onAuthStateChange((_ev,session)=>{CLOUD.sbUser=(session&&session.user)||null;refreshCloudUI();if(CLOUD.sbUser&&CLOUD.user){maybeDailyBackup();retryPendingPdfs();loadProfilePhotoFromCloud()}});
     }
     CLOUD.auth.onAuthStateChanged(async u=>{
       CLOUD.user=u||null;refreshCloudUI();
-      if(u){cloudSetStatus('☁️ Menghubungkan ke cloud…','warn');await cloudSyncFrom();maybeDailyBackup();retryPendingPdfs()}
-      else cloudSetStatus('☁️ Belum login — data hanya di HP','warn');
+      if(u){PF_HAD_USER=true;cloudSetStatus('☁️ Menghubungkan ke cloud…','warn');await cloudSyncFrom();maybeDailyBackup();retryPendingPdfs();loadProfilePhotoFromCloud()}
+      else{cloudSetStatus('☁️ Belum login — data hanya di HP','warn');if(PF_HAD_USER){PF_HAD_USER=false;try{localStorage.removeItem(PF_KEY);localStorage.removeItem(PF_UID_KEY)}catch(e){}applyProfilePhoto()}}
     });
   }catch(e){cloudSetStatus('☁️ Cloud gagal diaktifkan','warn')}
 }
@@ -2080,9 +2080,16 @@ function refreshAvatar(){
   if(CLOUD.user){t.textContent=String((CLOUD.user.email||'?')[0]||'?').toUpperCase();a.classList.add('on')}
   else{t.textContent='OJ';a.classList.remove('on')}
 }
-/* ---------- Foto profil (localStorage saja, TIDAK di-upload ke cloud) ---------- */
+/* ---------- Foto profil (cloud akun + cache lokal) ----------
+   Foto profil disimpan di Supabase Storage (bucket laporan-ac, path
+   profile/<uid Firebase>.jpg) + penanda di Firestore users/<uid>.
+   localStorage hanya cache supaya foto langsung tampil & tetap terlihat
+   saat offline. Foto LAPORAN tetap tidak ke cloud (hanya di PDF/lokal). */
 const PF_KEY='oj_profile_photo';
+const PF_UID_KEY='oj_profile_photo_uid';
+const PF_PATH_PREFIX='profile/';
 function profilePhoto(){try{return localStorage.getItem(PF_KEY)||''}catch(e){return ''}}
+function profilePhotoUid(){try{return localStorage.getItem(PF_UID_KEY)||''}catch(e){return ''}}
 function applyProfilePhoto(){
   const d=profilePhoto();
   [['#saasAvaImg','#saasAvaTxt'],['#avatarImg','#avatarTxt'],['#setAvaImg','#setAvaTxt']].forEach(([im,tx])=>{
@@ -2108,7 +2115,78 @@ function compressProfilePhoto(file,cb){
 }
 function saveProfilePhoto(d){
   try{localStorage.setItem(PF_KEY,d)}catch(e){toast('Penyimpanan HP penuh — foto tidak tersimpan');return false}
+  try{if(CLOUD.user)localStorage.setItem(PF_UID_KEY,CLOUD.user.uid)}catch(e){}
   applyProfilePhoto();return true;
+}
+function dataURLToBlob(d){
+  const m=/^data:([^;]+);base64,(.*)$/.exec(d||'');if(!m)return null;
+  try{const bin=atob(m[2]);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:m[1]})}catch(e){return null}
+}
+function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('baca foto gagal'));r.readAsDataURL(b)})}
+function profilePhotoPath(uid){return PF_PATH_PREFIX+uid+'.jpg'}
+let PF_LOADING=false,PF_HAD_USER=false;
+async function uploadProfilePhotoToCloud(dataUrl,silent){
+  const u=CLOUD.user;if(!u||!dataUrl)return false;
+  if(!sbReady()){if(!silent)toast('Foto tersimpan di HP ini — masuk cloud dulu supaya tampil di browser lain');return false}
+  try{
+    const blob=dataURLToBlob(dataUrl);if(!blob)throw new Error('foto rusak');
+    const path=profilePhotoPath(u.uid);
+    const {error}=await CLOUD.sb.storage.from(SUPABASE_CONFIG.bucket).upload(path,blob,{contentType:'image/jpeg',upsert:true});
+    if(error)throw error;
+    try{await CLOUD.db.collection('users').doc(u.uid).set({photoPath:path,photoUpdatedAt:Date.now()},{merge:true})}catch(e){}
+    try{localStorage.setItem(PF_UID_KEY,u.uid)}catch(e){}
+    applyProfilePhoto();
+    if(!silent)toast('Foto profil tersimpan di cloud — tampil di semua browser');
+    return true;
+  }catch(e){
+    if(!silent)toast('Foto tersimpan di HP ini — gagal upload ke cloud ('+((e&&e.message)||'gagal')+')');
+    return false;
+  }
+}
+async function loadProfilePhotoFromCloud(){
+  const u=CLOUD.user;if(!u)return;
+  if(PF_LOADING)return;PF_LOADING=true;
+  try{
+    const uid=u.uid;
+    if(profilePhotoUid()===uid)applyProfilePhoto();
+    let path='';
+    try{
+      const snap=await CLOUD.db.collection('users').doc(uid).get();
+      if(snap&&snap.exists){const d=snap.data()||{};path=d.photoPath||''}
+    }catch(e){}
+    if(!sbReady())return;
+    if(!path)path=profilePhotoPath(uid);
+    let blob=null;
+    try{
+      const r=await CLOUD.sb.storage.from(SUPABASE_CONFIG.bucket).download(path);
+      if(r&&!r.error&&r.data)blob=r.data;
+    }catch(e){}
+    if(blob){
+      try{
+        const url=await blobToDataURL(blob);
+        try{localStorage.setItem(PF_KEY,url);localStorage.setItem(PF_UID_KEY,uid)}catch(e){}
+        applyProfilePhoto();
+      }catch(e){}
+      return;
+    }
+    /* tidak ada foto di cloud: migrasikan foto lokal lama (sekali saja).
+       Foto lama tidak punya kunci UID — anggap milik akun yang login ini. */
+    const cachedUid=profilePhotoUid();
+    if((cachedUid===uid||cachedUid==='')&&profilePhoto()){
+      if(await uploadProfilePhotoToCloud(profilePhoto(),true)){applyProfilePhoto();toast('Foto profil lama diunggah ke cloud')}
+      return;
+    }
+    if(cachedUid&&cachedUid!==uid){
+      try{localStorage.removeItem(PF_KEY);localStorage.removeItem(PF_UID_KEY)}catch(e){}
+      applyProfilePhoto();
+    }
+  }finally{PF_LOADING=false}
+}
+async function removeProfilePhotoFromCloud(){
+  const u=CLOUD.user;if(!u)return;
+  const uid=u.uid;
+  if(sbReady()){try{await CLOUD.sb.storage.from(SUPABASE_CONFIG.bucket).remove([profilePhotoPath(uid)])}catch(e){}}
+  try{await CLOUD.db.collection('users').doc(uid).set({photoPath:firebase.firestore.FieldValue.delete(),photoUpdatedAt:Date.now()},{merge:true})}catch(e){}
 }
 function pickProfilePhoto(){const i=$('#profilePhotoInput');if(i)i.click()}
 const SUBAPPS={ac:{name:'Laporan Maintenance AC',file:''},pool:{name:'Laporan maintenance Pool',short:'Maintenance Pool',file:'laporan-pool.html'}};
@@ -2136,9 +2214,9 @@ function initSettings(){
   const av=$('#avatar');if(av)av.addEventListener('click',()=>setView('setting'));
   refreshAvatar();applyProfilePhoto();
   const pi=$('#profilePhotoInput');
-  if(pi)pi.addEventListener('change',()=>{const f=pi.files&&pi.files[0];pi.value='';if(!f)return;compressProfilePhoto(f,d=>{if(saveProfilePhoto(d))toast('Foto profil disimpan di HP ini')})});
+  if(pi)pi.addEventListener('change',()=>{const f=pi.files&&pi.files[0];pi.value='';if(!f)return;compressProfilePhoto(f,d=>{if(saveProfilePhoto(d)){if(CLOUD.user)uploadProfilePhotoToCloud(d);else toast('Foto profil disimpan di HP ini — masuk cloud dulu supaya tampil di browser lain')}})});
   const pc=$('#setPhotoChange');if(pc)pc.addEventListener('click',pickProfilePhoto);
-  const pr=$('#setPhotoRemove');if(pr)pr.addEventListener('click',()=>{try{localStorage.removeItem(PF_KEY)}catch(e){}applyProfilePhoto();toast('Foto profil dihapus')});
+  const pr=$('#setPhotoRemove');if(pr)pr.addEventListener('click',async()=>{try{localStorage.removeItem(PF_KEY);localStorage.removeItem(PF_UID_KEY)}catch(e){}applyProfilePhoto();await removeProfilePhotoFromCloud();toast('Foto profil dihapus')});
   const sa=$('#saasAva');if(sa)sa.addEventListener('click',pickProfilePhoto);
   const sAv=$('#setAva');if(sAv)sAv.addEventListener('click',pickProfilePhoto);
   document.addEventListener('click',e=>{const dm=$('#dropMenu');if(dm&&dm.classList.contains('open')&&!e.target.closest('#dropMenu')&&!e.target.closest('#burger'))dm.classList.remove('open')});
