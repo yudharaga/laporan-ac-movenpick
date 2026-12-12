@@ -224,6 +224,12 @@ textarea{min-height:64px;resize:vertical}
 .mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .mrow .m{flex:1;font-size:.85rem;color:var(--muted);min-width:0}.mrow .m b{display:block;color:var(--ink);text-transform:capitalize}
 .mgh{font-weight:700;font-size:.9rem;margin:16px 0 2px;color:var(--after);text-transform:capitalize}
+.selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+.selbar .cnt{font-size:.9rem;color:var(--muted);font-weight:600}
+.rep .selchk{width:24px;height:24px;flex:none;accent-color:var(--after);cursor:pointer}
+.rep.sel{background:var(--soft);border-radius:10px;padding-left:8px;padding-right:8px}
+.sortbar{display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:.9rem;color:var(--muted);font-weight:600}
+.sortbar select{flex:1;max-width:280px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-weight:600}
 @media (max-width:380px){.reads{grid-template-columns:1fr 1fr 1fr;gap:6px}.read input{font-size:1.35rem}.seg button{padding:8px 8px;font-size:.84rem}}
 .cloudbar{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:.86rem}
 .cloudbar .cdot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex-shrink:0}
@@ -961,14 +967,24 @@ async function cloudSyncFrom(){
       if(!local){await dbPut(await cloudResolvePhotos(cr));added++}
       else if((cr.updated||0)>(local.updated||0)){await dbPut(await cloudResolvePhotos(cr));upd++}
     }
+    /* Bersihkan duplikat: hotel+tanggal+kamar sama = laporan yang sama (mis. hasil import file
+       backup yang id-nya beda dari laporan asli aplikasi). Simpan yang paling baru diubah;
+       sisanya pindah ke Sampah + ditandai hapus di cloud, jadi tidak pernah dobel lagi. */
+    let dedup=0;
+    const dupGroups=new Map();
+    for(const r of (await dbAll()||[])){if(r.deleted)continue;const k=reportKey(r);if(!k)continue;
+      if(!dupGroups.has(k))dupGroups.set(k,[]);dupGroups.get(k).push(r)}
+    for(const g of dupGroups.values()){if(g.length<2)continue;
+      g.sort((a,b)=>(b.updated||0)-(a.updated||0)||realPhotoCount(b)-realPhotoCount(a));
+      for(const loser of g.slice(1)){await softDel(loser.id);dedup++}}
     const toPush=[];
     for(const r of (await dbAll())){if(r.deleted)continue;const c=cloudMap.get(r.id);if(!c||(r.updated||0)>(c.updated||0))toPush.push(r)}
     let pushed=0;
     if(toPush.length){cloudSetStatus('☁️ Mengunggah '+toPush.length+' laporan ke cloud…','warn');for(const r of toPush){if(await cloudSyncReport(r))pushed++}}
-    if(added||upd||del||pushed){await loadAll();writeMirror();refreshDue();if($('#list').classList.contains('open'))renderList()}
+    if(added||upd||del||pushed||dedup){await loadAll();writeMirror();refreshDue();if($('#list').classList.contains('open'))renderList()}
     CLOUD.lastSync=Date.now();refreshCloudUI();
     cloudSetStatus('☁️ Tersinkron ✓ '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),'on');
-    if(added||upd||del||pushed)toast('Cloud: '+added+' baru, '+upd+' diperbarui, '+pushed+' diunggah'+(del?', '+del+' dihapus':'')+'.');
+    if(added||upd||del||pushed||dedup)toast('Cloud: '+added+' baru, '+upd+' diperbarui, '+pushed+' diunggah'+(del?', '+del+' dihapus':'')+(dedup?', '+dedup+' duplikat dibersihkan':'')+'.');
     retryPendingPdfs();
   }catch(e){cloudSetStatus('☁️ Tersimpan di HP • menunggu koneksi','warn')}
 }
@@ -1571,14 +1587,56 @@ $('#mBtn').onclick=async()=>{if(!window.jspdf){toast('Pembuat PDF belum termuat.
     if(await uploadRecapPdf(m,ho,blob))toast('Rekap bulanan tersimpan di cloud ✓');else if(sbReady())toast('Rekap diunduh, tapi gagal tersimpan di cloud.');else toast('Rekap diunduh. Masuk cloud untuk menyimpan rekap otomatis.')}
   catch(e){toast('PDF bulanan gagal dibuat: '+(e.message||e))}
   finally{btn.disabled=false;btn.textContent='Unduh PDF bulanan'}};
+let selMode=false;const selIds=new Set();
+function refreshSelBar(){const c=$('#listBox .selbar .cnt');if(c)c.textContent=selIds.size+' dipilih';
+  const d=$('#listBox [data-seldel]');if(d&&d.dataset.arm!=='1'){d.textContent='Hapus ('+selIds.size+')';d.disabled=!selIds.size}}
 async function renderList(){const box=$('#listBox');await loadAll();const all=ALL.slice();renderMonth();renderDay();
   const nu=ALL.reduce((s,r)=>s+r.units.length,0);$('#xInfo').textContent=ALL.length?`${ALL.length} laporan kamar, ${nu} unit. Foto tidak ikut ke Excel, hanya jumlahnya.`:'Belum ada laporan tersimpan.';$('#xBtn').disabled=!ALL.length;
   renderArchive();renderTrash();storeInfo();
-  all.sort((a,b)=>(b.tanggal||'').localeCompare(a.tanggal||'')||b.updated-a.updated);
-  if(!all.length){box.innerHTML='<div class="empty">Belum ada laporan tersimpan. Isi nomor kamar untuk mulai.</div>';return}
-  let lastM=null;box.innerHTML='<span class="lbl" style="font-size:1rem;color:var(--ink);font-weight:700">Semua laporan ('+all.length+')</span>'+all.map(r=>{const mk=(r.tanggal||'').slice(0,7),hd=mk!==lastM?`<div class="mgh">${mk?esc(monthLabel(mk)):'Tanpa tanggal'}</div>`:'';lastM=mk;return hd+`<div class="rep"><span class="k">${esc(r.kamar||'–')}</span><div class="m"><b>${esc(r.hotel||'Tanpa nama hotel')}</b>${esc(fdate(r.tanggal))}, ${r.units.length} unit${(()=>{const n=r.units.filter(u=>[u.before,u.after].some(p=>catPicks(p).some(j=>j!==CAT_OK)||(p.catatan||'').trim())).length;return n?`, ${n} unit ada catatan`:''})()}${r.id===R.id?' (sedang dibuka)':''}</div>
-    <button class="btn" data-open="${r.id}">Buka</button><button class="btn" data-share="${r.id}">Bagikan WA</button><button class="btn ghost" data-del="${r.id}" aria-label="Hapus laporan">Hapus</button></div>`}).join('')}
-$('#listBox').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  const listSort=prefs().sortList||'tgl-desc';
+  const kamarCmp=(a,b)=>String(a.kamar||'').localeCompare(String(b.kamar||''),'id',{numeric:true});
+  const tglCmp=(a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'');
+  if(listSort==='tgl-asc')all.sort((a,b)=>tglCmp(a,b)||kamarCmp(a,b));
+  else if(listSort==='kamar-asc')all.sort((a,b)=>kamarCmp(a,b)||tglCmp(b,a));
+  else if(listSort==='kamar-desc')all.sort((a,b)=>kamarCmp(b,a)||tglCmp(b,a));
+  else all.sort((a,b)=>tglCmp(b,a)||kamarCmp(a,b));
+  if(!all.length){selMode=false;selIds.clear();box.innerHTML='<div class="empty">Belum ada laporan tersimpan. Isi nomor kamar untuk mulai.</div>';return}
+  for(const id of [...selIds])if(!all.some(r=>r.id===id))selIds.delete(id);
+  let lastM=null;
+  const sortOpt=(v,l)=>'<option value="'+v+'"'+(listSort===v?' selected':'')+'>'+l+'</option>';
+  const head='<span class="lbl" style="font-size:1rem;color:var(--ink);font-weight:700">Semua laporan ('+all.length+')</span>'
+    +'<div class="sortbar"><span>Urutkan:</span><select id="sortSel" aria-label="Urutkan laporan">'
+    +sortOpt('tgl-desc','Tanggal terbaru')+sortOpt('tgl-asc','Tanggal terlama')
+    +sortOpt('kamar-asc','Nomor kamar terkecil')+sortOpt('kamar-desc','Nomor kamar terbesar')
+    +'</select></div>'
+    +(selMode
+      ?'<div class="selbar"><span class="cnt">'+selIds.size+' dipilih</span><button class="btn" data-selall>Pilih semua</button><button class="btn" data-selcancel>Batal</button><button class="btn ghost" data-seldel'+(selIds.size?'':' disabled')+'>Hapus ('+selIds.size+')</button></div>'
+      :'<div class="selbar"><button class="btn" data-selmode>Pilih untuk hapus</button></div>');
+  box.innerHTML=head+all.map(r=>{const mk=(r.tanggal||'').slice(0,7),hd=listSort.startsWith('tgl')&&mk!==lastM?`<div class="mgh">${mk?esc(monthLabel(mk)):'Tanpa tanggal'}</div>`:'';lastM=mk;return hd+`<div class="rep${selMode&&selIds.has(r.id)?' sel':''}">${selMode?`<input type="checkbox" class="selchk" data-sel="${r.id}"${selIds.has(r.id)?' checked':''} aria-label="Pilih laporan kamar ${esc(r.kamar||'')}">`:''}<span class="k">${esc(r.kamar||'–')}</span><div class="m"><b>${esc(r.hotel||'Tanpa nama hotel')}</b>${esc(fdate(r.tanggal))}, ${r.units.length} unit${(()=>{const n=r.units.filter(u=>[u.before,u.after].some(p=>catPicks(p).some(j=>j!==CAT_OK)||(p.catatan||'').trim())).length;return n?`, ${n} unit ada catatan`:''})()}${r.id===R.id?' (sedang dibuka)':''}</div>
+    ${selMode?'':`<button class="btn" data-open="${r.id}">Buka</button><button class="btn" data-share="${r.id}">Bagikan WA</button><button class="btn ghost" data-del="${r.id}" aria-label="Hapus laporan">Hapus</button>`}</div>`}).join('')}
+$('#listBox').addEventListener('change',async e=>{
+  if(e.target.id==='sortSel'){setPref('sortList',e.target.value);await renderList();return}
+  const chk=e.target.closest('[data-sel]');if(!chk)return;
+  if(chk.checked)selIds.add(chk.dataset.sel);else selIds.delete(chk.dataset.sel);
+  const row=chk.closest('.rep');if(row)row.classList.toggle('sel',chk.checked);
+  const d=$('#listBox [data-seldel]');if(d&&d.dataset.arm==='1')delete d.dataset.arm;
+  refreshSelBar()});
+$('#listBox').addEventListener('click',async e=>{const b=e.target.closest('button');
+  if(selMode&&!b){const row=e.target.closest('.rep');const chk=row&&row.querySelector('[data-sel]');
+    if(chk&&e.target!==chk){chk.checked=!chk.checked;chk.dispatchEvent(new Event('change',{bubbles:true}))}return}
+  if(!b)return;
+  if(b.hasAttribute('data-selmode')){selMode=true;selIds.clear();await renderList();return}
+  if(b.hasAttribute('data-selcancel')){selMode=false;selIds.clear();await renderList();return}
+  if(b.hasAttribute('data-selall')){const ids=ALL.map(r=>r.id);const allSel=ids.length&&ids.every(id=>selIds.has(id));
+    selIds.clear();if(!allSel)ids.forEach(id=>selIds.add(id));await renderList();return}
+  if(b.hasAttribute('data-seldel')){if(!selIds.size)return;
+    if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Yakin hapus '+selIds.size+' laporan?';return}
+    const ids=[...selIds];selMode=false;selIds.clear();
+    if(ids.includes(R.id)){clearTimeout(saveT);saveT=null}
+    for(const id of ids)await softDel(id);
+    if(ids.includes(R.id)){R=newReport();hideFork();renderHeader();renderUnits();setStatus('Belum ada perubahan')}
+    await renderList();refreshDue();writeMirror();
+    toast(ids.length+' laporan dipindah ke Sampah (bisa dipulihkan)');return}
   if(b.dataset.open){await openReport(b.dataset.open);return}
   if(b.dataset.share){const r=await dbGet(b.dataset.share);if(r)await sharePdfById(r);return}
   if(b.dataset.del){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Yakin?';return}
@@ -1597,18 +1655,51 @@ async function exportData(){await saveNow();await loadAll();if(!ALL.length){toas
   const blob=new Blob([await buildExportJson()],{type:'application/json'});
   const d=new Date(),stamp=today()+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
   if(await saveBlob(blob,`Data-Laporan-AC-${stamp}.json`)){memDirty=false;setPref('lastExport',Date.now());refreshBak()}}
+/* Kunci alami laporan: hotel + tanggal + kamar. Laporan dengan kunci sama adalah
+   laporan yang sama, walau id-nya beda (mis. laporan asli aplikasi vs hasil import
+   file backup). Kunci null kalau kamar/tanggal kosong (draf) — draf tidak pernah
+   dianggap duplikat. */
+function reportKey(r){const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const kamar=norm(r&&r.kamar),tgl=String((r&&r.tanggal)||'').trim();
+  if(!kamar||!tgl)return null;return norm(r.hotel)+'|'+tgl+'|'+kamar}
+function realPhotoCount(r){let n=0;(r.units||[]).forEach(u=>['before','after'].forEach(k=>{const p=u[k];if(!p)return;
+  ['photos','catPhotos'].forEach(key=>{(p[key]||[]).forEach(ph=>{if(ph&&((ph.src&&ph.src!==PHOTO_PLACEHOLDER)||ph.url))n++})})}));return n}
 async function importData(file){let data;try{data=JSON.parse(await file.text())}catch(e){toast('File tidak bisa dibaca. Pilih file data .json dari aplikasi ini.');return}
   const list=Array.isArray(data)?data:data&&data.reports;if(!Array.isArray(list)){toast('Format file data tidak dikenali.');return}
-  let add=0,upd=0;const touched=[];
-  for(const r of list){if(!r||!r.id||!Array.isArray(r.units))continue;const cur=await dbGet(r.id);
-    if(!cur){await dbPut(r);add++;touched.push(r)}else if((r.updated||0)>(cur.updated||0)){await dbPut(r);upd++;touched.push(r)}}
+  /* Dedupe isi file itu sendiri: kunci sama muncul dua kali -> entri terakhir yang dipakai. */
+  const byKey=new Map();
+  for(const r of list){if(!r||!r.id||!Array.isArray(r.units))continue;byKey.set(reportKey(r)||('id:'+r.id),r)}
+  const incoming=[...byKey.values()];
+  /* Indeks laporan lama yang masih aktif, per kunci alami dan per id. */
+  const existing=(await dbAll()||[]).filter(r=>!r.deleted);
+  const exByKey=new Map(),exById=new Map();
+  for(const r of existing){exById.set(r.id,r);const k=reportKey(r);
+    if(k){if(!exByKey.has(k))exByKey.set(k,[]);exByKey.get(k).push(r)}}
+  let add=0,rep=0,cleaned=0;const touched=[],cleanedIds=new Set();
+  for(const r of incoming){
+    const k=reportKey(r);const matches=new Map();
+    if(k)(exByKey.get(k)||[]).forEach(m=>matches.set(m.id,m));
+    if(exById.has(r.id))matches.set(r.id,exById.get(r.id));
+    /* Laporan lama dengan hotel+tanggal+kamar sama tapi id beda = duplikat lama:
+       pindah ke Sampah (lokal + cloud), supaya file yang sama dimuat ulang selalu
+       MENIMPA laporan lama dan tidak pernah menghasilkan dobel. */
+    for(const m of matches.values()){if(m.id!==r.id){await softDel(m.id);cleaned++;cleanedIds.add(m.id)}}
+    r.updated=Date.now();
+    await dbPut(r);touched.push(r);
+    if(matches.size)rep++;else add++;
+  }
   if(!storeOK)memDirty=false;
   await loadAll();writeMirror();
   if(touched.length&&cloudReady()){await cloudImportReports(touched)}
-  if(!hasData(R)&&ALL.length){R=ALL.slice().sort((a,b)=>b.updated-a.updated)[0];markLoaded(R);Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits()}
+  if(cleanedIds.has(R.id)){
+    const rk=reportKey(R),replacement=rk&&ALL.find(x=>reportKey(x)===rk);
+    if(replacement){R=replacement;markLoaded(R);Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits()}
+    else if(ALL.length){R=ALL.slice().sort((a,b)=>b.updated-a.updated)[0];markLoaded(R);Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits()}
+    else{R=newReport();hideFork();renderHeader();renderUnits()}}
+  else if(!hasData(R)&&ALL.length){R=ALL.slice().sort((a,b)=>b.updated-a.updated)[0];markLoaded(R);Object.keys(tabs).forEach(k=>delete tabs[k]);renderHeader();renderUnits()}
   else if(ALL.find(x=>x.id===R.id&&x.updated>R.updated)){R=ALL.find(x=>x.id===R.id);markLoaded(R);renderHeader();renderUnits()}
   if($('#list').classList.contains('open'))renderList();refreshDue();
-  toast(`${add} laporan baru dimuat${upd?`, ${upd} diperbarui`:''}. Total ${ALL.length} laporan.`)}
+  toast(`${add} laporan baru${rep?`, ${rep} menimpa laporan lama`:''}${cleaned?`, ${cleaned} duplikat dibersihkan`:''}. Total ${ALL.length} laporan.`)}
 document.addEventListener('click',e=>{if(e.target.closest('[data-export]'))exportData();if(e.target.closest('[data-import]'))$('#importFile').click()});
 $('#importFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)await importData(f)});
 window.addEventListener('beforeunload',e=>{if(!storeOK&&memDirty){e.preventDefault();e.returnValue=''}});
