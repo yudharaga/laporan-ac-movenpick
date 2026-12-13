@@ -121,10 +121,6 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
     </div>
 
     <div id="authBox" class="hidden">
-      <div class="tabs">
-        <button type="button" id="tabLogin" class="on">Masuk</button>
-        <button type="button" id="tabRegister">Daftar</button>
-      </div>
 
       <form id="loginForm">
         <label for="liEmail">Gmail / Email</label>
@@ -135,21 +131,11 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
         <div class="linkrow"><a id="forgotLink">Lupa kata sandi?</a></div>
       </form>
 
-      <form id="registerForm" class="hidden">
-        <label for="rgUser">Username</label>
-        <input id="rgUser" type="text" autocomplete="username" required minlength="3" placeholder="mis. yudha07">
-        <label for="rgEmail">Gmail</label>
-        <input id="rgEmail" type="email" autocomplete="email" required placeholder="nama@gmail.com">
-        <label for="rgPass">Kata sandi</label>
-        <input id="rgPass" type="password" autocomplete="new-password" required minlength="6" placeholder="Minimal 6 karakter">
-        <button class="btn" id="rgBtn" type="submit">Daftar sebagai Teknisi</button>
-        <p class="note">Akun baru otomatis berlevel <b>Teknisi</b>. Level Admin hanya bisa diberikan oleh admin lewat halaman Setting.</p>
-      </form>
-
       <form id="forgotForm" class="hidden">
-        <label for="fpEmail">Gmail / Email akun</label>
-        <input id="fpEmail" type="email" autocomplete="email" required placeholder="nama@gmail.com">
+        <label for="fpId">Username atau Gmail</label>
+        <input id="fpId" type="text" autocomplete="username" required placeholder="username atau nama@gmail.com">
         <button class="btn" id="fpBtn" type="submit">Kirim Link Reset Kata Sandi</button>
+        <p class="note">Kalau username/Gmail benar, link reset otomatis dikirim ke Gmail akun itu. Buka linknya untuk membuat kata sandi baru.</p>
         <div class="linkrow"><a id="backLogin">← Kembali masuk</a></div>
       </form>
 
@@ -244,21 +230,10 @@ $('#sessLogout').addEventListener('click',async()=>{
 
 function setTab(which){
   clearMsg();
-  $('#tabLogin').classList.toggle('on',which==='login');
-  $('#tabRegister').classList.toggle('on',which==='register');
   $('#loginForm').classList.toggle('hidden',which!=='login');
-  $('#registerForm').classList.toggle('hidden',which!=='register');
-  $('#forgotForm').classList.add('hidden');
+  $('#forgotForm').classList.toggle('hidden',which!=='forgot');
 }
-$('#tabLogin').addEventListener('click',()=>setTab('login'));
-$('#tabRegister').addEventListener('click',()=>setTab('register'));
-$('#forgotLink').addEventListener('click',()=>{
-  clearMsg();
-  $('#loginForm').classList.add('hidden');
-  $('#registerForm').classList.add('hidden');
-  $('#forgotForm').classList.remove('hidden');
-  $('#fpEmail').value=$('#liEmail').value;
-});
+$('#forgotLink').addEventListener('click',()=>{setTab('forgot');$('#fpId').value=$('#liEmail').value});
 $('#backLogin').addEventListener('click',()=>setTab('login'));
 
 const ERR_ID={
@@ -283,26 +258,26 @@ $('#loginForm').addEventListener('submit',async e=>{
   }catch(ex){justAuthenticated=false;showErr(errText(ex));btn.disabled=false;btn.textContent='Masuk'}
 });
 
-$('#registerForm').addEventListener('submit',async e=>{
-  e.preventDefault();clearMsg();
-  const username=$('#rgUser').value.trim(),email=$('#rgEmail').value.trim(),pass=$('#rgPass').value;
-  const btn=$('#rgBtn');btn.disabled=true;btn.textContent='Mendaftar…';
-  try{
-    justAuthenticated=true;
-    const cred=await auth.createUserWithEmailAndPassword(email,pass);
-    await cred.user.updateProfile({displayName:username}).catch(()=>{});
-    await db.collection('users').doc(cred.user.uid).set(
-      {username:username,email:email,role:'teknisi',createdAt:Date.now()},{merge:true});
-    /* onAuthStateChanged mengarahkan ke dashboard teknisi */
-  }catch(ex){justAuthenticated=false;showErr(errText(ex));btn.disabled=false;btn.textContent='Daftar sebagai Teknisi'}
-});
+
 
 $('#forgotForm').addEventListener('submit',async e=>{
   e.preventDefault();clearMsg();
-  const btn=$('#fpBtn');btn.disabled=true;btn.textContent='Mengirim…';
+  const id=$('#fpId').value.trim();
+  const btn=$('#fpBtn');btn.disabled=true;btn.textContent='Memeriksa…';
   try{
-    await auth.sendPasswordResetEmail($('#fpEmail').value.trim());
-    showOk('Link reset kata sandi sudah dikirim ke email itu. Periksa kotak masuk (dan folder Spam).');
+    let email=id;
+    if(!id.includes('@')){
+      const snap=await db.collection('users').where('username','==',id).limit(1).get();
+      if(snap.empty){showErr('Username "'+id+'" tidak ditemukan. Periksa lagi, atau pakai Gmail akunmu.');return}
+      let found=null;snap.forEach(d=>found=d.data());
+      email=(found&&found.email)||'';
+      if(!email){showErr('Akun "'+id+'" tidak punya Gmail terdaftar. Hubungi admin.');return}
+    }
+    await auth.sendPasswordResetEmail(email,{
+      url:location.origin+location.pathname.replace(/login\.html$/,'reset-password.html'),
+      handleCodeInApp:false
+    });
+    showOk('Link reset kata sandi sudah dikirim ke '+email+'. Buka linknya, lalu buat kata sandi baru (diketik 2 kali). Periksa juga folder Spam.');
   }catch(ex){showErr(errText(ex))}
   finally{btn.disabled=false;btn.textContent='Kirim Link Reset Kata Sandi'}
 });

@@ -429,6 +429,20 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
 
     <!-- ===== VIEW: TEKNISI & CHAT ===== -->
     <div id="view-teknisi" class="hidden">
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Daftarkan Akun Teknisi Baru</h2>
+          <p class="card-sub">Akun teknisi hanya bisa dibuat oleh admin. Setelah dibuat, teknisi masuk lewat halaman login pakai Gmail + kata sandi ini.</p></div></div>
+        <form id="newTekForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
+          <div class="field" style="margin:0"><label for="ntUser">Username</label>
+            <input id="ntUser" type="text" required minlength="3" placeholder="mis. azis07" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="ntEmail">Gmail teknisi</label>
+            <input id="ntEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="ntPass">Kata sandi awal</label>
+            <input id="ntPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
+          <button class="btn" id="ntBtn" type="submit">Buat Akun Teknisi</button>
+        </form>
+      </div>
+
       <div class="chat-layout">
         <div class="card">
           <div class="card-head"><div><h2>Teknisi</h2><p class="card-sub" id="tekSub">Status aktif &amp; chat</p></div></div>
@@ -1078,6 +1092,40 @@ $('#chatText').addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}
 });
 
+
+/* ---------- admin mendaftarkan akun teknisi ----------
+   Pakai instance Firebase kedua supaya sesi admin tidak tertimpa akun baru. */
+$('#newTekForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const username=$('#ntUser').value.trim(),email=$('#ntEmail').value.trim(),pass=$('#ntPass').value;
+  const btn=$('#ntBtn');btn.disabled=true;btn.textContent='Membuat akun…';
+  let secondary=null;
+  try{
+    const dup=await db.collection('users').where('username','==',username).limit(1).get();
+    if(!dup.empty)throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
+    secondary=firebase.initializeApp(FIREBASE_CONFIG,'pendaftaran-'+Date.now());
+    const cred=await secondary.auth().createUserWithEmailAndPassword(email,pass);
+    await cred.user.updateProfile({displayName:username}).catch(()=>{});
+    await db.collection('users').doc(cred.user.uid).set({
+      username:username,email:email,role:'teknisi',createdAt:Date.now(),
+      createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'});
+    await secondary.auth().signOut().catch(()=>{});
+    e.target.reset();
+    toast('Akun teknisi "'+username+'" berhasil dibuat. Sampaikan Gmail + kata sandi awalnya ke teknisi.');
+  }catch(ex){
+    const msg={
+      'auth/email-already-in-use':'Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain, atau teknisi tinggal masuk / reset kata sandi.',
+      'auth/weak-password':'Kata sandi terlalu lemah, minimal 6 karakter.',
+      'auth/invalid-email':'Format Gmail tidak valid.',
+      'auth/network-request-failed':'Koneksi bermasalah. Periksa internet lalu coba lagi.'
+    }[ex.code]||ex.message||String(ex);
+    toast('Gagal membuat akun: '+msg);
+  }finally{
+    if(secondary)secondary.delete().catch(()=>{});
+    btn.disabled=false;btn.textContent='Buat Akun Teknisi';
+  }
+});
+
 /* ---------- rekap & download ---------- */
 function renderRekapInfo(){
   const ac=monthAC(),pool=monthPool();
@@ -1390,7 +1438,7 @@ const RULES_TEXT=[
 "",
 "    match /users/{uid} {",
 "      allow read: if signedIn();",
-"      allow create: if signedIn() && request.auth.uid == uid",
+"      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid",
 "                    && request.resource.data.role == 'teknisi';",
 "      allow update: if isAdmin()",
 "                    || (signedIn() && request.auth.uid == uid",
