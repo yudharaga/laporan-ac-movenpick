@@ -198,7 +198,7 @@ async function route(user){
   if(routing)return;routing=true;
   try{
     const role=await resolveRole(user);
-    location.replace(role==='admin'?'dashboard-admin.html':'index.html');
+    location.replace(role==='admin'?'dashboard-admin.html':'teknisi.html');
   }catch(e){
     routing=false;
     $('#checking').style.display='none';
@@ -231,7 +231,7 @@ auth.onAuthStateChanged(async user=>{
   }
 });
 $('#sessContinue').addEventListener('click',()=>{
-  if(sessionUser)location.replace(sessionRole==='admin'?'dashboard-admin.html':'index.html');
+  if(sessionUser)location.replace(sessionRole==='admin'?'dashboard-admin.html':'teknisi.html');
 });
 $('#sessLogout').addEventListener('click',async()=>{
   justAuthenticated=false;
