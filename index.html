@@ -2344,6 +2344,12 @@ function initSettings(){
   background:linear-gradient(135deg,#7C5CF1,#9D7BFF);color:#fff;box-shadow:0 12px 28px rgba(124,92,241,.45);
   display:none;align-items:center;justify-content:center;cursor:pointer}
 #ojchatBtn svg{width:26px;height:26px}
+
+#ojlogoutBtn{position:fixed;right:18px;bottom:88px;z-index:9990;display:none;align-items:center;gap:7px;
+  padding:10px 16px;border-radius:999px;border:1.5px solid #E8EAF2;background:#fff;color:#B3261E;
+  font:800 13px "Plus Jakarta Sans",sans-serif;box-shadow:0 10px 24px rgba(21,26,45,.16);cursor:pointer}
+#ojlogoutBtn svg{width:16px;height:16px}
+#ojlogoutBtn:active{transform:scale(.97)}
 #ojchatBadge{position:absolute;top:-4px;right:-4px;background:#F0564F;color:#fff;font:800 12px "Plus Jakarta Sans",sans-serif;
   border-radius:999px;padding:2px 8px;display:none;border:2px solid #fff}
 #ojchatPanel{position:fixed;right:18px;bottom:88px;z-index:9991;width:min(380px,calc(100vw - 24px));
@@ -2376,6 +2382,11 @@ function initSettings(){
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   <span id="ojchatBadge">0</span>
 </button>
+
+<button id="ojlogoutBtn" type="button" aria-label="Keluar akun">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+  Keluar
+</button>
 <div id="ojchatPanel" role="dialog" aria-label="Chat dengan Admin">
   <div class="ojchat-head">
     <div class="ojchat-ava">A</div>
@@ -2402,6 +2413,7 @@ function initSettings(){
     }
     var auth=firebase.auth(),db=firebase.firestore();
     var btn=document.getElementById('ojchatBtn'),
+        logoutBtn=document.getElementById('ojlogoutBtn'),
         panel=document.getElementById('ojchatPanel'),
         badge=document.getElementById('ojchatBadge'),
         msgs=document.getElementById('ojchatMsgs'),
@@ -2430,6 +2442,19 @@ function initSettings(){
       panel.classList.toggle('open',open);
       if(open){markRead();msgs.scrollTop=msgs.scrollHeight;text.focus()}
     }
+
+    logoutBtn.addEventListener('click',function(){
+      if(!me)return;
+      if(!confirm('Keluar dari akun '+(me.email||'')+'?\nNanti masuk lagi lewat halaman login.'))return;
+      logoutBtn.disabled=true;
+      db.collection('presence').doc(me.uid).set({lastSeen:0},{merge:true}).catch(function(){});
+      auth.signOut().then(function(){
+        location.replace('login.html');
+      }).catch(function(err){
+        logoutBtn.disabled=false;
+        alert('Gagal keluar: '+(err.message||err));
+      });
+    });
     btn.addEventListener('click',function(){togglePanel()});
     document.getElementById('ojchatX').addEventListener('click',function(){togglePanel(false)});
     form.addEventListener('submit',function(e){
@@ -2459,12 +2484,12 @@ function initSettings(){
       if(unsubMsgs){unsubMsgs();unsubMsgs=null}
       if(beatTimer){clearInterval(beatTimer);beatTimer=null}
       me=user;
-      if(!user){btn.style.display='none';togglePanel(false);return}
+      if(!user){btn.style.display='none';logoutBtn.style.display='none';togglePanel(false);return}
       db.collection('users').doc(user.uid).get().then(function(snap){
         var d=snap.exists?snap.data():null;
-        if(d&&d.role==='admin'){btn.style.display='none';return}
+        if(d&&d.role==='admin'){btn.style.display='none';logoutBtn.style.display='none';return}
         myName=(d&&d.username)||user.displayName||(user.email||'').split('@')[0];
-        btn.style.display='flex';
+        btn.style.display='flex';logoutBtn.style.display='flex';
         beat();beatTimer=setInterval(beat,30000);
         unsubChat=db.collection('chats').doc(user.uid).onSnapshot(function(s){
           var c=s.exists?s.data():{};
