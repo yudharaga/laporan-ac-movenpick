@@ -104,6 +104,22 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
 
     <div id="checking"><div class="spin"></div>Memeriksa sesi masuk…</div>
 
+    
+    <div id="sessionBox" class="hidden">
+      <div style="text-align:center;padding:8px 0 2px">
+        <div id="sessAvatar" style="width:64px;height:64px;border-radius:50%;margin:6px auto 12px;
+          display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:800;color:#03202E;
+          background:linear-gradient(135deg,#7DF9FF,#00C2E8);box-shadow:0 0 26px rgba(0,229,255,.5)">A</div>
+        <b id="sessName" style="font-size:1.05rem">—</b>
+        <p id="sessEmail" style="color:#9FC6DE;font-size:.88rem;margin:3px 0 10px">—</p>
+        <span id="sessRole" style="display:inline-block;padding:5px 13px;border-radius:999px;font-size:.78rem;font-weight:800;
+          background:rgba(0,229,255,.16);border:1px solid rgba(125,249,255,.5);color:#A5F3FC">Admin</span>
+      </div>
+      <button class="btn" id="sessContinue" type="button">Lanjut ke Dashboard</button>
+      <div class="linkrow"><a id="sessLogout">Keluar &amp; ganti akun</a></div>
+      <p class="note">Kamu masih masuk dari sesi sebelumnya, jadi tidak perlu isi kata sandi lagi.</p>
+    </div>
+
     <div id="authBox" class="hidden">
       <div class="tabs">
         <button type="button" id="tabLogin" class="on">Masuk</button>
@@ -191,12 +207,39 @@ async function route(user){
   }
 }
 
-auth.onAuthStateChanged(user=>{
-  if(user){route(user)}
-  else{
+let justAuthenticated=false,sessionUser=null,sessionRole=null;
+auth.onAuthStateChanged(async user=>{
+  if(user&&justAuthenticated){route(user);return}
+  if(user){
+    sessionUser=user;
+    try{sessionRole=await resolveRole(user)}catch(e){sessionRole='teknisi'}
+    const snap=await db.collection('users').doc(user.uid).get().catch(()=>null);
+    const prof=snap&&snap.exists?snap.data():{};
+    const name=prof.username||user.displayName||(user.email||'').split('@')[0]||'User';
+    $('#sessName').textContent=name;
+    $('#sessEmail').textContent=user.email||'';
+    $('#sessAvatar').textContent=(name[0]||'U').toUpperCase();
+    $('#sessRole').textContent=sessionRole==='admin'?'Level Admin':'Level Teknisi';
     $('#checking').style.display='none';
+    $('#authBox').classList.add('hidden');
+    $('#sessionBox').classList.remove('hidden');
+  }else{
+    sessionUser=null;sessionRole=null;
+    $('#checking').style.display='none';
+    $('#sessionBox').classList.add('hidden');
     $('#authBox').classList.remove('hidden');
   }
+});
+$('#sessContinue').addEventListener('click',()=>{
+  if(sessionUser)location.replace(sessionRole==='admin'?'dashboard-admin.html':'index.html');
+});
+$('#sessLogout').addEventListener('click',async()=>{
+  justAuthenticated=false;
+  await auth.signOut().catch(()=>{});
+  sessionUser=null;sessionRole=null;
+  $('#sessionBox').classList.add('hidden');
+  $('#authBox').classList.remove('hidden');
+  setTab('login');
 });
 
 function setTab(which){
@@ -234,9 +277,10 @@ $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();clearMsg();
   const btn=$('#liBtn');btn.disabled=true;btn.textContent='Masuk…';
   try{
+    justAuthenticated=true;
     await auth.signInWithEmailAndPassword($('#liEmail').value.trim(),$('#liPass').value);
     /* onAuthStateChanged mengarahkan sesuai level */
-  }catch(ex){showErr(errText(ex));btn.disabled=false;btn.textContent='Masuk'}
+  }catch(ex){justAuthenticated=false;showErr(errText(ex));btn.disabled=false;btn.textContent='Masuk'}
 });
 
 $('#registerForm').addEventListener('submit',async e=>{
@@ -244,12 +288,13 @@ $('#registerForm').addEventListener('submit',async e=>{
   const username=$('#rgUser').value.trim(),email=$('#rgEmail').value.trim(),pass=$('#rgPass').value;
   const btn=$('#rgBtn');btn.disabled=true;btn.textContent='Mendaftar…';
   try{
+    justAuthenticated=true;
     const cred=await auth.createUserWithEmailAndPassword(email,pass);
     await cred.user.updateProfile({displayName:username}).catch(()=>{});
     await db.collection('users').doc(cred.user.uid).set(
       {username:username,email:email,role:'teknisi',createdAt:Date.now()},{merge:true});
     /* onAuthStateChanged mengarahkan ke dashboard teknisi */
-  }catch(ex){showErr(errText(ex));btn.disabled=false;btn.textContent='Daftar sebagai Teknisi'}
+  }catch(ex){justAuthenticated=false;showErr(errText(ex));btn.disabled=false;btn.textContent='Daftar sebagai Teknisi'}
 });
 
 $('#forgotForm').addEventListener('submit',async e=>{
