@@ -1267,27 +1267,42 @@ function shrinkPhoto(p,max=640,q=.6){return new Promise(res=>{const img=new Imag
     const c=document.createElement('canvas');c.width=w;c.height=hh;
     c.getContext('2d').drawImage(img,0,0,w,hh);res({src:c.toDataURL('image/jpeg',q),w,h:hh})};
   img.onerror=()=>res(null);img.src=p})}
+async function fetchReportThumbs(reportId){
+  const map={};
+  try{
+    const snap=await db.collection('reports').doc(reportId).collection('photos').get();
+    snap.forEach(d=>{const v=d.data();if(v&&v.src)map[d.id]=v.src});
+  }catch(e){}
+  return map;
+}
 async function prepAdminList(L,prog){
-  const tot=L.reduce((s,r)=>s+photoCount(r),0);let d=0;const out=[];
-  for(const r of L){const units=[];
-    for(const u of r.units){const nu={...u};
+  const tot=L.reduce((s,r)=>s+photoCount(r),0);let d=0,got=0;const out=[];
+  for(const r of L){
+    const thumbs=await fetchReportThumbs(r.id);
+    const units=[];
+    for(const u of r.units){const nu={...u};const ui=r.units.indexOf(u);
       for(const k of ['before','after']){
-        const conv=async arr=>{
+        const conv=async (arr,pre)=>{
           const res=[];
-          for(const ph of arr||[]){
-            const url=await photoDataURL(ph);
+          const list=arr||[];
+          for(let pi=0;pi<list.length;pi++){
+            const ph=list[pi];
+            let url=(ph&&typeof ph==='object'&&ph.src&&ph.src.startsWith('data:')&&ph.src.length>200)?ph.src:null;
+            if(!url)url=thumbs[ui+'-'+k+'-'+pre+pi]||null;
+            if(!url)url=await photoDataURL(ph);
             const sh=url?await shrinkPhoto(url):null;
-            if(sh)res.push(sh);
+            if(sh){res.push(sh);got++}
             d++;if(prog&&(d%4===0||d===tot))prog(d,tot);
           }
           return res;
         };
-        nu[k]={...u[k],photos:await conv(u[k].photos),catPhotos:await conv(u[k].catPhotos)};
+        nu[k]={...u[k],photos:await conv(u[k].photos,''),catPhotos:await conv(u[k].catPhotos,'c')};
       }
       units.push(nu);
     }
     out.push({...r,units});
   }
+  prepAdminList.lastGot=got;prepAdminList.lastTot=tot;
   return out;
 }
 function saveBlobAdmin(blob,name){
@@ -1404,7 +1419,10 @@ $('#dlPdf').addEventListener('click',async()=>{
     const blob=buildMonthPdf(list,{period:monthName(state.month),hotel:'',catPhotos:true,allPhotos:true});
     saveBlobAdmin(blob,'Rekap-Maintenance-AC-'+state.month+'.pdf');
     setProgress(null);
-    toast('PDF rekap '+monthName(state.month)+' terunduh (format sama dengan teknisi).');
+    if(prepAdminList.lastTot&&prepAdminList.lastGot<prepAdminList.lastTot)
+      toast('PDF terunduh, tapi baru '+prepAdminList.lastGot+' dari '+prepAdminList.lastTot+' foto yang ada di cloud. Buka aplikasi teknisi sekali (sudah login) supaya foto lama terunggah, lalu download lagi.');
+    else
+      toast('PDF rekap '+monthName(state.month)+' terunduh lengkap dengan '+prepAdminList.lastGot+' foto.');
   }catch(ex){
     setProgress(null);
     toast('Gagal membuat PDF: '+(ex.message||ex));

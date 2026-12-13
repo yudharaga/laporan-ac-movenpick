@@ -914,11 +914,36 @@ function cloudDocFromReport(r){
       p[key]=(p[key]||[]).map(ph=>{
         if(!ph)return{w:0,h:0};
         if(ph.src&&/^https?:/.test(ph.src))return{url:ph.src,w:ph.w||0,h:ph.h||0};
+        if(ph.src&&ph.src!==PHOTO_PLACEHOLDER)return{w:ph.w||0,h:ph.h||0,hasPhoto:true};
         return{w:ph.w||0,h:ph.h||0};
       });
     });
   });});
   return c;
+}
+/* Thumbnail foto laporan diunggah ke Firestore (reports/<id>/photos) supaya
+   dashboard admin bisa menampilkan foto & lampiran rekap. Foto asli tetap di HP. */
+async function cloudUploadPhotoThumbs(r){
+  try{
+    const col=CLOUD.db.collection('reports').doc(r.id).collection('photos');
+    const jobs=[];
+    (r.units||[]).forEach((u,ui)=>{['before','after'].forEach(k=>{const p=u[k];if(!p)return;
+      [['photos',''],['catPhotos','c']].forEach(([key,pre])=>{
+        (p[key]||[]).forEach((ph,pi)=>{
+          if(ph&&ph.src&&ph.src.startsWith('data:')&&ph.src!==PHOTO_PLACEHOLDER)
+            jobs.push({id:ui+'-'+k+'-'+pre+pi,ph:ph});
+        });
+      });
+    })});
+    for(const j of jobs){
+      const sh=await shrink(j.ph,640,.6);
+      await col.doc(j.id).set({src:sh.src,w:sh.w,h:sh.h,updated:Date.now()});
+    }
+  }catch(e){/* foto gagal naik tidak menggagalkan sync laporan */}
+}
+function cloudDocHasPhotos(cr){
+  return (cr.units||[]).some(u=>['before','after'].some(k=>{const p=u[k];if(!p)return false;
+    return ['photos','catPhotos'].some(key=>(p[key]||[]).some(ph=>ph&&(ph.hasPhoto||ph.url)))}));
 }
 async function cloudSyncReport(r){
   if(!r||!r.id)return false;
@@ -928,6 +953,7 @@ async function cloudSyncReport(r){
   CLOUD.syncing=true;
   try{
     await CLOUD.db.collection('reports').doc(r.id).set(cloudDocFromReport(r));
+    await cloudUploadPhotoThumbs(r);
     CLOUD.lastSync=Date.now();
     cloudSetStatus('☁️ Tersinkron ✓ '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),'on');
     refreshCloudUI();
@@ -978,7 +1004,8 @@ async function cloudSyncFrom(){
       g.sort((a,b)=>(b.updated||0)-(a.updated||0)||realPhotoCount(b)-realPhotoCount(a));
       for(const loser of g.slice(1)){await softDel(loser.id);dedup++}}
     const toPush=[];
-    for(const r of (await dbAll())){if(r.deleted)continue;const c=cloudMap.get(r.id);if(!c||(r.updated||0)>(c.updated||0))toPush.push(r)}
+    for(const r of (await dbAll())){if(r.deleted)continue;const c=cloudMap.get(r.id);
+      if(!c||(r.updated||0)>(c.updated||0)||(realPhotoCount(r)>0&&!cloudDocHasPhotos(c)))toPush.push(r)}
     let pushed=0;
     if(toPush.length){cloudSetStatus('☁️ Mengunggah '+toPush.length+' laporan ke cloud…','warn');for(const r of toPush){if(await cloudSyncReport(r))pushed++}}
     if(added||upd||del||pushed||dedup){await loadAll();writeMirror();refreshDue();if($('#list').classList.contains('open'))renderList()}
