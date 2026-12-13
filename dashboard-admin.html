@@ -242,6 +242,30 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
   tbody tr{display:block;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:9px 4px}
   td::before{content:attr(data-l);display:block;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:800}
 }
+
+/* animasi ringan ala reel (CSS murni, transform+opacity saja) */
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes chartIn{from{opacity:0;transform:scaleY(.86)}to{opacity:1;transform:none}}
+@keyframes donutIn{from{opacity:0;transform:rotate(-24deg) scale(.94)}to{opacity:1;transform:none}}
+#view-dashboard .kpi,#view-dashboard .grid2 .card,#view-dashboard .grid2eq .card,
+#view-dashboard .grid3 .card,#view-teknisi .card,#view-rekap .card,#view-setting .card{
+  animation:fadeUp .5s cubic-bezier(.22,.9,.3,1) both}
+#view-dashboard .kpi:nth-child(2){animation-delay:.06s}
+#view-dashboard .kpi:nth-child(3){animation-delay:.12s}
+#view-dashboard .kpi:nth-child(4){animation-delay:.18s}
+#view-dashboard .grid2 .card:nth-child(2){animation-delay:.1s}
+#view-dashboard .grid2eq .card:nth-child(2){animation-delay:.1s}
+#chart svg,#trend .bar i{transform-origin:bottom;animation:chartIn .7s cubic-bezier(.22,.9,.3,1) both}
+.donut{animation:donutIn .7s cubic-bezier(.22,.9,.3,1) both}
+.kpi,.dl-card,.tek-item{transition:transform .18s ease,box-shadow .18s ease}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(21,26,45,.1)}
+.dl-card:hover{transform:translateY(-2px)}
+.nav-item{transition:background .15s,color .15s,transform .15s}
+.nav-item:hover{transform:translateX(2px)}
+.bubble{animation:fadeUp .3s ease both}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>
