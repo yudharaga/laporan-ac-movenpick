@@ -474,7 +474,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
           <button class="dl-card" id="dlPdf" type="button">
             <div class="ic" style="background:#FDECEA;color:#D93025"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15h6M9 18h4"/></svg></div>
             <b>Download PDF + Foto</b>
-            <p>Format sama persis dengan rekap bulanan di aplikasi teknisi: kop CV. Ocean Jaya Bali, ringkasan bulan, rincian per unit, plus lampiran semua foto sebelum &amp; sesudah.</p>
+            <p>Format sama persis dengan rekap bulanan di aplikasi teknisi: kop CV. Ocean Jaya Bali, ringkasan bulan, rincian per unit, plus lampiran foto temuan/catatan saja (sama seperti rekap teknisi).</p>
           </button>
           <button class="dl-card" id="dlExcel" type="button">
             <div class="ic" style="background:#E0F5F1;color:#0E7A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
@@ -1275,8 +1275,9 @@ async function fetchReportThumbs(reportId){
   }catch(e){}
   return map;
 }
-async function prepAdminList(L,prog){
-  const tot=L.reduce((s,r)=>s+photoCount(r),0);let d=0,got=0;const out=[];
+async function prepAdminList(L,prog,onlyCat){
+  const tot=L.reduce((s,r)=>s+(r.units||[]).reduce((t,u)=>t+['before','after'].reduce((x,k)=>{
+    const p=u[k]||{};return x+(p.catPhotos||[]).length+(onlyCat?0:(p.photos||[]).length)},0),0),0);let d=0,got=0;const out=[];
   for(const r of L){
     const thumbs=await fetchReportThumbs(r.id);
     const units=[];
@@ -1296,7 +1297,7 @@ async function prepAdminList(L,prog){
           }
           return res;
         };
-        nu[k]={...u[k],photos:await conv(u[k].photos,''),catPhotos:await conv(u[k].catPhotos,'c')};
+        nu[k]={...u[k],photos:onlyCat?[]:await conv(u[k].photos,''),catPhotos:await conv(u[k].catPhotos,'c')};
       }
       units.push(nu);
     }
@@ -1411,18 +1412,18 @@ $('#dlPdf').addEventListener('click',async()=>{
       String(a.kamar||'').localeCompare(String(b.kamar||''),'id',{numeric:true}));
     if(!ac.length)throw new Error('Tidak ada laporan AC pada '+monthName(state.month)+'.');
     setProgress('Menyiapkan foto…',5);
-    const list=await prepAdminList(ac,(n,t)=>setProgress('Memproses foto '+n+'/'+t+'…',5+n/Math.max(1,t)*80));
+    const list=await prepAdminList(ac,(n,t)=>setProgress('Memproses foto temuan '+n+'/'+t+'…',5+n/Math.max(1,t)*80),true);
     setProgress('Menyusun PDF format teknisi…',92);
     await new Promise(r=>setTimeout(r,50));
-    /* Format sama persis dengan tombol "Unduh PDF bulanan" di aplikasi teknisi,
-       lampiran menyertakan semua foto sebelum & sesudah. */
-    const blob=buildMonthPdf(list,{period:monthName(state.month),hotel:'',catPhotos:true,allPhotos:true});
+    /* Format sama persis dengan tombol "Unduh PDF bulanan" di aplikasi teknisi:
+       lampiran hanya foto temuan/catatan, bukan foto progres sebelum-sesudah. */
+    const blob=buildMonthPdf(list,{period:monthName(state.month),hotel:'',catPhotos:true});
     saveBlobAdmin(blob,'Rekap-Maintenance-AC-'+state.month+'.pdf');
     setProgress(null);
     if(prepAdminList.lastTot&&prepAdminList.lastGot<prepAdminList.lastTot)
-      toast('PDF terunduh, tapi baru '+prepAdminList.lastGot+' dari '+prepAdminList.lastTot+' foto yang ada di cloud. Buka aplikasi teknisi sekali (sudah login) supaya foto lama terunggah, lalu download lagi.');
+      toast('PDF terunduh, tapi baru '+prepAdminList.lastGot+' dari '+prepAdminList.lastTot+' foto temuan yang ada di cloud. Buka aplikasi teknisi sekali (sudah login) supaya foto lama terunggah, lalu download lagi.');
     else
-      toast('PDF rekap '+monthName(state.month)+' terunduh lengkap dengan '+prepAdminList.lastGot+' foto.');
+      toast('PDF rekap '+monthName(state.month)+' terunduh lengkap dengan '+prepAdminList.lastGot+' foto temuan.');
   }catch(ex){
     setProgress(null);
     toast('Gagal membuat PDF: '+(ex.message||ex));

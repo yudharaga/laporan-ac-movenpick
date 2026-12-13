@@ -921,14 +921,14 @@ function cloudDocFromReport(r){
   });});
   return c;
 }
-/* Thumbnail foto laporan diunggah ke Firestore (reports/<id>/photos) supaya
-   dashboard admin bisa menampilkan foto & lampiran rekap. Foto asli tetap di HP. */
+/* Thumbnail FOTO TEMUAN saja diunggah ke Firestore (reports/<id>/photos) supaya
+   lampiran rekap admin berisi foto temuan. Foto progres tetap di HP, hemat cloud. */
 async function cloudUploadPhotoThumbs(r){
   try{
     const col=CLOUD.db.collection('reports').doc(r.id).collection('photos');
     const jobs=[];
     (r.units||[]).forEach((u,ui)=>{['before','after'].forEach(k=>{const p=u[k];if(!p)return;
-      [['photos',''],['catPhotos','c']].forEach(([key,pre])=>{
+      [['catPhotos','c']].forEach(([key,pre])=>{ /* hanya foto temuan, hemat penyimpanan cloud */
         (p[key]||[]).forEach((ph,pi)=>{
           if(ph&&ph.src&&ph.src.startsWith('data:')&&ph.src!==PHOTO_PLACEHOLDER)
             jobs.push({id:ui+'-'+k+'-'+pre+pi,ph:ph});
@@ -943,8 +943,10 @@ async function cloudUploadPhotoThumbs(r){
 }
 function cloudDocHasPhotos(cr){
   return (cr.units||[]).some(u=>['before','after'].some(k=>{const p=u[k];if(!p)return false;
-    return ['photos','catPhotos'].some(key=>(p[key]||[]).some(ph=>ph&&(ph.hasPhoto||ph.url)))}));
+    return (p.catPhotos||[]).some(ph=>ph&&(ph.hasPhoto||ph.url))}));
 }
+function realCatPhotoCount(r){let n=0;(r.units||[]).forEach(u=>['before','after'].forEach(k=>{const p=u[k];if(!p)return;
+  (p.catPhotos||[]).forEach(ph=>{if(ph&&((ph.src&&ph.src!==PHOTO_PLACEHOLDER)||ph.url))n++})}));return n}
 async function cloudSyncReport(r){
   if(!r||!r.id)return false;
   if(!cloudConfigured())return false;
@@ -1005,7 +1007,7 @@ async function cloudSyncFrom(){
       for(const loser of g.slice(1)){await softDel(loser.id);dedup++}}
     const toPush=[];
     for(const r of (await dbAll())){if(r.deleted)continue;const c=cloudMap.get(r.id);
-      if(!c||(r.updated||0)>(c.updated||0)||(realPhotoCount(r)>0&&!cloudDocHasPhotos(c)))toPush.push(r)}
+      if(!c||(r.updated||0)>(c.updated||0)||(realCatPhotoCount(r)>0&&!cloudDocHasPhotos(c)))toPush.push(r)}
     let pushed=0;
     if(toPush.length){cloudSetStatus('☁️ Mengunggah '+toPush.length+' laporan ke cloud…','warn');for(const r of toPush){if(await cloudSyncReport(r))pushed++}}
     if(added||upd||del||pushed||dedup){await loadAll();writeMirror();refreshDue();if($('#list').classList.contains('open'))renderList()}
