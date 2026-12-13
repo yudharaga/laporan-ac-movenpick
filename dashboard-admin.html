@@ -10,6 +10,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{
   --bg:#F6F7FB; --card:#FFFFFF; --ink:#151A2D; --muted:#6B7280; --faint:#9AA3B2;
@@ -19,44 +21,32 @@
   --radius:18px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
 body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button{font:inherit;cursor:pointer}
-input,select{font:inherit}
+input,select,textarea{font:inherit}
+.hidden{display:none!important}
 
-/* ---------- login ---------- */
-#loginView{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:radial-gradient(900px 500px at 15% -10%,#E9E2FF 0,transparent 60%),radial-gradient(800px 500px at 110% 110%,#DFF6F1 0,transparent 55%),var(--bg)}
-.login-card{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);
-  width:100%;max-width:400px;padding:34px 30px;text-align:center}
-.login-card img{width:170px;max-width:70%;height:auto}
-.login-card h1{font-size:1.25rem;font-weight:800;margin:14px 0 4px}
-.login-card p{color:var(--muted);font-size:.9rem;margin-bottom:22px}
-.login-card label{display:block;text-align:left;font-size:.82rem;font-weight:700;color:var(--muted);margin:14px 0 6px}
-.login-card input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#FBFBFE;outline:none}
-.login-card input:focus{border-color:var(--accent)}
-.btn-primary{width:100%;margin-top:22px;padding:13px;border:0;border-radius:12px;color:#fff;font-weight:800;
-  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 20px rgba(124,92,241,.35)}
-.btn-primary:disabled{opacity:.6;cursor:wait}
-#loginErr{display:none;margin-top:14px;background:#FDECEA;color:#B3261E;border-radius:10px;padding:10px 12px;font-size:.86rem;font-weight:600}
+#checking{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--muted);font-weight:700}
+.spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 
-/* ---------- layout ---------- */
-#appView{display:none}
 .layout{display:flex;min-height:100dvh}
-.sidebar{width:248px;flex:none;background:var(--card);border-right:1px solid var(--line);
+.sidebar{width:252px;flex:none;background:var(--card);border-right:1px solid var(--line);
   padding:22px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100dvh}
 .brand{text-align:center;padding:4px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .brand img{width:168px;max-width:100%;height:auto}
 .brand span{display:block;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-top:4px}
-.nav-item{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:12px;font-weight:600;font-size:.94rem;color:var(--muted);transition:.15s}
+.nav-item{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:12px;font-weight:600;font-size:.94rem;color:var(--muted);transition:.15s;border:0;background:transparent;width:100%;text-align:left}
 .nav-item svg{width:20px;height:20px;flex:none}
 .nav-item:hover{background:var(--soft);color:var(--ink)}
 .nav-item.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 8px 18px rgba(124,92,241,.3)}
+.nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:.72rem;font-weight:800;border-radius:999px;padding:2px 8px}
+.nav-sec{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:16px 10px 6px}
 .side-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}
 .user-chip{display:flex;align-items:center;gap:10px;padding:6px 8px}
 .avatar{width:38px;height:38px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(135deg,var(--accent),var(--teal));color:#fff;font-weight:800}
+  background:linear-gradient(135deg,var(--accent),var(--teal));color:#fff;font-weight:800;position:relative}
 .user-chip b{font-size:.9rem;display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .user-chip span{font-size:.78rem;color:var(--muted)}
 .btn-ghost{width:100%;margin-top:10px;padding:10px;border:1.5px solid var(--line);background:#fff;border-radius:12px;font-weight:700;color:var(--muted)}
@@ -75,7 +65,6 @@ input,select{font:inherit}
 .live-pill i{width:8px;height:8px;border-radius:50%;background:var(--teal);animation:pulse 1.8s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(29,182,164,.45)}70%{box-shadow:0 0 0 8px rgba(29,182,164,0)}100%{box-shadow:0 0 0 0 rgba(29,182,164,0)}}
 
-/* ---------- cards ---------- */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
 .kpi{display:flex;flex-direction:column;gap:4px;position:relative;overflow:hidden}
@@ -91,6 +80,8 @@ input,select{font:inherit}
 .kpi .sub{font-size:.82rem;color:var(--faint);font-weight:600}
 
 .grid2{display:grid;grid-template-columns:1.9fr 1fr;gap:16px;margin-bottom:16px}
+.grid2eq{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
 .card h2{font-size:1.02rem;font-weight:800}
 .card .card-sub{color:var(--muted);font-size:.86rem;margin-top:2px}
 .card-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
@@ -113,7 +104,6 @@ input,select{font:inherit}
 .donut-legend span{color:var(--faint);font-weight:600}
 .donut-legend b{margin-left:auto}
 
-/* ---------- table ---------- */
 .table-tools{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
 .search{flex:1;min-width:190px;display:flex;align-items:center;gap:9px;border:1.5px solid var(--line);
   border-radius:12px;padding:0 13px;background:#FBFBFE}
@@ -124,8 +114,8 @@ table{width:100%;border-collapse:collapse;font-size:.92rem}
 th{text-align:left;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);
   padding:10px 12px;border-bottom:1.5px solid var(--line)}
 td{padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
-tbody tr{cursor:pointer;transition:.12s}
-tbody tr:hover{background:#FAFAFF}
+tbody tr.clickable{cursor:pointer;transition:.12s}
+tbody tr.clickable:hover{background:#FAFAFF}
 .t-lok b{display:block}
 .t-lok span{color:var(--faint);font-size:.82rem;font-weight:600}
 .pill{display:inline-flex;padding:5px 11px;border-radius:999px;font-size:.78rem;font-weight:800;white-space:nowrap}
@@ -133,17 +123,19 @@ tbody tr:hover{background:#FAFAFF}
 .pill.follow{background:#FEF3DF;color:#9A6700}
 .pill.ac{background:#EFE9FF;color:var(--accent)}
 .pill.pool{background:#FEF3DF;color:#9A6700}
+.pill.admin{background:#EFE9FF;color:var(--accent)}
+.pill.teknisi{background:#E4EEFE;color:#2563C9}
+.pill.late{background:#FDECEA;color:#B3261E}
 .pager{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:.88rem;font-weight:700;color:var(--muted)}
 .pager button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 15px;font-weight:800}
 .pager button:disabled{opacity:.4;cursor:default}
 .pager .sp{flex:1}
-.empty{padding:34px 16px;text-align:center;color:var(--muted);font-weight:600}
+.empty{padding:30px 16px;text-align:center;color:var(--muted);font-weight:600}
 
-/* ---------- panels ---------- */
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .find-item{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .find-item:last-child{border-bottom:0}
 .find-item .dot{width:9px;height:9px;border-radius:50%;background:var(--amber);flex:none;margin-top:6px}
+.find-item .dot.red{background:var(--red)}
 .find-item b{font-size:.92rem}
 .find-item p{font-size:.84rem;color:var(--muted);margin-top:1px}
 .bar-row{margin:13px 0}
@@ -158,7 +150,57 @@ tbody tr:hover{background:#FAFAFF}
 .staff-item span{font-size:.8rem;color:var(--muted)}
 .staff-item .cnt{margin-left:auto;font-weight:800;background:var(--soft);border-radius:999px;padding:4px 11px;font-size:.82rem}
 
-/* ---------- drawer ---------- */
+/* teknisi & chat */
+.chat-layout{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+.tek-item{display:flex;align-items:center;gap:11px;padding:13px 12px;border-radius:14px;cursor:pointer;border:1.5px solid transparent}
+.tek-item:hover{background:var(--soft)}
+.tek-item.sel{background:#F4F0FF;border-color:#DDD0FF}
+.tek-item .avatar{width:42px;height:42px}
+.tek-item .avatar i{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;border:2.5px solid #fff;background:#C6CBD8}
+.tek-item .avatar i.on{background:var(--teal)}
+.tek-item b{font-size:.95rem;display:block}
+.tek-item span{font-size:.8rem;color:var(--muted);display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tek-item .unread{margin-left:auto;background:var(--red);color:#fff;font-size:.72rem;font-weight:800;border-radius:999px;padding:2px 8px;flex:none}
+.chat-box{display:flex;flex-direction:column;height:min(640px,calc(100dvh - 210px));min-height:420px}
+.chat-head{display:flex;align-items:center;gap:11px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.chat-head b{font-size:1rem;display:block}
+.chat-head span{font-size:.82rem;color:var(--muted)}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px 4px;display:flex;flex-direction:column;gap:9px}
+.bubble{max-width:76%;padding:10px 14px;border-radius:17px;font-size:.93rem;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.bubble small{display:block;font-size:.7rem;margin-top:4px;opacity:.65;font-weight:700}
+.bubble.me{align-self:flex-end;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-bottom-right-radius:6px}
+.bubble.them{align-self:flex-start;background:var(--soft);border-bottom-left-radius:6px}
+.chat-input{display:flex;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.chat-input textarea{flex:1;border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;resize:none;outline:none;background:#FBFBFE;max-height:110px}
+.chat-input textarea:focus{border-color:var(--accent)}
+.btn-send{border:0;border-radius:14px;padding:0 20px;color:#fff;font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 18px rgba(124,92,241,.3)}
+.btn-send:disabled{opacity:.55;cursor:wait}
+
+/* rekap & setting */
+.dl-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dl-card{text-align:left;border:1.5px solid var(--line);border-radius:16px;padding:20px;background:#FBFBFE;width:100%}
+.dl-card:hover{border-color:var(--accent)}
+.dl-card .ic{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.dl-card .ic svg{width:24px;height:24px}
+.dl-card b{font-size:1.02rem;display:block}
+.dl-card p{color:var(--muted);font-size:.88rem;margin-top:4px;line-height:1.55}
+.dl-card:disabled{opacity:.55;cursor:wait}
+.progress{display:none;margin-top:16px;background:var(--soft);border-radius:12px;padding:13px 15px;font-size:.9rem;font-weight:700;color:var(--muted)}
+.progress .bar{margin-top:9px}
+.field{margin:16px 0}
+.field label{display:block;font-size:.84rem;font-weight:700;color:var(--muted);margin-bottom:7px}
+.field input,.field select{width:100%;max-width:340px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:#FBFBFE;outline:none}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.btn{border:0;border-radius:12px;padding:12px 20px;color:#fff;font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 18px rgba(124,92,241,.3)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.soft{background:var(--soft);color:var(--ink);box-shadow:none}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:var(--ink);color:#fff;
+  padding:13px 20px;border-radius:14px;font-weight:700;font-size:.92rem;z-index:80;transition:.25s;box-shadow:0 14px 34px rgba(21,26,45,.3);max-width:92vw;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-size:.76rem;line-height:1.6;overflow-x:auto;white-space:pre}
+
 .drawer-bg{position:fixed;inset:0;background:rgba(21,26,45,.45);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:.2s;z-index:40}
 .drawer-bg.open{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;height:100dvh;width:min(440px,94vw);background:#fff;z-index:41;
@@ -178,22 +220,19 @@ tbody tr:hover{background:#FAFAFF}
 .steps li{counter-increment:s;display:flex;gap:11px;padding:8px 0;font-size:.92rem}
 .steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:#EFE9FF;
   color:var(--accent);font-weight:800;font-size:.8rem;display:flex;align-items:center;justify-content:center}
-
-#loading{padding:70px 20px;text-align:center;color:var(--muted);font-weight:700}
-.spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);
-  margin:0 auto 16px;animation:sp 0.8s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
 #loadErr{display:none;background:#FDECEA;color:#B3261E;border-radius:14px;padding:16px;font-weight:700;margin-bottom:16px}
 
-@media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}}
+@media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3,.grid2eq{grid-template-columns:1fr}
+  .chat-layout{grid-template-columns:1fr}.dl-grid{grid-template-columns:1fr}}
 @media (max-width:860px){
   .layout{flex-direction:column}
   .sidebar{width:100%;height:auto;position:static;flex-direction:row;align-items:center;flex-wrap:wrap;padding:12px 14px;gap:8px}
   .brand{border:0;margin:0;padding:0;text-align:left}
   .brand img{width:118px}
   .brand span{display:none}
-  .nav-item{padding:8px 11px;font-size:.86rem}
+  .nav-item{width:auto;padding:8px 11px;font-size:.86rem}
   .nav-item svg{display:none}
+  .nav-sec{display:none}
   .side-foot{margin:0 0 0 auto;border:0;padding:0;display:flex;align-items:center;gap:8px}
   .user-chip{display:none}
   .btn-ghost{width:auto;margin:0;padding:8px 13px}
@@ -207,44 +246,37 @@ tbody tr:hover{background:#FAFAFF}
 </head>
 <body>
 
-<!-- ===== LOGIN ===== -->
-<section id="loginView">
-  <form class="login-card" id="loginForm">
-    <img src="logo-ocean-jaya-3d.png" alt="Ocean Jaya Aircon">
-    <h1>Dashboard Admin</h1>
-    <p>Masuk dengan akun yang sama seperti aplikasi Laporan Maintenance.</p>
-    <label for="loginEmail">Email</label>
-    <input id="loginEmail" type="email" autocomplete="username" required placeholder="email@contoh.com">
-    <label for="loginPass">Kata sandi</label>
-    <input id="loginPass" type="password" autocomplete="current-password" required placeholder="••••••••">
-    <button class="btn-primary" id="loginBtn" type="submit">Masuk</button>
-    <div id="loginErr"></div>
-  </form>
-</section>
+<div id="checking"><div class="spin"></div><span id="checkingText">Memeriksa sesi masuk…</span></div>
 
-<!-- ===== APP ===== -->
-<section id="appView">
+<section id="appView" class="hidden">
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
       <img src="logo-ocean-jaya-3d.png" alt="Ocean Jaya Aircon">
       <span>Maintenance Admin</span>
     </div>
-    <a class="nav-item active" href="dashboard-admin.html">
+    <button class="nav-item active" data-view="dashboard" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-      Dashboard</a>
+      Dashboard</button>
+    <button class="nav-item" data-view="teknisi" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Teknisi &amp; Chat<span class="nav-badge hidden" id="chatBadge">0</span></button>
+    <button class="nav-item" data-view="rekap" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      Rekap &amp; Download</button>
+    <button class="nav-item" data-view="setting" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Setting</button>
+    <div class="nav-sec">Aplikasi Laporan</div>
     <a class="nav-item" href="index.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
       Laporan AC</a>
     <a class="nav-item" href="laporan-pool.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 17c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0M7 15V5a2 2 0 0 1 4 0M13 15V5a2 2 0 0 1 4 0"/></svg>
       Laporan Pool</a>
-    <a class="nav-item" href="rekap-bulanan-desember-2026.html">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-      Rekap Bulanan</a>
     <div class="side-foot">
       <div class="user-chip">
-        <div class="avatar" id="userAvatar">O</div>
+        <div class="avatar" id="userAvatar">A</div>
         <div><b id="userName">Admin</b><span id="userEmail"></span></div>
       </div>
       <button class="btn-ghost" id="logoutBtn" type="button">Keluar</button>
@@ -254,7 +286,7 @@ tbody tr:hover{background:#FAFAFF}
   <main class="main">
     <div class="topbar">
       <div>
-        <h1>Dashboard Admin</h1>
+        <h1 id="viewTitle">Dashboard Admin</h1>
         <p id="dashSub">Ringkasan laporan maintenance Ocean Jaya.</p>
       </div>
       <div class="top-actions">
@@ -264,9 +296,9 @@ tbody tr:hover{background:#FAFAFF}
     </div>
 
     <div id="loadErr"></div>
-    <div id="loading"><div class="spin"></div>Memuat data laporan dari database…</div>
 
-    <div id="dashBody" style="display:none">
+    <!-- ===== VIEW: DASHBOARD ===== -->
+    <div id="view-dashboard">
       <section class="kpis">
         <div class="card kpi c1">
           <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div>
@@ -304,6 +336,17 @@ tbody tr:hover{background:#FAFAFF}
             <div class="donut" id="donut"></div>
             <div class="donut-legend" id="donutLegend"></div>
           </div>
+        </div>
+      </section>
+
+      <section class="grid2eq">
+        <div class="card">
+          <div class="card-head"><div><h2>Tren 6 Bulan Terakhir</h2><p class="card-sub">Total laporan AC + Pool per bulan</p></div></div>
+          <div id="trend"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Jadwal Maintenance Berikutnya</h2><p class="card-sub" id="schedSub">Kamar yang jatuh tempo / lewat jadwal</p></div></div>
+          <div id="schedList"></div>
         </div>
       </section>
 
@@ -346,7 +389,7 @@ tbody tr:hover{background:#FAFAFF}
 
       <section class="grid3">
         <div class="card">
-          <div class="card-head"><div><h2>Temuan Lapangan</h2><p class="card-sub">Yang masih perlu tindak lanjut</p></div></div>
+          <div class="card-head"><div><h2>Temuan Lapangan</h2><p class="card-sub">Bulan terpilih, perlu tindak lanjut</p></div></div>
           <div id="findList"></div>
         </div>
         <div class="card">
@@ -359,6 +402,94 @@ tbody tr:hover{background:#FAFAFF}
         </div>
       </section>
     </div>
+
+    <!-- ===== VIEW: TEKNISI & CHAT ===== -->
+    <div id="view-teknisi" class="hidden">
+      <div class="chat-layout">
+        <div class="card">
+          <div class="card-head"><div><h2>Teknisi</h2><p class="card-sub" id="tekSub">Status aktif &amp; chat</p></div></div>
+          <div id="tekList"><div class="empty">Memuat daftar teknisi…</div></div>
+        </div>
+        <div class="card chat-box">
+          <div class="chat-head">
+            <div class="avatar" id="chatAvatar">?</div>
+            <div><b id="chatName">Pilih teknisi</b><span id="chatStatus">Ketuk nama teknisi di sebelah kiri untuk mulai chat</span></div>
+          </div>
+          <div class="chat-msgs" id="chatMsgs">
+            <div class="empty">Belum ada percakapan dipilih.<br>Chat ini tersimpan di database dan langsung muncul di halaman teknisi.</div>
+          </div>
+          <form class="chat-input" id="chatForm">
+            <textarea id="chatText" rows="1" placeholder="Tulis pesan untuk teknisi…" disabled></textarea>
+            <button class="btn-send" id="chatSend" type="submit" disabled>Kirim</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== VIEW: REKAP ===== -->
+    <div id="view-rekap" class="hidden">
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Rekap Bulanan Lengkap</h2>
+          <p class="card-sub" id="rekapSub">Unduh rekap bulan terpilih (ganti bulan di kanan atas) beserta foto-fotonya.</p></div></div>
+        <div class="dl-grid">
+          <button class="dl-card" id="dlPdf" type="button">
+            <div class="ic" style="background:#FDECEA;color:#D93025"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15h6M9 18h4"/></svg></div>
+            <b>Download PDF + Foto</b>
+            <p>Rekap lengkap siap cetak: ringkasan, tabel semua laporan, detail tiap kamar, dan foto sebelum/sesudah. Terbuka sebagai halaman cetak — pilih “Simpan sebagai PDF”.</p>
+          </button>
+          <button class="dl-card" id="dlExcel" type="button">
+            <div class="ic" style="background:#E0F5F1;color:#0E7A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
+            <b>Download Excel + Link Foto</b>
+            <p>File .xlsx berisi sheet Ringkasan, Rekap AC, dan Rekap Pool. Setiap laporan dilengkapi link foto (berlaku 7 hari) untuk dibuka/diunduh.</p>
+          </button>
+        </div>
+        <div class="progress" id="dlProgress"><span id="dlProgressText">Menyiapkan…</span>
+          <div class="bar"><i id="dlProgressBar" style="width:0%"></i></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Isi Rekap</h2><p class="card-sub" id="rekapInfo">—</p></div></div>
+        <div id="rekapSummary"></div>
+      </div>
+    </div>
+
+    <!-- ===== VIEW: SETTING ===== -->
+    <div id="view-setting" class="hidden">
+      <div class="grid2eq">
+        <div class="card">
+          <div class="card-head"><div><h2>Pengaturan Laporan</h2><p class="card-sub">Berlaku untuk dashboard admin</p></div></div>
+          <div class="field"><label for="setTarget">Target unit AC per bulan</label>
+            <input id="setTarget" type="number" min="1" max="1000"></div>
+          <div class="field"><label for="setCycle">Siklus maintenance per kamar (bulan)</label>
+            <input id="setCycle" type="number" min="1" max="24"></div>
+          <button class="btn" id="saveSettings" type="button">Simpan Pengaturan</button>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Akun Saya</h2><p class="card-sub" id="myAccountInfo">—</p></div></div>
+          <div class="field"><label for="myUsername">Username</label>
+            <input id="myUsername" type="text" minlength="3"></div>
+          <button class="btn soft" id="saveUsername" type="button">Simpan Username</button>
+          <div class="field" style="margin-top:24px"><label>Kata sandi</label>
+            <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
+            <button class="btn soft" id="resetPass" type="button">Kirim Link Reset Kata Sandi</button></div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Kelola User &amp; Level</h2>
+          <p class="card-sub">Teknisi mendaftar sendiri lewat halaman login. Di sini admin bisa menaikkan/menurunkan level mereka.</p></div></div>
+        <div style="overflow-x:auto">
+        <table id="userTable">
+          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Status</th><th>Ubah Level</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Keamanan Database</h2>
+          <p class="card-sub">Level admin/teknisi di halaman ini adalah gerbang tampilan. Agar teknisi benar-benar tidak bisa membaca chat orang lain atau menaikkan levelnya sendiri, pasang aturan Firestore ini sekali saja di Firebase Console → Firestore Database → Rules, lalu Publish.</p></div></div>
+        <pre class="rules" id="rulesText"></pre>
+        <button class="btn soft" id="copyRules" type="button" style="margin-top:14px">Salin Aturan Firestore</button>
+      </div>
+    </div>
   </main>
 </div>
 </section>
@@ -368,14 +499,21 @@ tbody tr:hover{background:#FAFAFF}
   <button class="x" id="drawerX" type="button" aria-label="Tutup">✕</button>
   <div id="drawerBody"></div>
 </aside>
+<div class="toast" id="toast"></div>
 
 <script>
-/* ===== Dashboard Admin Ocean Jaya — data langsung dari Firestore yang sama
-   dengan aplikasi Laporan Maintenance (koleksi reports + pool_reports). ===== */
+/* ===== Dashboard Admin Ocean Jaya (level admin).
+   Data: Firestore reports + pool_reports (sama dengan aplikasi laporan),
+   users (level admin/teknisi), presence (teknisi aktif), chats (chat admin<->teknisi),
+   settings/app (target & siklus). Foto: Supabase bucket laporan-ac. ===== */
 const FIREBASE_CONFIG={apiKey:"AIzaSyBTX5HcN--v-LKVjTKaukTBYiyE2YnT8ps",authDomain:"laporan-ac-movenpick.firebaseapp.com",projectId:"laporan-ac-movenpick",storageBucket:"laporan-ac-movenpick.firebasestorage.app",messagingSenderId:"949443782856",appId:"1:949443782856:web:a679b1da44184bfadeddfd"};
+const SUPABASE_CONFIG={url:"https://hdadjbhwzbycldftniqd.supabase.co",anonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhkYWRqYmh3emJ5Y2xkZnRuaXFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzc4NjcsImV4cCI6MjExMTkxMzg2N30.7ZOMYG9bwOppdWir0s6uvH7utfWW49hEnCQ0NoYJAMI",bucket:"laporan-ac"};
+const ADMIN_EMAILS=['yudharagaputra30@gmail.com'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TARGET_BULAN=60;
+let toastTimer=null;
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3400)}
 
 const COND_LABEL={evap:'Evaporator',motor:'Motor fan',blower:'Blower fan',motorized:'Motorized',ducting:'Ducting',
   grill:'Grill',talang:'Talang',insulasi:'Insulasi pipa & unit',remote:'Remote',pompadrain:'Pompa drain',
@@ -384,6 +522,7 @@ const VAL={baik:'Baik',kotor:'Kotor',kurang:'Kurang baik'};
 const isFind=v=>v==='kurang'||v==='kotor';
 const CAT_OPTS=['Akses FCU kecil','Tidak ada manhole','Jarak manhole dengan FCU jauh','Ducting supply rusak','Ducting return rusak','Grill supply rusak','Grill return rusak','Insulation FCU rusak','Pipa AC kondensasi','Talang unit rusak / bocor','Unit dan seluruh asesoris pendukung dalam kondisi baik'];
 const CAT_OK=CAT_OPTS.length-1;
+const TYPE_LABEL={fcu:'FCU',split:'Split',cassette:'Cassette'};
 
 function unitFindings(u){
   const out=[];const cond=(u.after&&u.after.cond)||{};
@@ -399,54 +538,119 @@ function poolWork(r){const L=['Skimming','Sikat dinding','Vacuum','Basket skimme
   const a=(r.cek||[]).map((c,i)=>c&&c.done==='ya'?L[i]:null).filter(Boolean);
   if(r.alat&&r.alat.backwash&&r.alat.backwash.v==='sudah')a.push('Backwash');
   return a.join(', ')||'Kunjungan pool'}
-function photoCount(r){let n=0;(r.units||[]).forEach(u=>['before','after'].forEach(k=>{const p=u[k];if(!p)return;
-  n+=(p.photos||[]).length+(p.catPhotos||[]).length}));return n}
+function reportPhotos(r){
+  const out=[];
+  (r.units||[]).forEach((u,ui)=>['before','after'].forEach(phase=>{
+    const p=u[phase];if(!p)return;
+    (p.photos||[]).forEach(ph=>out.push({unit:ui+1,phase,ph}));
+    (p.catPhotos||[]).forEach(ph=>out.push({unit:ui+1,phase,ph,cat:true}));
+  }));
+  return out;
+}
+const photoCount=r=>reportPhotos(r).length;
 const monthName=m=>{const[y,mo]=m.split('-').map(Number);
   return new Date(y,mo-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})};
 const fmtTgl=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');
   return isNaN(d)?s:d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})};
 const weekIdx=d=>{const n=parseInt((d||'').slice(8,10),10);return isNaN(n)?0:Math.min(3,Math.floor((n-1)/7))};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-
-let db=null,auth=null;
-let ALL_AC=[],ALL_POOL=[];
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true};
+const addMonths=(s,n)=>{const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1+n,d);
+  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')};
+const dayDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
+const fmtJam=ts=>{const d=new Date(ts);return d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' '+
+  d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':')};
+const ago=ts=>{const s=Math.max(0,Math.floor((Date.now()-ts)/1000));
+  if(s<90)return'baru saja';if(s<3600)return Math.floor(s/60)+' mnt lalu';
+  if(s<86400)return Math.floor(s/3600)+' jam lalu';return Math.floor(s/86400)+' hari lalu'};
 
 firebase.initializeApp(FIREBASE_CONFIG);
-auth=firebase.auth();db=firebase.firestore();
+const auth=firebase.auth(),db=firebase.firestore();
+let sb=null;
+try{if(window.supabase&&window.supabase.createClient)
+  sb=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey)}catch(e){sb=null}
+
+let ME=null,MY_PROFILE=null;
+let ALL_AC=[],ALL_POOL=[],USERS=[],PRESENCE={},CHATS={};
+let SETTINGS={targetBulanan:60,cycleBulan:3};
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null};
+let unsubMsgs=null,presenceTimer=null;
+
+/* ---------- gerbang level ---------- */
+async function resolveRole(user){
+  const ref=db.collection('users').doc(user.uid);
+  const snap=await ref.get().catch(()=>null);
+  const data=snap&&snap.exists?snap.data():null;
+  if(data&&data.role){MY_PROFILE=data;return data.role}
+  let role='teknisi';
+  if(ADMIN_EMAILS.includes((user.email||'').toLowerCase()))role='admin';
+  else{
+    try{
+      const admins=await db.collection('users').where('role','==','admin').limit(1).get();
+      if(admins.empty)role='admin';
+    }catch(e){}
+  }
+  MY_PROFILE={username:user.displayName||(user.email||'').split('@')[0],email:user.email||'',role:role};
+  await ref.set({...MY_PROFILE,createdAt:Date.now()},{merge:true}).catch(()=>{});
+  return role;
+}
 
 auth.onAuthStateChanged(async user=>{
-  if(user){
-    $('#loginView').style.display='none';
-    $('#appView').style.display='block';
-    $('#userEmail').textContent=user.email||'';
-    $('#userName').textContent=(user.email||'Admin').split('@')[0];
-    $('#userAvatar').textContent=((user.email||'O')[0]||'O').toUpperCase();
-    $('#monthPick').value=state.month;
-    await loadData();
-  }else{
-    $('#appView').style.display='none';
-    $('#loginView').style.display='flex';
+  if(!user){location.replace('login.html');return}
+  ME=user;
+  $('#checkingText').textContent='Memeriksa level akun…';
+  let role='teknisi';
+  try{role=await resolveRole(user)}catch(e){}
+  if(role!=='admin'){
+    $('#checkingText').textContent='Akun teknisi — mengarahkan ke dashboard teknisi…';
+    location.replace('index.html');
+    return;
   }
+  $('#checking').classList.add('hidden');
+  $('#appView').classList.remove('hidden');
+  $('#userEmail').textContent=user.email||'';
+  $('#userName').textContent=(MY_PROFILE&&MY_PROFILE.username)||(user.email||'Admin').split('@')[0];
+  $('#userAvatar').textContent=($('#userName').textContent[0]||'A').toUpperCase();
+  $('#monthPick').value=state.month;
+  $('#myAccountInfo').textContent=(user.email||'')+' · level Admin';
+  $('#myUsername').value=(MY_PROFILE&&MY_PROFILE.username)||'';
+  startPresence();
+  await loadSettings();
+  await loadData();
+  listenUsersPresenceChats();
 });
 
-$('#loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const btn=$('#loginBtn'),err=$('#loginErr');
-  btn.disabled=true;btn.textContent='Masuk…';err.style.display='none';
+$('#logoutBtn').addEventListener('click',async()=>{
+  stopPresence();
+  await auth.signOut().catch(()=>{});
+  location.replace('login.html');
+});
+
+/* ---------- presence admin ---------- */
+function startPresence(){
+  const beat=()=>{if(!ME)return;
+    db.collection('presence').doc(ME.uid).set({
+      name:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'Admin',email:ME.email||'',
+      role:'admin',page:'admin',lastSeen:Date.now()},{merge:true}).catch(()=>{})};
+  beat();presenceTimer=setInterval(beat,30000);
+}
+function stopPresence(){
+  if(presenceTimer)clearInterval(presenceTimer);
+  if(ME)db.collection('presence').doc(ME.uid).set({lastSeen:0},{merge:true}).catch(()=>{});
+}
+window.addEventListener('beforeunload',stopPresence);
+
+/* ---------- data ---------- */
+async function loadSettings(){
   try{
-    await auth.signInWithEmailAndPassword($('#loginEmail').value.trim(),$('#loginPass').value);
-  }catch(ex){
-    err.textContent='Gagal masuk: email atau kata sandi salah, atau koneksi bermasalah.';
-    err.style.display='block';
-  }finally{btn.disabled=false;btn.textContent='Masuk'}
-});
-$('#logoutBtn').addEventListener('click',()=>auth.signOut());
-
+    const snap=await db.collection('settings').doc('app').get();
+    if(snap.exists){const d=snap.data()||{};
+      if(+d.targetBulanan>0)SETTINGS.targetBulanan=+d.targetBulanan;
+      if(+d.cycleBulan>0)SETTINGS.cycleBulan=+d.cycleBulan;}
+  }catch(e){}
+  $('#setTarget').value=SETTINGS.targetBulanan;
+  $('#setCycle').value=SETTINGS.cycleBulan;
+}
 async function loadData(){
-  $('#loading').style.display='block';
-  $('#dashBody').style.display='none';
-  $('#loadErr').style.display='none';
   try{
     const [acSnap,poolSnap]=await Promise.all([
       db.collection('reports').get(),
@@ -459,12 +663,53 @@ async function loadData(){
     const e=$('#loadErr');
     e.textContent='Gagal memuat data dari database: '+(ex.message||ex)+'. Periksa koneksi lalu muat ulang halaman.';
     e.style.display='block';
-  }finally{$('#loading').style.display='none'}
+  }
 }
-
+function listenUsersPresenceChats(){
+  db.collection('users').onSnapshot(snap=>{
+    USERS=[];snap.forEach(d=>USERS.push({uid:d.id,...d.data()}));
+    renderTeknisi();renderUserTable();
+  },()=>{});
+  db.collection('presence').onSnapshot(snap=>{
+    PRESENCE={};snap.forEach(d=>PRESENCE[d.id]=d.data());
+    renderTeknisi();renderUserTable();updateChatStatus();
+  },()=>{});
+  db.collection('chats').onSnapshot(snap=>{
+    CHATS={};snap.forEach(d=>CHATS[d.id]=d.data());
+    renderTeknisi();updateChatBadge();
+  },()=>{});
+}
+const isOnline=uid=>{const p=PRESENCE[uid];return !!(p&&p.lastSeen&&Date.now()-p.lastSeen<150000)};
 const monthAC=()=>ALL_AC.filter(r=>(r.tanggal||'').slice(0,7)===state.month);
 const monthPool=()=>ALL_POOL.filter(r=>(r.tgl||'').slice(0,7)===state.month);
 
+/* ---------- navigasi view ---------- */
+const VIEW_META={
+  dashboard:['Dashboard Admin',null],
+  teknisi:['Teknisi & Chat','Teknisi yang aktif dan chat langsung ke halaman teknisi.'],
+  rekap:['Rekap & Download','Unduh rekap bulanan lengkap beserta foto (PDF / Excel).'],
+  setting:['Setting','Pengaturan laporan, kelola user & level, dan keamanan database.']
+};
+function setView(v){
+  state.view=v;
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  ['dashboard','teknisi','rekap','setting'].forEach(k=>
+    $('#view-'+k).classList.toggle('hidden',k!==v));
+  $('#viewTitle').textContent=VIEW_META[v][0];
+  if(VIEW_META[v][1])$('#dashSub').textContent=VIEW_META[v][1];
+  else renderSub();
+  if(v==='rekap')renderRekapInfo();
+}
+document.querySelectorAll('[data-view]').forEach(b=>
+  b.addEventListener('click',()=>setView(b.dataset.view)));
+function renderSub(){
+  const ac=monthAC();
+  const hotels=[...new Set(ac.map(r=>(r.hotel||'').trim()).filter(Boolean))];
+  $('#dashSub').textContent='Ringkasan laporan maintenance — '+
+    (hotels.length===1?hotels[0]:'Ocean Jaya')+', '+monthName(state.month)+'.';
+}
+
+/* ---------- dashboard ---------- */
 function lineChart(acW,poolW){
   const W=640,H=280,PL=38,PR=42,PT=22,PB=34;
   const maxV=Math.max(4,...acW,...poolW),max=Math.ceil(maxV/2)*2;
@@ -487,7 +732,6 @@ function lineChart(acW,poolW){
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Grafik aktivitas laporan per pekan">'
     +g+(state.lgAc?series(acW,'#7C5CF1','fillAc'):'')+(state.lgPool?series(poolW,'#F5A623','fillPool'):'')+'</svg>';
 }
-
 function donut(done,follow){
   const C=2*Math.PI*78,total=done+follow;
   const doneLen=total?done/total*C:0,followLen=total?follow/total*C:0;
@@ -497,14 +741,17 @@ function donut(done,follow){
     +seg(followLen,doneLen,'#F5A623')+seg(doneLen,0,'#1DB6A4')+'</svg>'
     +'<div class="donut-c"><b>'+String(pct).replace('.',',')+'%</b><span>selesai</span></div>';
 }
-
+function unitLabel(r){const u=(r.units||[])[0];if(!u)return'—';
+  return (TYPE_LABEL[u.tipe]||'FCU')+((r.units||[]).length>1?' · '+r.units.length+' unit':'')+(u.lokasi?' · '+u.lokasi:'')}
+function acTek(r){const n=(r.staff||[]).map(s=>(s.nama||'').trim()).filter(Boolean);
+  if(!n.length)return'—';if(n.length<=2)return n.join(' & ');return n[0]+' & '+n[1]+' +'+(n.length-2)}
 function rows(){
   const ac=monthAC(),pool=monthPool();
   let out=[];
   if(state.flt!=='pool')out=out.concat(ac.map(r=>({d:r.tanggal||'',jenis:'AC',kamar:String(r.kamar||''),
-    lok:'Kamar '+(r.kamar||'—'),unit:unitLabel(r),tek:acTek(r),follow:acNeedsFollow(r),id:r.id,pool:false,raw:r})));
+    lok:'Kamar '+(r.kamar||'—'),unit:unitLabel(r),tek:acTek(r),follow:acNeedsFollow(r),pool:false,raw:r})));
   if(state.flt!=='ac')out=out.concat(pool.map(r=>({d:r.tgl||'',jenis:'Pool',kamar:'',
-    lok:r.propNama||'Kolam',unit:poolWork(r),tek:(r.tekNama||r.pengawas||'—'),follow:poolNeedsFollow(r),id:r.id,pool:true,raw:r})));
+    lok:r.propNama||'Kolam',unit:poolWork(r),tek:(r.tekNama||r.pengawas||'—'),follow:poolNeedsFollow(r),pool:true,raw:r})));
   if(state.flt==='done')out=out.filter(r=>!r.follow);
   if(state.flt==='follow')out=out.filter(r=>r.follow);
   const q=state.q.trim().toLowerCase();
@@ -516,21 +763,13 @@ function rows(){
   else out.sort((a,b)=>b.d.localeCompare(a.d)||kamarCmp(a,b));
   return out;
 }
-function unitLabel(r){const u=(r.units||[])[0];if(!u)return'—';
-  const t={fcu:'FCU',split:'Split',cassette:'Cassette'}[u.tipe]||'FCU';
-  return t+((r.units||[]).length>1?' · '+r.units.length+' unit':'')+(u.lokasi?' · '+u.lokasi:'')}
-function acTek(r){const n=(r.staff||[]).map(s=>(s.nama||'').trim()).filter(Boolean);
-  if(!n.length)return'—';if(n.length<=2)return n.join(' & ');return n[0]+' & '+n[1]+' +'+(n.length-2)}
-
 function render(){
   const ac=monthAC(),pool=monthPool();
   const total=ac.length+pool.length;
   const follow=ac.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
   const done=total-follow;
   const photos=ac.reduce((n,r)=>n+photoCount(r),0);
-  const hotels=[...new Set(ac.map(r=>(r.hotel||'').trim()).filter(Boolean))];
-
-  $('#dashSub').textContent='Ringkasan laporan maintenance — '+(hotels.length===1?hotels[0]:'Ocean Jaya')+', '+monthName(state.month)+'.';
+  if(state.view==='dashboard')renderSub();
   $('#kTotal').textContent=total;
   $('#kTotalSub').textContent=ac.length+' AC · '+pool.length+' Pool';
   $('#kDone').textContent=done;
@@ -546,27 +785,67 @@ function render(){
   $('#chartSub').textContent='Per pekan — '+monthName(state.month);
   const units=ac.reduce((n,r)=>n+(r.units||[]).length,0);
   const isCurrent=state.month===today().slice(0,7);
+  const TARGET=SETTINGS.targetBulanan;
   if(isCurrent&&units>0){
     const dayNum=new Date().getDate(),dim=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate();
     const pace=units/dayNum;
-    $('#chartNote').textContent=units>=TARGET_BULAN
-      ?'Target '+TARGET_BULAN+' unit bulan ini sudah tercapai ('+units+' unit). Perkiraan akhir bulan ~'+Math.round(pace*dim)+' unit.'
-      :'Kecepatan '+pace.toFixed(1).replace('.',',')+' unit/hari · '+units+' dari target '+TARGET_BULAN+' unit · perkiraan akhir bulan ~'+Math.round(pace*dim)+' unit.';
+    $('#chartNote').textContent=units>=TARGET
+      ?'Target '+TARGET+' unit bulan ini sudah tercapai ('+units+' unit). Perkiraan akhir bulan ~'+Math.round(pace*dim)+' unit.'
+      :'Kecepatan '+pace.toFixed(1).replace('.',',')+' unit/hari · '+units+' dari target '+TARGET+' unit · perkiraan akhir bulan ~'+Math.round(pace*dim)+' unit.';
   }else{
-    $('#chartNote').textContent=total?units+' unit AC dikerjakan pada '+monthName(state.month)+' (target '+TARGET_BULAN+' unit/bulan).'
+    $('#chartNote').textContent=total?units+' unit AC dikerjakan pada '+monthName(state.month)+' (target '+TARGET+' unit/bulan).'
       :'Belum ada laporan pada '+monthName(state.month)+'.';
   }
-
   $('#donut').innerHTML=donut(done,follow);
   $('#donutLegend').innerHTML=
     '<div><i style="background:#1DB6A4"></i>Selesai <span>· '+done+' laporan</span><b>'+(total?Math.round(done/total*100):0)+'%</b></div>'
     +'<div><i style="background:#F5A623"></i>Tindak lanjut <span>· '+follow+' laporan</span><b>'+(total?Math.round(follow/total*100):0)+'%</b></div>';
-
+  renderTrend();
+  renderSchedule();
   renderTable();
   renderPanels(ac,pool);
-  $('#dashBody').style.display='block';
+  renderRekapInfo();
 }
-
+function renderTrend(){
+  const months=[];
+  const base=new Date();base.setDate(1);
+  for(let i=5;i>=0;i--){
+    const d=new Date(base.getFullYear(),base.getMonth()-i,1);
+    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const ac=ALL_AC.filter(r=>(r.tanggal||'').slice(0,7)===key).length;
+    const pool=ALL_POOL.filter(r=>(r.tgl||'').slice(0,7)===key).length;
+    months.push({key,label:d.toLocaleDateString('id-ID',{month:'short'}),ac,pool,total:ac+pool});
+  }
+  const max=Math.max(4,...months.map(m=>m.total));
+  $('#trend').innerHTML=months.map(m=>
+    '<div class="bar-row"><div class="bar-h"><span>'+esc(m.label)+' '+esc(m.key.slice(0,4))+
+    ' · '+m.ac+' AC'+(m.pool?' + '+m.pool+' Pool':'')+'</span><b>'+m.total+'</b></div>'
+    +'<div class="bar"><i style="width:'+Math.round(m.total/max*100)+'%"></i></div></div>').join('');
+}
+function renderSchedule(){
+  const last={};
+  ALL_AC.forEach(r=>{
+    const key=(r.hotel||'')+'|'+(r.kamar||'');
+    if(!r.kamar||!r.tanggal)return;
+    if(!last[key]||r.tanggal>last[key].tanggal)last[key]=r;
+  });
+  const t=today();
+  const items=Object.values(last).map(r=>{
+    const due=addMonths(r.tanggal,SETTINGS.cycleBulan);
+    return {r,due,sisa:dayDiff(t,due)};
+  }).filter(x=>x.sisa<=30).sort((a,b)=>a.sisa-b.sisa);
+  $('#schedSub').textContent='Siklus '+SETTINGS.cycleBulan+' bulan — jatuh tempo ≤30 hari / lewat jadwal';
+  $('#schedList').innerHTML=items.length?items.slice(0,7).map(x=>
+    '<div class="find-item" data-sched="'+esc(x.r.id||'')+'"><span class="dot'+(x.sisa<0?' red':'')+'"></span><div>'
+    +'<b>Kamar '+esc(x.r.kamar)+'</b> <span class="pill '+(x.sisa<0?'late':'follow')+'">'
+    +(x.sisa<0?'Lewat '+Math.abs(x.sisa)+' hari':x.sisa===0?'Hari ini':x.sisa+' hari lagi')+'</span>'
+    +'<p>Terakhir '+esc(fmtTgl(x.r.tanggal))+' · jadwal berikutnya '+esc(fmtTgl(x.due))+'</p></div></div>').join('')
+    :'<div class="empty">Tidak ada kamar jatuh tempo dalam 30 hari. 🎉</div>';
+  $('#schedList').querySelectorAll('[data-sched]').forEach(el=>el.addEventListener('click',()=>{
+    const r=ALL_AC.find(x=>x.id===el.dataset.sched);
+    if(r)openDrawer({raw:r,pool:false});
+  }));
+}
 function renderTable(){
   const all=rows(),per=8,pages=Math.max(1,Math.ceil(all.length/per));
   if(state.page>pages)state.page=pages;
@@ -576,7 +855,7 @@ function renderTable(){
   $('#prevBtn').disabled=state.page<=1;
   $('#nextBtn').disabled=state.page>=pages;
   const tb=$('#repTable tbody');
-  tb.innerHTML=show.length?show.map((r,i)=>'<tr data-row="'+i+'">'
+  tb.innerHTML=show.length?show.map((r,i)=>'<tr class="clickable" data-row="'+i+'">'
     +'<td data-l="Tanggal">'+esc(fmtTgl(r.d))+'</td>'
     +'<td data-l="Jenis"><span class="pill '+(r.pool?'pool':'ac')+'">'+r.jenis+'</span></td>'
     +'<td data-l="Lokasi / Unit" class="t-lok"><b>'+esc(r.lok)+'</b><span>'+esc(r.unit)+'</span></td>'
@@ -585,7 +864,6 @@ function renderTable(){
     :'<tr><td colspan="5"><div class="empty">Tidak ada laporan yang cocok.</div></td></tr>';
   tb.querySelectorAll('[data-row]').forEach(tr=>tr.addEventListener('click',()=>openDrawer(show[Number(tr.dataset.row)])));
 }
-
 function renderPanels(ac,pool){
   const finds=[];
   ac.filter(acNeedsFollow).forEach(r=>{
@@ -622,7 +900,6 @@ function renderPanels(ac,pool){
     +'<div><b>'+esc(name)+'</b><span>Teknisi</span></div><span class="cnt">'+n+' laporan</span></div>').join('')
     :'<div class="empty">Belum ada data teknisi bulan ini.</div>';
 }
-
 function openDrawer(row){
   const r=row.raw,body=$('#drawerBody');
   if(row.pool){
@@ -645,7 +922,7 @@ function openDrawer(row){
     (r.units||[]).forEach((u,i)=>{
       const f=unitFindings(u);
       const rd=(p,k,unit)=>{const v=p&&p[k];return v==null||v===''?'—':v+' '+unit};
-      h+='<h3>Unit '+(i+1)+' — '+esc({fcu:'FCU',split:'Split',cassette:'Cassette'}[u.tipe]||'FCU')+(u.lokasi?' · '+esc(u.lokasi):'')+'</h3>'
+      h+='<h3>Unit '+(i+1)+' — '+esc(TYPE_LABEL[u.tipe]||'FCU')+(u.lokasi?' · '+esc(u.lokasi):'')+'</h3>'
         +'<div class="kv"><span>Air flow</span><b>'+esc(rd(u.before,'airflow','m/s'))+' → '+esc(rd(u.after,'airflow','m/s'))+'</b></div>'
         +'<div class="kv"><span>Temp grill</span><b>'+esc(rd(u.before,'tgrill','°C'))+' → '+esc(rd(u.after,'tgrill','°C'))+'</b></div>'
         +'<div class="kv"><span>Temp ruangan</span><b>'+esc(rd(u.before,'troom','°C'))+' → '+esc(rd(u.after,'troom','°C'))+'</b></div>'
@@ -678,7 +955,6 @@ function closeDrawer(){
 $('#drawerX').addEventListener('click',closeDrawer);
 $('#drawerBg').addEventListener('click',closeDrawer);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
-
 $('#monthPick').addEventListener('change',e=>{if(e.target.value){state.month=e.target.value;state.page=1;render()}});
 $('#q').addEventListener('input',e=>{state.q=e.target.value;state.page=1;renderTable()});
 $('#flt').addEventListener('change',e=>{state.flt=e.target.value;state.page=1;renderTable()});
@@ -687,6 +963,440 @@ $('#prevBtn').addEventListener('click',()=>{if(state.page>1){state.page--;render
 $('#nextBtn').addEventListener('click',()=>{state.page++;renderTable()});
 $('#lgAc').addEventListener('click',e=>{state.lgAc=!state.lgAc;e.currentTarget.classList.toggle('off',!state.lgAc);render()});
 $('#lgPool').addEventListener('click',e=>{state.lgPool=!state.lgPool;e.currentTarget.classList.toggle('off',!state.lgPool);render()});
+
+/* ---------- teknisi & chat ---------- */
+function teknisiUsers(){return USERS.filter(u=>u.role!=='admin')}
+function updateChatBadge(){
+  const n=Object.values(CHATS).reduce((s,c)=>s+(+c.unreadAdmin||0),0);
+  const b=$('#chatBadge');
+  b.textContent=n;b.classList.toggle('hidden',n===0);
+}
+function renderTeknisi(){
+  const list=teknisiUsers().sort((a,b)=>
+    (isOnline(b.uid)-isOnline(a.uid))||String(a.username||'').localeCompare(String(b.username||'')));
+  const online=list.filter(u=>isOnline(u.uid)).length;
+  $('#tekSub').textContent=list.length+' teknisi terdaftar · '+online+' aktif sekarang';
+  $('#tekList').innerHTML=list.length?list.map(u=>{
+    const c=CHATS[u.uid]||{},p=PRESENCE[u.uid]||{},on=isOnline(u.uid);
+    const name=u.username||(u.email||'').split('@')[0]||'Teknisi';
+    return '<div class="tek-item'+(state.chatUid===u.uid?' sel':'')+'" data-tek="'+esc(u.uid)+'">'
+      +'<div class="avatar">'+esc(name[0].toUpperCase())+'<i class="'+(on?'on':'')+'"></i></div>'
+      +'<div><b>'+esc(name)+'</b><span>'
+      +(c.lastText?esc(c.lastText):(on?'Aktif sekarang':(p.lastSeen?'Terakhir aktif '+ago(p.lastSeen):'Belum pernah aktif')))
+      +'</span></div>'
+      +((+c.unreadAdmin>0)?'<span class="unread">'+c.unreadAdmin+'</span>':'')
+      +'</div>';
+  }).join('')
+  :'<div class="empty">Belum ada teknisi terdaftar.<br>Teknisi daftar lewat halaman <b>login.html</b> (tab Daftar), lalu muncul di sini.</div>';
+  $('#tekList').querySelectorAll('[data-tek]').forEach(el=>
+    el.addEventListener('click',()=>openChat(el.dataset.tek)));
+}
+function chatUser(){return USERS.find(u=>u.uid===state.chatUid)}
+function updateChatStatus(){
+  if(!state.chatUid)return;
+  const u=chatUser();if(!u)return;
+  const p=PRESENCE[u.uid]||{};
+  $('#chatStatus').textContent=isOnline(u.uid)?'Aktif sekarang'
+    :(p.lastSeen?'Terakhir aktif '+ago(p.lastSeen):'Belum pernah aktif');
+}
+function openChat(uid){
+  state.chatUid=uid;
+  const u=USERS.find(x=>x.uid===uid);
+  const name=(u&&(u.username||(u.email||'').split('@')[0]))||'Teknisi';
+  $('#chatName').textContent=name;
+  $('#chatAvatar').textContent=name[0].toUpperCase();
+  updateChatStatus();
+  $('#chatText').disabled=false;
+  $('#chatSend').disabled=false;
+  renderTeknisi();
+  db.collection('chats').doc(uid).set({unreadAdmin:0},{merge:true}).catch(()=>{});
+  if(unsubMsgs)unsubMsgs();
+  $('#chatMsgs').innerHTML='<div class="empty">Memuat percakapan…</div>';
+  unsubMsgs=db.collection('chats').doc(uid).collection('messages')
+    .orderBy('ts','asc').limitToLast(200)
+    .onSnapshot(snap=>{
+      const box=$('#chatMsgs');
+      if(snap.empty){box.innerHTML='<div class="empty">Belum ada pesan. Kirim pesan pertama ke '+esc(name)+'.</div>';return}
+      box.innerHTML='';
+      snap.forEach(d=>{
+        const m=d.data();
+        const div=document.createElement('div');
+        div.className='bubble '+(m.from==='admin'?'me':'them');
+        div.textContent=m.text||'';
+        const sm=document.createElement('small');
+        sm.textContent=(m.from==='admin'?'Admin':name)+' · '+fmtJam(m.ts||Date.now());
+        div.appendChild(sm);
+        box.appendChild(div);
+      });
+      box.scrollTop=box.scrollHeight;
+      db.collection('chats').doc(uid).set({unreadAdmin:0},{merge:true}).catch(()=>{});
+    },e=>{
+      $('#chatMsgs').innerHTML='<div class="empty">Gagal memuat chat: '+esc(e.message||e)+'</div>';
+    });
+}
+$('#chatForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const uid=state.chatUid,text=$('#chatText').value.trim();
+  if(!uid||!text)return;
+  const btn=$('#chatSend');btn.disabled=true;
+  try{
+    const now=Date.now();
+    await db.collection('chats').doc(uid).collection('messages').add({
+      from:'admin',fromName:(MY_PROFILE&&MY_PROFILE.username)||'Admin',text:text,ts:now});
+    await db.collection('chats').doc(uid).set({
+      lastText:text,lastTs:now,unreadAdmin:0,
+      unreadTeknisi:firebase.firestore.FieldValue.increment(1)},{merge:true});
+    $('#chatText').value='';
+  }catch(ex){toast('Gagal mengirim pesan: '+(ex.message||ex))}
+  finally{btn.disabled=false;$('#chatText').focus()}
+});
+$('#chatText').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}
+});
+
+/* ---------- rekap & download ---------- */
+function renderRekapInfo(){
+  const ac=monthAC(),pool=monthPool();
+  const follow=ac.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
+  const photos=ac.reduce((n,r)=>n+photoCount(r),0);
+  $('#rekapSub').textContent='Unduh rekap '+monthName(state.month)+' lengkap beserta foto-fotonya. Ganti bulan di kanan atas.';
+  $('#rekapInfo').textContent='Isi rekap '+monthName(state.month);
+  $('#rekapSummary').innerHTML=
+    '<div class="kv"><span>Total laporan</span><b>'+(ac.length+pool.length)+' ('+ac.length+' AC · '+pool.length+' Pool)</b></div>'
+    +'<div class="kv"><span>Selesai / tindak lanjut</span><b>'+(ac.length+pool.length-follow)+' / '+follow+'</b></div>'
+    +'<div class="kv"><span>Unit AC dikerjakan</span><b>'+ac.reduce((n,r)=>n+(r.units||[]).length,0)+' unit</b></div>'
+    +'<div class="kv"><span>Foto terdokumentasi</span><b>'+photos.toLocaleString('id-ID')+' foto</b></div>';
+}
+function setProgress(text,pct){
+  const p=$('#dlProgress');
+  if(text==null){p.style.display='none';return}
+  p.style.display='block';
+  $('#dlProgressText').textContent=text;
+  $('#dlProgressBar').style.width=Math.round(pct||0)+'%';
+}
+async function photoDataURL(ph){
+  if(typeof ph==='string')return ph.startsWith('data:')?ph:null;
+  if(ph&&ph.path&&sb){
+    try{
+      const r=await sb.storage.from(SUPABASE_CONFIG.bucket).download(ph.path);
+      if(r&&!r.error&&r.data){
+        return await new Promise(res=>{
+          const fr=new FileReader();
+          fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);
+          fr.readAsDataURL(r.data);
+        });
+      }
+    }catch(e){}
+  }
+  return null;
+}
+async function photoSignedURL(ph){
+  if(typeof ph==='string')return ph.startsWith('data:')?'(foto lama, tersimpan di aplikasi)':ph;
+  if(ph&&ph.path&&sb){
+    try{
+      const r=await sb.storage.from(SUPABASE_CONFIG.bucket).createSignedUrl(ph.path,7*24*3600);
+      if(r&&r.data&&r.data.signedUrl)return r.data.signedUrl;
+    }catch(e){}
+  }
+  return '';
+}
+async function mapLimit(items,limit,fn,onProgress){
+  const out=new Array(items.length);let idx=0,done=0;
+  async function worker(){
+    while(idx<items.length){
+      const i=idx++;
+      out[i]=await fn(items[i],i);
+      done++;if(onProgress)onProgress(done,items.length);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(limit,items.length||1)},worker));
+  return out;
+}
+const findingsText=r=>{
+  const items=[];(r.units||[]).forEach(u=>unitFindings(u).forEach(f=>items.push(f.label+' '+f.val.toLowerCase())));
+  return [...new Set(items)].join(', ');
+};
+const notesText=r=>{
+  const out=[];
+  (r.units||[]).forEach(u=>{
+    [u.before,u.after].forEach(p=>{
+      ((p&&p.catPick)||[]).filter(j=>j!==CAT_OK).forEach(j=>{if(CAT_OPTS[j])out.push(CAT_OPTS[j])});
+      const t=(p&&p.catatan||'').trim();if(t)out.push(t);
+    });
+  });
+  return [...new Set(out)].join('; ');
+};
+
+$('#dlExcel').addEventListener('click',async()=>{
+  const btn=$('#dlExcel');btn.disabled=true;
+  try{
+    if(typeof XLSX==='undefined')throw new Error('Pustaka Excel belum termuat, periksa koneksi.');
+    const ac=[...monthAC()].sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')||
+      String(a.kamar||'').localeCompare(String(b.kamar||''),'id',{numeric:true}));
+    const pool=[...monthPool()].sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||''));
+    const allPhotos=[];
+    ac.forEach(r=>reportPhotos(r).forEach(p=>allPhotos.push(p.ph)));
+    setProgress('Menyiapkan link '+allPhotos.length+' foto…',5);
+    const urls=await mapLimit(allPhotos,8,ph=>photoSignedURL(ph),
+      (d,t)=>setProgress('Menyiapkan link foto '+d+'/'+t+'…',5+d/Math.max(1,t)*80));
+    let cursor=0;
+    const acRows=ac.map(r=>{
+      const n=photoCount(r);
+      const links=urls.slice(cursor,cursor+n).filter(Boolean);cursor+=n;
+      const u=(r.units||[])[0]||{};
+      const rd=(p,k)=>p&&p[k]!=null&&p[k]!==''?p[k]:'';
+      return {
+        'Tanggal':fmtTgl(r.tanggal),'Kamar':r.kamar||'','Hotel':r.hotel||'',
+        'Teknisi':acTek(r),'Unit':unitLabel(r),
+        'Status':acNeedsFollow(r)?'Tindak lanjut':'Selesai',
+        'Temuan (sesudah)':findingsText(r),'Catatan':notesText(r),
+        'Airflow sebelum (m/s)':rd(u.before,'airflow'),'Airflow sesudah (m/s)':rd(u.after,'airflow'),
+        'Temp grill sebelum (°C)':rd(u.before,'tgrill'),'Temp grill sesudah (°C)':rd(u.after,'tgrill'),
+        'Temp ruangan sebelum (°C)':rd(u.before,'troom'),'Temp ruangan sesudah (°C)':rd(u.after,'troom'),
+        'Jumlah foto':n,'Link foto (7 hari)':links.join('\n')
+      };
+    });
+    const poolRows=pool.map(r=>({
+      'Tanggal':fmtTgl(r.tgl),'Lokasi':r.propNama||'Kolam','Teknisi':r.tekNama||r.pengawas||'',
+      'Pekerjaan':poolWork(r),'Kondisi air':r.air||'',
+      'pH sesudah':(r.kit&&r.kit.ph&&r.kit.ph.a)||'',
+      'Free Chlorine sesudah':(r.kit&&r.kit.fc&&r.kit.fc.a)||'',
+      'Total Alkalinity sesudah':(r.kit&&r.kit.ta&&r.kit.ta.a)||'',
+      'Status':poolNeedsFollow(r)?'Tindak lanjut':'Selesai',
+      'Temuan':poolKitBad(r).map(b=>b.label+' '+b.val+' (standar '+b.ref+')').join(', ')
+    }));
+    const follow=ac.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
+    const summary=[
+      ['Rekap Bulanan Maintenance — Ocean Jaya'],
+      ['Periode',monthName(state.month)],
+      ['Total laporan',ac.length+pool.length],
+      ['Laporan AC',ac.length],
+      ['Laporan Pool',pool.length],
+      ['Selesai',ac.length+pool.length-follow],
+      ['Tindak lanjut',follow],
+      ['Unit AC dikerjakan',ac.reduce((n,r)=>n+(r.units||[]).length,0)],
+      ['Foto terdokumentasi',allPhotos.length],
+      ['Diunduh oleh',(MY_PROFILE&&MY_PROFILE.username)||ME.email||'Admin'],
+      ['Tanggal unduh',fmtTgl(today())]
+    ];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(summary),'Ringkasan');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(acRows.length?acRows:[{'Info':'Tidak ada laporan AC bulan ini'}]),'Rekap AC');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(poolRows.length?poolRows:[{'Info':'Tidak ada laporan Pool bulan ini'}]),'Rekap Pool');
+    setProgress('Membuat file Excel…',95);
+    XLSX.writeFile(wb,'Rekap-Maintenance-Ocean-Jaya-'+state.month+'.xlsx');
+    setProgress(null);
+    toast('Excel rekap '+monthName(state.month)+' terunduh.');
+  }catch(ex){
+    setProgress(null);
+    toast('Gagal membuat Excel: '+(ex.message||ex));
+  }finally{btn.disabled=false}
+});
+
+$('#dlPdf').addEventListener('click',async()=>{
+  const btn=$('#dlPdf');btn.disabled=true;
+  const win=window.open('','_blank');
+  if(win)win.document.write('<title>Menyiapkan rekap…</title><p style="font-family:sans-serif;padding:30px">Menyiapkan rekap + foto, tunggu sebentar…</p>');
+  try{
+    const ac=[...monthAC()].sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')||
+      String(a.kamar||'').localeCompare(String(b.kamar||''),'id',{numeric:true}));
+    const pool=[...monthPool()].sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||''));
+    const allPhotos=[];
+    ac.forEach(r=>reportPhotos(r).forEach(p=>allPhotos.push({r,...p})));
+    setProgress('Mengunduh '+allPhotos.length+' foto untuk PDF…',5);
+    const dataUrls=await mapLimit(allPhotos,6,p=>photoDataURL(p.ph),
+      (d,t)=>setProgress('Mengunduh foto '+d+'/'+t+'…',5+d/Math.max(1,t)*85));
+    const photosByReport=new Map();
+    allPhotos.forEach((p,i)=>{
+      if(!dataUrls[i])return;
+      if(!photosByReport.has(p.r))photosByReport.set(p.r,[]);
+      photosByReport.get(p.r).push({...p,src:dataUrls[i]});
+    });
+    const follow=ac.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
+    const rd=(p,k,unit)=>{const v=p&&p[k];return v==null||v===''?'—':esc(v)+' '+unit};
+    let h='<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">'
+      +'<title>Rekap Maintenance Ocean Jaya — '+esc(monthName(state.month))+'</title><style>'
+      +'body{font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#151A2D;margin:28px}'
+      +'h1{font-size:22px;margin:0}h2{font-size:16px;margin:26px 0 10px;border-bottom:2px solid #7C5CF1;padding-bottom:6px}'
+      +'.sub{color:#6B7280;margin:4px 0 18px}'
+      +'.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}'
+      +'.kpi{border:1px solid #E8EAF2;border-radius:12px;padding:12px 16px;min-width:130px}'
+      +'.kpi small{color:#6B7280;font-weight:700;display:block}.kpi b{font-size:22px}'
+      +'table{width:100%;border-collapse:collapse;font-size:12px}'
+      +'th,td{border:1px solid #E8EAF2;padding:6px 8px;text-align:left;vertical-align:top}'
+      +'th{background:#F4F0FF}'
+      +'.rep{page-break-inside:avoid;border:1px solid #E8EAF2;border-radius:12px;padding:14px;margin-bottom:14px}'
+      +'.rep h3{margin:0 0 4px;font-size:15px}.meta{color:#6B7280;font-size:12px;margin-bottom:8px}'
+      +'.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}'
+      +'.photos figure{margin:0}.photos img{width:100%;height:130px;object-fit:cover;border-radius:8px;border:1px solid #E8EAF2}'
+      +'.photos figcaption{font-size:10px;color:#6B7280;text-align:center;margin-top:3px}'
+      +'.find{background:#FFFBF2;border:1px solid #F6E3BC;border-radius:8px;padding:8px 10px;font-size:12px;margin-top:8px}'
+      +'@media print{body{margin:12px}}'
+      +'</style></head><body>'
+      +'<h1>Rekap Bulanan Maintenance — Ocean Jaya</h1>'
+      +'<p class="sub">Periode '+esc(monthName(state.month))+' · diunduh '+esc(fmtTgl(today()))+' oleh '+esc((MY_PROFILE&&MY_PROFILE.username)||'Admin')+'</p>'
+      +'<div class="kpis">'
+      +'<div class="kpi"><small>Total laporan</small><b>'+(ac.length+pool.length)+'</b></div>'
+      +'<div class="kpi"><small>Laporan AC</small><b>'+ac.length+'</b></div>'
+      +'<div class="kpi"><small>Laporan Pool</small><b>'+pool.length+'</b></div>'
+      +'<div class="kpi"><small>Selesai</small><b>'+(ac.length+pool.length-follow)+'</b></div>'
+      +'<div class="kpi"><small>Tindak lanjut</small><b>'+follow+'</b></div>'
+      +'<div class="kpi"><small>Foto</small><b>'+allPhotos.length+'</b></div>'
+      +'</div>'
+      +'<h2>Ringkasan Laporan AC</h2>'
+      +(ac.length?'<table><thead><tr><th>Tanggal</th><th>Kamar</th><th>Hotel</th><th>Teknisi</th><th>Unit</th><th>Status</th><th>Temuan</th><th>Foto</th></tr></thead><tbody>'
+        +ac.map(r=>'<tr><td>'+esc(fmtTgl(r.tanggal))+'</td><td><b>'+esc(r.kamar||'—')+'</b></td><td>'+esc(r.hotel||'')+'</td><td>'+esc(acTek(r))+'</td><td>'+esc(unitLabel(r))+'</td><td>'+(acNeedsFollow(r)?'Tindak lanjut':'Selesai')+'</td><td>'+esc(findingsText(r)||'—')+'</td><td>'+photoCount(r)+'</td></tr>').join('')
+        +'</tbody></table>':'<p>Tidak ada laporan AC bulan ini.</p>');
+    if(pool.length){
+      h+='<h2>Ringkasan Laporan Pool</h2><table><thead><tr><th>Tanggal</th><th>Lokasi</th><th>Teknisi</th><th>Pekerjaan</th><th>Air</th><th>pH</th><th>FC</th><th>TA</th><th>Status</th></tr></thead><tbody>'
+        +pool.map(r=>'<tr><td>'+esc(fmtTgl(r.tgl))+'</td><td>'+esc(r.propNama||'Kolam')+'</td><td>'+esc(r.tekNama||r.pengawas||'—')+'</td><td>'+esc(poolWork(r))+'</td><td>'+esc(r.air||'—')+'</td><td>'+esc((r.kit&&r.kit.ph&&r.kit.ph.a)||'—')+'</td><td>'+esc((r.kit&&r.kit.fc&&r.kit.fc.a)||'—')+'</td><td>'+esc((r.kit&&r.kit.ta&&r.kit.ta.a)||'—')+'</td><td>'+(poolNeedsFollow(r)?'Tindak lanjut':'Selesai')+'</td></tr>').join('')
+        +'</tbody></table>';
+    }
+    h+='<h2>Detail Laporan AC &amp; Foto</h2>';
+    ac.forEach(r=>{
+      const photos=photosByReport.get(r)||[];
+      h+='<div class="rep"><h3>Kamar '+esc(r.kamar||'—')+' — '+(acNeedsFollow(r)?'Tindak lanjut':'Selesai')+'</h3>'
+        +'<div class="meta">'+esc(r.hotel||'')+' · '+esc(fmtTgl(r.tanggal))+' · '+esc(acTek(r))+'</div>';
+      (r.units||[]).forEach((u,i)=>{
+        h+='<div style="font-size:12px;margin:4px 0"><b>Unit '+(i+1)+' '+esc(TYPE_LABEL[u.tipe]||'FCU')+'</b>'
+          +' · Airflow '+rd(u.before,'airflow','m/s')+' → '+rd(u.after,'airflow','m/s')
+          +' · Temp grill '+rd(u.before,'tgrill','°C')+' → '+rd(u.after,'tgrill','°C')
+          +' · Temp ruangan '+rd(u.before,'troom','°C')+' → '+rd(u.after,'troom','°C')+'</div>';
+      });
+      const f=findingsText(r),n=notesText(r);
+      if(f)h+='<div class="find"><b>Temuan:</b> '+esc(f)+'</div>';
+      if(n)h+='<div class="find"><b>Catatan:</b> '+esc(n)+'</div>';
+      if(photos.length){
+        h+='<div class="photos">'+photos.map(p=>
+          '<figure><img src="'+p.src+'"><figcaption>Unit '+p.unit+' · '+(p.phase==='before'?'Sebelum':'Sesudah')+(p.cat?' · catatan':'')+'</figcaption></figure>').join('')+'</div>';
+      }else if(photoCount(r)>0){
+        h+='<div class="find">Foto laporan ini gagal diunduh saat rekap dibuat.</div>';
+      }
+      h+='</div>';
+    });
+    h+='<script>window.onload=function(){setTimeout(function(){window.print()},600)}<\/script></body></html>';
+    setProgress(null);
+    if(win){
+      win.document.open();win.document.write(h);win.document.close();
+      toast('Rekap PDF siap — pilih “Simpan sebagai PDF” di jendela cetak.');
+    }else{
+      toast('Popup diblokir browser. Izinkan popup untuk website ini lalu coba lagi.');
+    }
+  }catch(ex){
+    setProgress(null);
+    if(win)win.close();
+    toast('Gagal membuat PDF: '+(ex.message||ex));
+  }finally{btn.disabled=false}
+});
+
+/* ---------- setting ---------- */
+$('#saveSettings').addEventListener('click',async()=>{
+  const target=Math.max(1,parseInt($('#setTarget').value,10)||60);
+  const cycle=Math.min(24,Math.max(1,parseInt($('#setCycle').value,10)||3));
+  const btn=$('#saveSettings');btn.disabled=true;
+  try{
+    await db.collection('settings').doc('app').set(
+      {targetBulanan:target,cycleBulan:cycle,updatedAt:Date.now()},{merge:true});
+    SETTINGS={targetBulanan:target,cycleBulan:cycle};
+    render();
+    toast('Pengaturan tersimpan.');
+  }catch(ex){toast('Gagal menyimpan: '+(ex.message||ex))}
+  finally{btn.disabled=false}
+});
+$('#saveUsername').addEventListener('click',async()=>{
+  const name=$('#myUsername').value.trim();
+  if(name.length<3){toast('Username minimal 3 karakter.');return}
+  const btn=$('#saveUsername');btn.disabled=true;
+  try{
+    await db.collection('users').doc(ME.uid).set({username:name},{merge:true});
+    await ME.updateProfile({displayName:name}).catch(()=>{});
+    if(MY_PROFILE)MY_PROFILE.username=name;
+    $('#userName').textContent=name;
+    toast('Username tersimpan.');
+  }catch(ex){toast('Gagal menyimpan username: '+(ex.message||ex))}
+  finally{btn.disabled=false}
+});
+$('#resetPass').addEventListener('click',async()=>{
+  const btn=$('#resetPass');btn.disabled=true;
+  try{
+    await auth.sendPasswordResetEmail(ME.email);
+    toast('Link reset kata sandi dikirim ke '+ME.email);
+  }catch(ex){toast('Gagal mengirim: '+(ex.message||ex))}
+  finally{btn.disabled=false}
+});
+function renderUserTable(){
+  const tb=$('#userTable tbody');if(!tb)return;
+  const list=[...USERS].sort((a,b)=>
+    String(a.role||'').localeCompare(String(b.role||''))||
+    String(a.username||'').localeCompare(String(b.username||'')));
+  tb.innerHTML=list.length?list.map(u=>{
+    const name=u.username||(u.email||'').split('@')[0]||'—';
+    const on=isOnline(u.uid),p=PRESENCE[u.uid]||{};
+    const self=ME&&u.uid===ME.uid;
+    return '<tr><td data-l="Username"><b>'+esc(name)+'</b>'+(self?' (saya)':'')+'</td>'
+      +'<td data-l="Email">'+esc(u.email||'—')+'</td>'
+      +'<td data-l="Level"><span class="pill '+(u.role==='admin'?'admin':'teknisi')+'">'+(u.role==='admin'?'Admin':'Teknisi')+'</span></td>'
+      +'<td data-l="Status">'+(on?'<span class="pill done">Aktif</span>':(p.lastSeen?ago(p.lastSeen):'—'))+'</td>'
+      +'<td data-l="Ubah Level">'+(self?'—':
+        '<select class="select" data-role="'+esc(u.uid)+'" style="min-height:38px">'
+        +'<option value="teknisi"'+(u.role!=='admin'?' selected':'')+'>Teknisi</option>'
+        +'<option value="admin"'+(u.role==='admin'?' selected':'')+'>Admin</option></select>')
+      +'</td></tr>';
+  }).join('')
+  :'<tr><td colspan="5"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
+  tb.querySelectorAll('[data-role]').forEach(sel=>sel.addEventListener('change',async()=>{
+    const uid=sel.dataset.role,role=sel.value;
+    sel.disabled=true;
+    try{
+      await db.collection('users').doc(uid).set({role:role},{merge:true});
+      toast('Level user diubah jadi '+(role==='admin'?'Admin':'Teknisi')+'.');
+    }catch(ex){toast('Gagal mengubah level: '+(ex.message||ex))}
+    finally{sel.disabled=false}
+  }));
+}
+const RULES_TEXT=[
+"rules_version = '2';",
+"service cloud.firestore {",
+"  match /databases/{database}/documents {",
+"    function signedIn() { return request.auth != null; }",
+"    function myRole() {",
+"      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;",
+"    }",
+"    function isAdmin() { return signedIn() && myRole() == 'admin'; }",
+"",
+"    match /users/{uid} {",
+"      allow read: if signedIn();",
+"      allow create: if signedIn() && request.auth.uid == uid",
+"                    && request.resource.data.role == 'teknisi';",
+"      allow update: if isAdmin()",
+"                    || (signedIn() && request.auth.uid == uid",
+"                        && request.resource.data.role == resource.data.role);",
+"      allow delete: if isAdmin();",
+"    }",
+"    match /presence/{uid} {",
+"      allow read: if signedIn();",
+"      allow write: if signedIn() && request.auth.uid == uid;",
+"    }",
+"    match /chats/{uid} {",
+"      allow read, write: if isAdmin() || (signedIn() && request.auth.uid == uid);",
+"      match /messages/{msg} {",
+"        allow read, write: if isAdmin() || (signedIn() && request.auth.uid == uid);",
+"      }",
+"    }",
+"    match /settings/{doc} {",
+"      allow read: if signedIn();",
+"      allow write: if isAdmin();",
+"    }",
+"    match /reports/{doc} { allow read, write: if signedIn(); }",
+"    match /pool_reports/{doc} { allow read, write: if signedIn(); }",
+"  }",
+"}"
+].join('\n');
+$('#rulesText').textContent=RULES_TEXT;
+$('#copyRules').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(RULES_TEXT);toast('Aturan Firestore tersalin.')}
+  catch(e){toast('Gagal menyalin — salin manual dari kotak di atas.')}
+});
 </script>
 </body>
 </html>

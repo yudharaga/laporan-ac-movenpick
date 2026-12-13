@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk — Laporan Maintenance Ocean Jaya</title>
+<link rel="icon" href="logo-ocean-jaya-ombak-favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#F6F7FB;--card:#fff;--ink:#151A2D;--muted:#6B7280;--faint:#9AA3B2;--line:#E8EAF2;
+  --accent:#7C5CF1;--accent2:#9D7BFF;--teal:#1DB6A4;--shadow:0 6px 24px rgba(21,26,45,.06),0 1px 3px rgba(21,26,45,.05)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.wrap{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(900px 500px at 15% -10%,#E9E2FF 0,transparent 60%),radial-gradient(800px 500px at 110% 110%,#DFF6F1 0,transparent 55%),var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);
+  width:100%;max-width:420px;padding:32px 30px}
+.logo{text-align:center}
+.logo img{width:170px;max-width:70%;height:auto}
+.logo h1{font-size:1.25rem;font-weight:800;margin:12px 0 4px}
+.logo p{color:var(--muted);font-size:.9rem}
+.tabs{display:flex;background:#F1F2F8;border-radius:13px;padding:5px;margin:22px 0 6px}
+.tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;font:inherit;font-weight:800;color:var(--muted);cursor:pointer}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(21,26,45,.08)}
+label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin:14px 0 6px}
+input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#FBFBFE;outline:none;font:inherit}
+input:focus{border-color:var(--accent)}
+.btn{width:100%;margin-top:22px;padding:13px;border:0;border-radius:12px;color:#fff;font-weight:800;font:inherit;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 20px rgba(124,92,241,.35)}
+.btn:disabled{opacity:.6;cursor:wait}
+.linkrow{text-align:center;margin-top:16px;font-size:.9rem}
+.linkrow a{color:var(--accent);font-weight:800;cursor:pointer}
+.msg{display:none;margin-top:16px;border-radius:11px;padding:11px 13px;font-size:.88rem;font-weight:600}
+.msg.err{background:#FDECEA;color:#B3261E}
+.msg.ok{background:#E7F7F3;color:#0E7A6B}
+.note{margin-top:18px;font-size:.82rem;color:var(--faint);text-align:center;line-height:1.55}
+.hidden{display:none}
+#checking{text-align:center;padding:26px 0;color:var(--muted);font-weight:700}
+.spin{width:38px;height:38px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);margin:0 auto 14px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="logo">
+      <img src="logo-ocean-jaya-3d.png" alt="Ocean Jaya Aircon">
+      <h1>Laporan Maintenance</h1>
+      <p>Ocean Jaya Aircon — CV Ocean Jaya Bali</p>
+    </div>
+
+    <div id="checking"><div class="spin"></div>Memeriksa sesi masuk…</div>
+
+    <div id="authBox" class="hidden">
+      <div class="tabs">
+        <button type="button" id="tabLogin" class="on">Masuk</button>
+        <button type="button" id="tabRegister">Daftar</button>
+      </div>
+
+      <form id="loginForm">
+        <label for="liEmail">Gmail / Email</label>
+        <input id="liEmail" type="email" autocomplete="username" required placeholder="nama@gmail.com">
+        <label for="liPass">Kata sandi</label>
+        <input id="liPass" type="password" autocomplete="current-password" required placeholder="••••••••">
+        <button class="btn" id="liBtn" type="submit">Masuk</button>
+        <div class="linkrow"><a id="forgotLink">Lupa kata sandi?</a></div>
+      </form>
+
+      <form id="registerForm" class="hidden">
+        <label for="rgUser">Username</label>
+        <input id="rgUser" type="text" autocomplete="username" required minlength="3" placeholder="mis. yudha07">
+        <label for="rgEmail">Gmail</label>
+        <input id="rgEmail" type="email" autocomplete="email" required placeholder="nama@gmail.com">
+        <label for="rgPass">Kata sandi</label>
+        <input id="rgPass" type="password" autocomplete="new-password" required minlength="6" placeholder="Minimal 6 karakter">
+        <button class="btn" id="rgBtn" type="submit">Daftar sebagai Teknisi</button>
+        <p class="note">Akun baru otomatis berlevel <b>Teknisi</b>. Level Admin hanya bisa diberikan oleh admin lewat halaman Setting.</p>
+      </form>
+
+      <form id="forgotForm" class="hidden">
+        <label for="fpEmail">Gmail / Email akun</label>
+        <input id="fpEmail" type="email" autocomplete="email" required placeholder="nama@gmail.com">
+        <button class="btn" id="fpBtn" type="submit">Kirim Link Reset Kata Sandi</button>
+        <div class="linkrow"><a id="backLogin">← Kembali masuk</a></div>
+      </form>
+
+      <div class="msg err" id="errBox"></div>
+      <div class="msg ok" id="okBox"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Login / Daftar / Lupa password — level user: admin & teknisi.
+   Setelah masuk: admin -> dashboard-admin.html, teknisi -> index.html (dashboard lama). ===== */
+const FIREBASE_CONFIG={apiKey:"AIzaSyBTX5HcN--v-LKVjTKaukTBYiyE2YnT8ps",authDomain:"laporan-ac-movenpick.firebaseapp.com",projectId:"laporan-ac-movenpick",storageBucket:"laporan-ac-movenpick.firebasestorage.app",messagingSenderId:"949443782856",appId:"1:949443782856:web:a679b1da44184bfadeddfd"};
+const ADMIN_EMAILS=['yudharagaputra30@gmail.com'];
+const $=s=>document.querySelector(s);
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth=firebase.auth(),db=firebase.firestore();
+let routing=false;
+
+function showErr(t){const e=$('#errBox');e.textContent=t;e.style.display='block';$('#okBox').style.display='none'}
+function showOk(t){const e=$('#okBox');e.textContent=t;e.style.display='block';$('#errBox').style.display='none'}
+function clearMsg(){$('#errBox').style.display='none';$('#okBox').style.display='none'}
+
+/* Tentukan level user; akun lama (sebelum ada level) yang pertama masuk
+   saat belum ada admin sama sekali otomatis jadi admin. */
+async function resolveRole(user){
+  const ref=db.collection('users').doc(user.uid);
+  const snap=await ref.get().catch(()=>null);
+  const data=snap&&snap.exists?snap.data():null;
+  if(data&&data.role)return data.role;
+  let role='teknisi';
+  if(ADMIN_EMAILS.includes((user.email||'').toLowerCase()))role='admin';
+  else{
+    try{
+      const admins=await db.collection('users').where('role','==','admin').limit(1).get();
+      if(admins.empty)role='admin';
+    }catch(e){}
+  }
+  await ref.set({username:(data&&data.username)||user.displayName||(user.email||'').split('@')[0],
+    email:user.email||'',role:role,createdAt:(data&&data.createdAt)||Date.now()},{merge:true}).catch(()=>{});
+  return role;
+}
+
+async function route(user){
+  if(routing)return;routing=true;
+  try{
+    const role=await resolveRole(user);
+    location.replace(role==='admin'?'dashboard-admin.html':'index.html');
+  }catch(e){
+    routing=false;
+    $('#checking').style.display='none';
+    $('#authBox').classList.remove('hidden');
+    showErr('Gagal memeriksa level akun: '+(e.message||e));
+  }
+}
+
+auth.onAuthStateChanged(user=>{
+  if(user){route(user)}
+  else{
+    $('#checking').style.display='none';
+    $('#authBox').classList.remove('hidden');
+  }
+});
+
+function setTab(which){
+  clearMsg();
+  $('#tabLogin').classList.toggle('on',which==='login');
+  $('#tabRegister').classList.toggle('on',which==='register');
+  $('#loginForm').classList.toggle('hidden',which!=='login');
+  $('#registerForm').classList.toggle('hidden',which!=='register');
+  $('#forgotForm').classList.add('hidden');
+}
+$('#tabLogin').addEventListener('click',()=>setTab('login'));
+$('#tabRegister').addEventListener('click',()=>setTab('register'));
+$('#forgotLink').addEventListener('click',()=>{
+  clearMsg();
+  $('#loginForm').classList.add('hidden');
+  $('#registerForm').classList.add('hidden');
+  $('#forgotForm').classList.remove('hidden');
+  $('#fpEmail').value=$('#liEmail').value;
+});
+$('#backLogin').addEventListener('click',()=>setTab('login'));
+
+const ERR_ID={
+  'auth/invalid-credential':'Email atau kata sandi salah.',
+  'auth/user-not-found':'Akun dengan email itu belum terdaftar.',
+  'auth/wrong-password':'Kata sandi salah.',
+  'auth/email-already-in-use':'Email itu sudah terdaftar. Silakan masuk.',
+  'auth/weak-password':'Kata sandi terlalu lemah, minimal 6 karakter.',
+  'auth/invalid-email':'Format email tidak valid.',
+  'auth/too-many-requests':'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
+  'auth/network-request-failed':'Koneksi bermasalah. Periksa internet lalu coba lagi.'
+};
+const errText=e=>ERR_ID[e.code]||('Terjadi kesalahan: '+(e.message||e));
+
+$('#loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();clearMsg();
+  const btn=$('#liBtn');btn.disabled=true;btn.textContent='Masuk…';
+  try{
+    await auth.signInWithEmailAndPassword($('#liEmail').value.trim(),$('#liPass').value);
+    /* onAuthStateChanged mengarahkan sesuai level */
+  }catch(ex){showErr(errText(ex));btn.disabled=false;btn.textContent='Masuk'}
+});
+
+$('#registerForm').addEventListener('submit',async e=>{
+  e.preventDefault();clearMsg();
+  const username=$('#rgUser').value.trim(),email=$('#rgEmail').value.trim(),pass=$('#rgPass').value;
+  const btn=$('#rgBtn');btn.disabled=true;btn.textContent='Mendaftar…';
+  try{
+    const cred=await auth.createUserWithEmailAndPassword(email,pass);
+    await cred.user.updateProfile({displayName:username}).catch(()=>{});
+    await db.collection('users').doc(cred.user.uid).set(
+      {username:username,email:email,role:'teknisi',createdAt:Date.now()},{merge:true});
+    /* onAuthStateChanged mengarahkan ke dashboard teknisi */
+  }catch(ex){showErr(errText(ex));btn.disabled=false;btn.textContent='Daftar sebagai Teknisi'}
+});
+
+$('#forgotForm').addEventListener('submit',async e=>{
+  e.preventDefault();clearMsg();
+  const btn=$('#fpBtn');btn.disabled=true;btn.textContent='Mengirim…';
+  try{
+    await auth.sendPasswordResetEmail($('#fpEmail').value.trim());
+    showOk('Link reset kata sandi sudah dikirim ke email itu. Periksa kotak masuk (dan folder Spam).');
+  }catch(ex){showErr(errText(ex))}
+  finally{btn.disabled=false;btn.textContent='Kirim Link Reset Kata Sandi'}
+});
+</script>
+</body>
+</html>

@@ -2337,5 +2337,170 @@ function initSettings(){
 })();
 </script>
 <input type="file" id="profilePhotoInput" accept="image/*" hidden>
+<!-- ===== Chat Admin + status aktif teknisi (tambahan 14 Des 2026).
+     Dashboard teknisi tidak diubah; ini hanya tombol chat melayang. ===== -->
+<style>
+#ojchatBtn{position:fixed;right:18px;bottom:18px;z-index:9990;width:58px;height:58px;border-radius:50%;border:0;
+  background:linear-gradient(135deg,#7C5CF1,#9D7BFF);color:#fff;box-shadow:0 12px 28px rgba(124,92,241,.45);
+  display:none;align-items:center;justify-content:center;cursor:pointer}
+#ojchatBtn svg{width:26px;height:26px}
+#ojchatBadge{position:absolute;top:-4px;right:-4px;background:#F0564F;color:#fff;font:800 12px "Plus Jakarta Sans",sans-serif;
+  border-radius:999px;padding:2px 8px;display:none;border:2px solid #fff}
+#ojchatPanel{position:fixed;right:18px;bottom:88px;z-index:9991;width:min(380px,calc(100vw - 24px));
+  height:min(540px,calc(100dvh - 120px));background:#fff;border:1px solid #E8EAF2;border-radius:20px;
+  box-shadow:0 24px 60px rgba(21,26,45,.28);display:none;flex-direction:column;overflow:hidden;
+  font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#151A2D}
+#ojchatPanel.open{display:flex}
+.ojchat-head{display:flex;align-items:center;gap:11px;padding:15px 17px;border-bottom:1px solid #E8EAF2;
+  background:linear-gradient(135deg,#F4F0FF,#fff)}
+.ojchat-ava{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#7C5CF1,#1DB6A4);color:#fff;font-weight:800}
+.ojchat-head b{display:block;font-size:.98rem}
+.ojchat-head span{font-size:.8rem;color:#6B7280}
+.ojchat-x{margin-left:auto;width:34px;height:34px;border-radius:50%;border:1.5px solid #E8EAF2;background:#fff;cursor:pointer}
+#ojchatMsgs{flex:1;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:9px;background:#F8F9FC}
+.ojchat-b{max-width:78%;padding:10px 14px;border-radius:17px;font-size:.92rem;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.ojchat-b small{display:block;font-size:.7rem;margin-top:4px;opacity:.65;font-weight:700}
+.ojchat-b.me{align-self:flex-end;background:linear-gradient(135deg,#7C5CF1,#9D7BFF);color:#fff;border-bottom-right-radius:6px}
+.ojchat-b.them{align-self:flex-start;background:#fff;border:1px solid #E8EAF2;border-bottom-left-radius:6px}
+.ojchat-empty{padding:28px 14px;text-align:center;color:#6B7280;font-weight:600;font-size:.9rem}
+#ojchatForm{display:flex;gap:9px;padding:12px;border-top:1px solid #E8EAF2;background:#fff}
+#ojchatText{flex:1;border:1.5px solid #E8EAF2;border-radius:13px;padding:10px 13px;resize:none;outline:none;
+  font:inherit;background:#FBFBFE;max-height:100px}
+#ojchatText:focus{border-color:#7C5CF1}
+#ojchatSend{border:0;border-radius:13px;padding:0 17px;color:#fff;font-weight:800;cursor:pointer;
+  background:linear-gradient(135deg,#7C5CF1,#9D7BFF)}
+#ojchatSend:disabled{opacity:.55}
+</style>
+<button id="ojchatBtn" type="button" aria-label="Chat dengan Admin">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  <span id="ojchatBadge">0</span>
+</button>
+<div id="ojchatPanel" role="dialog" aria-label="Chat dengan Admin">
+  <div class="ojchat-head">
+    <div class="ojchat-ava">A</div>
+    <div><b>Chat Admin</b><span id="ojchatStatus">Pesan dari admin Ocean Jaya</span></div>
+    <button class="ojchat-x" id="ojchatX" type="button" aria-label="Tutup chat">✕</button>
+  </div>
+  <div id="ojchatMsgs"><div class="ojchat-empty">Memuat percakapan…</div></div>
+  <form id="ojchatForm">
+    <textarea id="ojchatText" rows="1" placeholder="Tulis pesan untuk admin…"></textarea>
+    <button id="ojchatSend" type="submit">Kirim</button>
+  </form>
+</div>
+<script>
+(function(){
+  var tries=0;
+  function ready(){
+    return typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length>0;
+  }
+  function init(){
+    if(!ready()){
+      if(++tries>60)return;
+      setTimeout(init,500);
+      return;
+    }
+    var auth=firebase.auth(),db=firebase.firestore();
+    var btn=document.getElementById('ojchatBtn'),
+        panel=document.getElementById('ojchatPanel'),
+        badge=document.getElementById('ojchatBadge'),
+        msgs=document.getElementById('ojchatMsgs'),
+        form=document.getElementById('ojchatForm'),
+        text=document.getElementById('ojchatText'),
+        sendBtn=document.getElementById('ojchatSend');
+    var me=null,myName='',unsubChat=null,unsubMsgs=null,beatTimer=null,open=false;
+    function fmtJam(ts){var d=new Date(ts);
+      return d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' '+
+        d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':')}
+    function beat(){
+      if(!me)return;
+      db.collection('presence').doc(me.uid).set({
+        name:myName||me.email||'Teknisi',email:me.email||'',role:'teknisi',
+        page:'teknisi',lastSeen:Date.now()},{merge:true}).catch(function(){});
+    }
+    function setBadge(n){
+      badge.textContent=n;
+      badge.style.display=n>0?'block':'none';
+    }
+    function markRead(){
+      if(me)db.collection('chats').doc(me.uid).set({unreadTeknisi:0},{merge:true}).catch(function(){});
+    }
+    function togglePanel(force){
+      open=typeof force==='boolean'?force:!open;
+      panel.classList.toggle('open',open);
+      if(open){markRead();msgs.scrollTop=msgs.scrollHeight;text.focus()}
+    }
+    btn.addEventListener('click',function(){togglePanel()});
+    document.getElementById('ojchatX').addEventListener('click',function(){togglePanel(false)});
+    form.addEventListener('submit',function(e){
+      e.preventDefault();
+      var t=text.value.trim();
+      if(!me||!t)return;
+      sendBtn.disabled=true;
+      var now=Date.now();
+      db.collection('chats').doc(me.uid).collection('messages').add({
+        from:me.uid,fromName:myName||'Teknisi',text:t,ts:now
+      }).then(function(){
+        return db.collection('chats').doc(me.uid).set({
+          teknisiName:myName||'',teknisiEmail:me.email||'',
+          lastText:t,lastTs:now,unreadTeknisi:0,
+          unreadAdmin:firebase.firestore.FieldValue.increment(1)},{merge:true});
+      }).then(function(){
+        text.value='';
+      }).catch(function(err){
+        alert('Gagal mengirim pesan: '+(err.message||err));
+      }).finally(function(){sendBtn.disabled=false;text.focus()});
+    });
+    text.addEventListener('keydown',function(e){
+      if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}
+    });
+    auth.onAuthStateChanged(function(user){
+      if(unsubChat){unsubChat();unsubChat=null}
+      if(unsubMsgs){unsubMsgs();unsubMsgs=null}
+      if(beatTimer){clearInterval(beatTimer);beatTimer=null}
+      me=user;
+      if(!user){btn.style.display='none';togglePanel(false);return}
+      db.collection('users').doc(user.uid).get().then(function(snap){
+        var d=snap.exists?snap.data():null;
+        if(d&&d.role==='admin'){btn.style.display='none';return}
+        myName=(d&&d.username)||user.displayName||(user.email||'').split('@')[0];
+        btn.style.display='flex';
+        beat();beatTimer=setInterval(beat,30000);
+        unsubChat=db.collection('chats').doc(user.uid).onSnapshot(function(s){
+          var c=s.exists?s.data():{};
+          setBadge(open?0:(+c.unreadTeknisi||0));
+          if(open)markRead();
+        },function(){});
+        unsubMsgs=db.collection('chats').doc(user.uid).collection('messages')
+          .orderBy('ts','asc').limitToLast(200)
+          .onSnapshot(function(snap){
+            if(snap.empty){
+              msgs.innerHTML='<div class="ojchat-empty">Belum ada pesan dari admin.<br>Kamu juga bisa mulai chat duluan dari sini.</div>';
+              return;
+            }
+            msgs.innerHTML='';
+            snap.forEach(function(doc){
+              var m=doc.data();
+              var div=document.createElement('div');
+              div.className='ojchat-b '+(m.from==='admin'?'them':'me');
+              div.textContent=m.text||'';
+              var sm=document.createElement('small');
+              sm.textContent=(m.from==='admin'?'Admin':(m.fromName||'Saya'))+' · '+fmtJam(m.ts||Date.now());
+              div.appendChild(sm);
+              msgs.appendChild(div);
+            });
+            msgs.scrollTop=msgs.scrollHeight;
+            if(open)markRead();
+          },function(){});
+      }).catch(function(){});
+    });
+    window.addEventListener('beforeunload',function(){
+      if(me)db.collection('presence').doc(me.uid).set({lastSeen:0},{merge:true}).catch(function(){});
+    });
+  }
+  init();
+})();
+</script>
+
 </body>
 </html>
