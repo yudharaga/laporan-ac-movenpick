@@ -2744,6 +2744,39 @@ function initSettings(){
   background:linear-gradient(135deg,#7C5CF1,#9D7BFF)}
 #ojchatSend:disabled{opacity:.55}
 </style>
+<style id="perbaikan-cacat-visual-2">
+/* ===== Perbaikan cacat visual putaran 2 (14 Des 2026) =====
+   Blok ini sengaja ditaruh SETELAH style dasar chat/Keluar di akhir body,
+   karena aturan dasar #ojlogoutBtn (bottom:88px) sebelumnya menimpa
+   perbaikan putaran 1 yang ada di <head>. */
+@media (min-width:900px){
+  /* 1) Pill Keluar muat rapi di dalam sidebar 252px (margin 16px kiri-kanan,
+        lebar = lebar konten sidebar 220px), menempel di dasar sidebar
+        di semua view desktop — tidak lagi melayang menimpa CTA/profil. */
+  #ojlogoutBtn{left:16px;right:auto;bottom:16px;width:220px;max-width:calc(252px - 32px);
+    box-sizing:border-box;justify-content:center}
+  body[data-view="laporan"] #ojlogoutBtn{bottom:16px}
+  /* Ruang bawah sidebar cukup untuk pill (tinggi +-41px + bottom 16px + celah):
+     profil & kartu CTA tidak tertutup; kalau konten sidebar lebih tinggi dari
+     viewport, area ini jadi ruang scroll aman di bawah profil. */
+  .oj-side,.saas-side{padding-bottom:84px}
+  /* 2) Ringkasan kunjungan: panel sub-kaca yang mengisi sisa tinggi kolom kiri,
+        baris-barisnya tersebar merata — tidak ada celah kosong mencolok
+        di dalam kartu antara field terakhir dan ringkasan. */
+  .oj-ringkas{margin-top:16px;flex:1 1 auto;min-height:0;display:flex;padding-top:0}
+  .oj-ringkas .oj-rk-box{flex:1 1 auto;display:flex;flex-direction:column;
+    border:1px solid rgba(124,92,241,.18);border-radius:16px;padding:16px;
+    background:linear-gradient(155deg,rgba(255,255,255,.45),rgba(255,255,255,.22))}
+  .oj-ringkas dl{flex:1 1 auto;align-content:space-evenly}
+  :root[data-theme="dark"] .oj-ringkas .oj-rk-box{border-color:rgba(165,243,252,.24);
+    background:linear-gradient(155deg,rgba(255,255,255,.12),rgba(255,255,255,.05))}
+}
+@media (min-width:900px) and (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .oj-ringkas .oj-rk-box{border-color:rgba(165,243,252,.24);
+    background:linear-gradient(155deg,rgba(255,255,255,.12),rgba(255,255,255,.05))}
+}
+@media print{.oj-ringkas{display:none!important}}
+</style>
 <button id="ojchatBtn" type="button" aria-label="Chat dengan Admin">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   <span id="ojchatBadge">0</span>
@@ -2985,6 +3018,29 @@ function initSettings(){
   upd();setInterval(upd,1500);
   document.addEventListener('input',upd,true);
   document.addEventListener('change',upd,true);
+})();
+</script>
+<script>
+/* Perbaikan cacat visual putaran 2: badge Pool terisi sejak load pertama.
+   renderDash pertama bisa jalan sebelum cloud siap sehingga pill Pool
+   masih "—" dan tidak pernah dicoba lagi (penjaga lama hanya melihat pill AC).
+   Di sini renderDash diulang terbatas sampai pill Pool terisi angka. */
+(function(){
+  var tries=0,last=0,busy=false;
+  function tick(){
+    try{
+      var pool=document.getElementById('saasPillPool');
+      if(!pool||pool.textContent.trim()!=='—')return;
+      if(typeof renderDash!=='function'||busy||tries>=25)return;
+      var now=Date.now();
+      if(now-last<6000)return;
+      last=now;tries++;busy=true;
+      var p=renderDash();
+      if(p&&typeof p.then==='function'){p.then(function(){busy=false},function(){busy=false})}
+      else busy=false;
+    }catch(err){busy=false}
+  }
+  setInterval(tick,3000);
 })();
 </script>
 </body>
