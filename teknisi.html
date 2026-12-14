@@ -2470,7 +2470,7 @@ function initSaas(){
       if(k==='pool'||k==='new-pool'){openSubApp('pool');return}
       if(k==='saved'){const b=$('#openList');if(b)b.click();return}
       if(k==='jadwal'){toast('Fitur Jadwal ditahan dulu — menyusul di tahap berikutnya.');return}
-      if(k==='setting'){toast('Fitur Setting ditahan dulu — menyusul di tahap berikutnya.');return}
+      if(k==='setting'){setView('setting');return}
       return}
     const lg=e.target.closest('[data-lg]');
     if(lg){const k=lg.dataset.lg;
