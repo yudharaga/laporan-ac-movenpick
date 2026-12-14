@@ -2469,7 +2469,7 @@ function initSaas(){
       if(k==='ac'||k==='new-ac'){setView('laporan');return}
       if(k==='pool'||k==='new-pool'){openSubApp('pool');return}
       if(k==='saved'){const b=$('#openList');if(b)b.click();return}
-      if(k==='jadwal'){toast('Fitur Jadwal ditahan dulu — menyusul di tahap berikutnya.');return}
+      if(k==='jadwal'){const b=$('#openSched');if(b)b.click();return}
       if(k==='setting'){setView('setting');return}
       return}
     const lg=e.target.closest('[data-lg]');
