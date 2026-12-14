@@ -3043,5 +3043,14 @@ function initSettings(){
   setInterval(tick,3000);
 })();
 </script>
+<style id="perbaikan-avatar-profil">
+/* Avatar profil: foto ATAU inisial, tidak pernah keduanya (14 Des 2026).
+   Aturan lama ".saas-ava img{display:block}" dkk menimpa [hidden] bawaan
+   browser, sehingga img tanpa foto tetap tampil sebagai gambar kecil di
+   samping huruf depan. Kembalikan hidden, dan sembunyikan inisial bila
+   foto sedang tampil (termasuk sidebar form .oj-side). */
+.saas-ava img[hidden],.pf-ava img[hidden],.avatar img[hidden]{display:none!important}
+.saas-ava:has(>img:not([hidden]))>span,.pf-ava:has(>img:not([hidden]))>span,.avatar:has(>img:not([hidden]))>span{display:none!important}
+</style>
 </body>
 </html>
