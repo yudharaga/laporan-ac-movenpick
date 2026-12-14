@@ -3735,5 +3735,16 @@ body.oj-sb-noanim .oj-side-rail,body.oj-sb-noanim .oj-side-toggle,body.oj-sb-noa
   setTimeout(function(){document.body.classList.remove('oj-sb-noanim');moveIndicators()},80);
 })();
 </script>
+<style id="perbaikan-avatar-setting">
+/* Avatar besar panel Setting: inisial di tengah lingkaran (14 Des 2026).
+   Penyebab cacat: ".setrow span{display:block;font-size:.84rem;color:var(--muted)}"
+   spesifisitasnya (0,1,1) mengalahkan ".pf-ava" (0,1,0), sehingga avatar
+   Setting jadi block (bukan grid) dan hurufnya kecil menempel di atas.
+   Avatar sidebar/topbar tidak di dalam .setrow, jadi tidak kena.
+   Aturan foto-atau-inisial saja tetap berlaku (blok perbaikan-avatar-profil). */
+#setAva{display:inline-grid;place-items:center;font-size:26px;line-height:1;color:#fff;margin-top:0}
+#setAvaTxt{display:block;font-size:inherit;line-height:1;color:inherit;margin-top:0}
+#setAvaImg{width:100%;height:100%;object-fit:cover}
+</style>
 </body>
 </html>
