@@ -435,7 +435,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
     <div id="view-teknisi" class="hidden">
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Daftarkan Akun Teknisi Baru</h2>
-          <p class="card-sub">Akun teknisi hanya bisa dibuat oleh admin. Setelah dibuat, teknisi masuk lewat halaman login pakai Gmail + kata sandi ini.</p></div></div>
+          <p class="card-sub">Akun teknisi hanya bisa dibuat oleh admin. Pilih bidang kerjanya: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya melihat laporan Pool, Teknisi Listrik/MEP hanya melihat laporan Listrik/MEP, Semua melihat ketiganya. Setelah dibuat, teknisi masuk lewat halaman login pakai Gmail + kata sandi ini.</p></div></div>
         <form id="newTekForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
           <div class="field" style="margin:0"><label for="ntUser">Username</label>
             <input id="ntUser" type="text" required minlength="3" placeholder="mis. azis07" style="max-width:none"></div>
@@ -443,6 +443,13 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
             <input id="ntEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
           <div class="field" style="margin:0"><label for="ntPass">Kata sandi awal</label>
             <input id="ntPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="ntBidang">Bidang kerja</label>
+            <select id="ntBidang" class="select" style="max-width:none;width:100%">
+              <option value="ac">Maintenance AC</option>
+              <option value="pool">Teknisi Pool</option>
+              <option value="listrik">Teknisi Listrik/MEP</option>
+              <option value="semua" selected>Semua (AC &amp; Pool)</option>
+            </select></div>
           <button class="btn" id="ntBtn" type="submit">Buat Akun Teknisi</button>
         </form>
       </div>
@@ -517,10 +524,10 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       </div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Kelola User &amp; Level</h2>
-          <p class="card-sub">Teknisi mendaftar sendiri lewat halaman login. Di sini admin bisa menaikkan/menurunkan level mereka.</p></div></div>
+          <p class="card-sub">Di sini admin bisa menaikkan/menurunkan level dan mengatur bidang kerja teknisi (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
         <div style="overflow-x:auto">
         <table id="userTable">
-          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Status</th><th>Ubah Level</th></tr></thead>
+          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th></tr></thead>
           <tbody></tbody>
         </table>
         </div>
@@ -1008,6 +1015,8 @@ $('#lgPool').addEventListener('click',e=>{state.lgPool=!state.lgPool;e.currentTa
 
 /* ---------- teknisi & chat ---------- */
 function teknisiUsers(){return USERS.filter(u=>u.role!=='admin')}
+const BIDANG_LABEL={ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'};
+function userBidang(u){if(!u||u.role==='admin')return 'semua';return BIDANG_LABEL[u.bidang]?u.bidang:'semua'}
 function updateChatBadge(){
   const n=Object.values(CHATS).reduce((s,c)=>s+(+c.unreadAdmin||0),0);
   const b=$('#chatBadge');
@@ -1023,7 +1032,7 @@ function renderTeknisi(){
     const name=u.username||(u.email||'').split('@')[0]||'Teknisi';
     return '<div class="tek-item'+(state.chatUid===u.uid?' sel':'')+'" data-tek="'+esc(u.uid)+'">'
       +'<div class="avatar">'+esc(name[0].toUpperCase())+'<i class="'+(on?'on':'')+'"></i></div>'
-      +'<div><b>'+esc(name)+'</b><span>'
+      +'<div><b>'+esc(name)+'</b> <span class="pill teknisi">'+BIDANG_LABEL[userBidang(u)]+'</span><span>'
       +(c.lastText?esc(c.lastText):(on?'Aktif sekarang':(p.lastSeen?'Terakhir aktif '+ago(p.lastSeen):'Belum pernah aktif')))
       +'</span></div>'
       +((+c.unreadAdmin>0)?'<span class="unread">'+c.unreadAdmin+'</span>':'')
@@ -1101,7 +1110,7 @@ $('#chatText').addEventListener('keydown',e=>{
    Pakai instance Firebase kedua supaya sesi admin tidak tertimpa akun baru. */
 $('#newTekForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const username=$('#ntUser').value.trim(),email=$('#ntEmail').value.trim(),pass=$('#ntPass').value;
+  const username=$('#ntUser').value.trim(),email=$('#ntEmail').value.trim(),pass=$('#ntPass').value,bidang=($('#ntBidang')||{}).value||'semua';
   const btn=$('#ntBtn');btn.disabled=true;btn.textContent='Membuat akun…';
   let secondary=null;
   try{
@@ -1111,11 +1120,11 @@ $('#newTekForm').addEventListener('submit',async e=>{
     const cred=await secondary.auth().createUserWithEmailAndPassword(email,pass);
     await cred.user.updateProfile({displayName:username}).catch(()=>{});
     await db.collection('users').doc(cred.user.uid).set({
-      username:username,email:email,role:'teknisi',createdAt:Date.now(),
+      username:username,email:email,role:'teknisi',bidang:bidang,createdAt:Date.now(),
       createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'});
     await secondary.auth().signOut().catch(()=>{});
     e.target.reset();
-    toast('Akun teknisi "'+username+'" berhasil dibuat. Sampaikan Gmail + kata sandi awalnya ke teknisi.');
+    toast('Akun teknisi "'+username+'" berhasil dibuat ('+({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]+'). Sampaikan Gmail + kata sandi awalnya ke teknisi.');
   }catch(ex){
     const msg={
       'auth/email-already-in-use':'Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain, atau teknisi tinggal masuk / reset kata sandi.',
@@ -1480,14 +1489,22 @@ function renderUserTable(){
     return '<tr><td data-l="Username"><b>'+esc(name)+'</b>'+(self?' (saya)':'')+'</td>'
       +'<td data-l="Email">'+esc(u.email||'—')+'</td>'
       +'<td data-l="Level"><span class="pill '+(u.role==='admin'?'admin':'teknisi')+'">'+(u.role==='admin'?'Admin':'Teknisi')+'</span></td>'
+      +'<td data-l="Bidang Kerja"><span class="pill teknisi">'+(u.role==='admin'?'Semua (Admin)':BIDANG_LABEL[userBidang(u)])+'</span></td>'
       +'<td data-l="Status">'+(on?'<span class="pill done">Aktif</span>':(p.lastSeen?ago(p.lastSeen):'—'))+'</td>'
       +'<td data-l="Ubah Level">'+(self?'—':
         '<select class="select" data-role="'+esc(u.uid)+'" style="min-height:38px">'
         +'<option value="teknisi"'+(u.role!=='admin'?' selected':'')+'>Teknisi</option>'
         +'<option value="admin"'+(u.role==='admin'?' selected':'')+'>Admin</option></select>')
+      +'</td>'
+      +'<td data-l="Ubah Bidang">'+(u.role==='admin'?'—':
+        '<select class="select" data-bidang="'+esc(u.uid)+'" style="min-height:38px" aria-label="Bidang kerja '+esc(name)+'">'
+        +'<option value="ac"'+(userBidang(u)==='ac'?' selected':'')+'>Maintenance AC</option>'
+        +'<option value="pool"'+(userBidang(u)==='pool'?' selected':'')+'>Teknisi Pool</option>'
+        +'<option value="listrik"'+(userBidang(u)==='listrik'?' selected':'')+'>Teknisi Listrik/MEP</option>'
+        +'<option value="semua"'+(userBidang(u)==='semua'?' selected':'')+'>Semua</option></select>')
       +'</td></tr>';
   }).join('')
-  :'<tr><td colspan="5"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
+  :'<tr><td colspan="7"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
   tb.querySelectorAll('[data-role]').forEach(sel=>sel.addEventListener('change',async()=>{
     const uid=sel.dataset.role,role=sel.value;
     sel.disabled=true;
@@ -1495,6 +1512,15 @@ function renderUserTable(){
       await db.collection('users').doc(uid).set({role:role},{merge:true});
       toast('Level user diubah jadi '+(role==='admin'?'Admin':'Teknisi')+'.');
     }catch(ex){toast('Gagal mengubah level: '+(ex.message||ex))}
+    finally{sel.disabled=false}
+  }));
+  tb.querySelectorAll('[data-bidang]').forEach(sel=>sel.addEventListener('change',async()=>{
+    const uid=sel.dataset.bidang,bidang=sel.value;
+    sel.disabled=true;
+    try{
+      await db.collection('users').doc(uid).set({bidang:bidang},{merge:true});
+      toast('Bidang kerja user diubah jadi '+BIDANG_LABEL[bidang]+'.');
+    }catch(ex){toast('Gagal mengubah bidang kerja: '+(ex.message||ex))}
     finally{sel.disabled=false}
   }));
 }
@@ -1514,7 +1540,8 @@ const RULES_TEXT=[
 "                    && request.resource.data.role == 'teknisi';",
 "      allow update: if isAdmin()",
 "                    || (signedIn() && request.auth.uid == uid",
-"                        && request.resource.data.role == resource.data.role);",
+"                        && request.resource.data.role == resource.data.role",
+"                        && request.resource.data.get('bidang', 'semua') == resource.data.get('bidang', 'semua'));",
 "      allow delete: if isAdmin();",
 "    }",
 "    match /presence/{uid} {",

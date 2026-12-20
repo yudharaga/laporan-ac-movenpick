@@ -1237,5 +1237,36 @@ nav.bot button.on{color:#9D7BFF}
   }
 })();
 </script>
+
+<script>
+/* OJ-BIDANG-ROLE-v1: teknisi Maintenance AC tidak membuka halaman Pool langsung */
+(function(){
+  var done=false;
+  function show(){if(done)return;done=true;document.documentElement.style.visibility=''}
+  document.documentElement.style.visibility='hidden';
+  setTimeout(show,5000);
+  var tries=0;
+  var iv=setInterval(function(){
+    tries++;
+    if(window.firebase&&firebase.apps&&firebase.apps.length){
+      clearInterval(iv);
+      try{
+        firebase.auth().onAuthStateChanged(function(user){
+          if(!user){show();return}
+          firebase.firestore().collection('users').doc(user.uid).get().then(function(snap){
+            var d=snap.exists?snap.data():null;
+            if(d&&d.role!=='admin'&&(d.bidang==='ac'||d.bidang==='listrik')){
+              if(window.top===window.self){location.replace('teknisi.html');return}
+              document.body.innerHTML='<p style="font-family:sans-serif;padding:24px">Halaman Pool tidak tersedia untuk bidang kerja ini.</p>';
+              show();return;
+            }
+            show();
+          }).catch(show);
+        });
+      }catch(e){show()}
+    }else if(tries>50){clearInterval(iv);show()}
+  },100);
+})();
+</script>
 </body>
 </html>
