@@ -192,14 +192,53 @@ tbody tr.clickable:hover{background:#FAFAFF}
 .rekap-tools label{display:block;font-size:.84rem;font-weight:700;color:var(--muted);margin-bottom:7px}
 .rekap-tools input[type="month"]{width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:12px;background:rgba(255,255,255,.08);outline:none;color:var(--ink);color-scheme:dark}
 .rekap-tools input[type="month"]:focus{border-color:var(--accent)}
-.rekap-jenis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.rekap-jenis button{text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer;transition:.18s}
-.rekap-jenis button b{display:block;font-size:.96rem}
-.rekap-jenis button span{display:block;color:var(--muted);font-size:.82rem;margin-top:3px;line-height:1.4}
-.rekap-jenis button:hover{border-color:var(--accent);transform:translateY(-1px)}
-.rekap-jenis button.active{border-color:var(--accent);background:linear-gradient(135deg,rgba(124,92,241,.16),rgba(29,182,164,.12));box-shadow:0 10px 24px rgba(21,26,45,.12)}
 .rekap-note{margin-top:14px;color:var(--muted);font-size:.88rem;line-height:1.55}
-@media (max-width:860px){.rekap-tools{grid-template-columns:1fr}.rekap-jenis{grid-template-columns:1fr}}
+/* OJ-REKAP-TABEL-v1 — tabel pilihan jenis laporan */
+.rekap-tools{grid-template-columns:minmax(190px,260px) minmax(190px,260px)}
+.rekap-bulanan-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:rgba(255,255,255,.08);
+  color:var(--ink);font-weight:800;font-size:.95rem;cursor:pointer;transition:.18s;text-align:left}
+.rekap-bulanan-btn:hover{border-color:var(--accent)}
+.rekap-bulanan-btn .chev{transition:transform .2s;color:var(--muted);flex:none}
+.rekap-bulanan-btn[aria-expanded="true"]{border-color:var(--accent);
+  background:linear-gradient(135deg,rgba(124,92,241,.16),rgba(29,182,164,.12))}
+.rekap-bulanan-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.rekap-bulanan-btn small{display:block;font-weight:600;color:var(--muted);font-size:.78rem;margin-top:2px}
+.rekap-tabel-wrap{margin:0 0 18px;border:1.5px solid var(--line);border-radius:16px;overflow:hidden;
+  background:rgba(255,255,255,.05)}
+.rekap-tabel-wrap.hidden{display:none}
+.rekap-tabel-label{display:flex;align-items:center;gap:9px;padding:13px 16px;font-weight:800;font-size:.98rem;
+  background:linear-gradient(135deg,rgba(124,92,241,.14),rgba(29,182,164,.10));border-bottom:1.5px solid var(--line)}
+.rekap-tabel-label span{font-weight:600;color:var(--muted);font-size:.82rem}
+table.rekap-tabel{width:100%;border-collapse:collapse}
+table.rekap-tabel th{padding:10px 16px}
+table.rekap-tabel td{padding:14px 16px}
+table.rekap-tabel tbody tr{cursor:pointer;transition:background .15s;outline:none}
+table.rekap-tabel tbody tr:hover{background:rgba(124,92,241,.07)}
+table.rekap-tabel tbody tr:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+table.rekap-tabel tbody tr.active{background:linear-gradient(135deg,rgba(124,92,241,.16),rgba(29,182,164,.12));
+  box-shadow:inset 4px 0 0 var(--accent)}
+table.rekap-tabel .rt-jenis{font-weight:800}
+table.rekap-tabel .rt-jumlah{font-weight:800;white-space:nowrap}
+table.rekap-tabel .rt-ket{color:var(--muted);font-size:.88rem;line-height:1.45}
+table.rekap-tabel .rt-pilih{white-space:nowrap;text-align:right}
+.rt-badge{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;
+  padding:5px 12px;font-size:.8rem;font-weight:800;color:var(--muted)}
+tr.active .rt-badge{border-color:var(--accent);color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.rt-badge.kosong{color:var(--faint)}
+@media (max-width:860px){.rekap-tools{grid-template-columns:1fr}
+  table.rekap-tabel thead{display:table-header-group}
+  table.rekap-tabel th{padding:9px 12px;font-size:.68rem}
+  table.rekap-tabel td{display:table-cell;border:0;border-bottom:1px solid var(--line);padding:12px}
+  table.rekap-tabel td::before{content:none}
+  table.rekap-tabel tbody tr{display:table-row;border:0;border-radius:0;margin:0;padding:0}
+  table.rekap-tabel .rt-ket{display:none}
+  table.rekap-tabel .rt-jenis{font-size:.88rem}
+  table.rekap-tabel .rt-jumlah{font-size:.85rem}
+  table.rekap-tabel td{padding:12px 10px}
+  table.rekap-tabel th{padding:9px 10px}
+  .rt-badge{padding:4px 9px;font-size:.74rem}}
 .progress{display:none;margin-top:16px;background:var(--soft);border-radius:12px;padding:13px 15px;font-size:.9rem;font-weight:700;color:var(--muted)}
 .progress .bar{margin-top:9px}
 .field{margin:16px 0}
@@ -493,26 +532,47 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Rekap Bulanan Lengkap</h2>
           <p class="card-sub" id="rekapSub">Pilih bulan dan jenis rekap, lalu download PDF atau Excel.</p></div></div>
-        <!-- OJ-REKAP-JENIS-v1: pilihan bulan + jenis rekap AC / Pool / Listrik -->
+        <!-- OJ-REKAP-TABEL-v1: klik Bulanan -> tabel Pilih jenis laporan -->
         <div class="rekap-tools">
+          <div><label>Periode rekap</label>
+            <button type="button" class="rekap-bulanan-btn" id="rekapBulananBtn" aria-expanded="false" aria-controls="rekapTabelWrap">
+              <span>Bulanan<small id="rekapBulananSub">Klik untuk memilih jenis laporan</small></span>
+              <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button></div>
           <div><label for="rekapMonth">Bulan rekap</label><input type="month" id="rekapMonth"></div>
-          <div><label>Jenis file rekap</label>
-            <div class="rekap-jenis" role="radiogroup" aria-label="Jenis file rekap">
-              <button type="button" role="radio" aria-checked="true" class="active" data-rekap-jenis="ac"><b>Maintenance AC</b><span id="rekapCountAc">— laporan</span></button>
-              <button type="button" role="radio" aria-checked="false" data-rekap-jenis="pool"><b>Laporan Pool</b><span id="rekapCountPool">— laporan</span></button>
-              <button type="button" role="radio" aria-checked="false" data-rekap-jenis="listrik"><b>Laporan Maintenance Listrik</b><span id="rekapCountListrik">— laporan</span></button>
-            </div>
-          </div>
+        </div>
+        <div class="rekap-tabel-wrap hidden" id="rekapTabelWrap">
+          <div class="rekap-tabel-label">Pilih jenis laporan <span id="rekapTabelBulan"></span></div>
+          <table class="rekap-tabel" aria-label="Pilih jenis laporan">
+            <thead><tr><th>Jenis Laporan</th><th>Jumlah</th><th>Keterangan</th><th></th></tr></thead>
+            <tbody role="radiogroup" aria-label="Jenis laporan">
+              <tr data-rekap-jenis="ac" role="radio" aria-checked="false" tabindex="0">
+                <td class="rt-jenis">Maintenance AC</td>
+                <td class="rt-jumlah" id="rekapCountAc">— laporan</td>
+                <td class="rt-ket">Rekap per unit/kamar + lampiran foto temuan</td>
+                <td class="rt-pilih"><span class="rt-badge" id="rekapStatusAc">Pilih</span></td></tr>
+              <tr data-rekap-jenis="pool" role="radio" aria-checked="false" tabindex="0">
+                <td class="rt-jenis">Laporan Pool</td>
+                <td class="rt-jumlah" id="rekapCountPool">— laporan</td>
+                <td class="rt-ket">Kunjungan pool + test kit sebelum/sesudah</td>
+                <td class="rt-pilih"><span class="rt-badge" id="rekapStatusPool">Pilih</span></td></tr>
+              <tr data-rekap-jenis="listrik" role="radio" aria-checked="false" tabindex="0">
+                <td class="rt-jenis">Laporan Maintenance Listrik</td>
+                <td class="rt-jumlah" id="rekapCountListrik">— laporan</td>
+                <td class="rt-ket">Elektrikal / Panel / Plumbing (MEP)</td>
+                <td class="rt-pilih"><span class="rt-badge" id="rekapStatusListrik">Pilih</span></td></tr>
+            </tbody>
+          </table>
         </div>
         <div class="dl-grid">
           <button class="dl-card" id="dlPdf" type="button">
             <div class="ic" style="background:#FDECEA;color:#D93025"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15h6M9 18h4"/></svg></div>
-            <b id="dlPdfTitle">Download PDF Maintenance AC + Foto</b>
+            <b id="dlPdfTitle">Download PDF Rekap Bulanan</b>
             <p id="dlPdfDesc">Format sama persis dengan rekap bulanan di aplikasi teknisi: kop CV. Ocean Jaya Bali, ringkasan bulan, rincian per unit, plus lampiran foto temuan/catatan saja (sama seperti rekap teknisi).</p>
           </button>
           <button class="dl-card" id="dlExcel" type="button">
             <div class="ic" style="background:#E0F5F1;color:#0E7A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
-            <b id="dlExcelTitle">Download Excel Maintenance AC</b>
+            <b id="dlExcelTitle">Download Excel Rekap Bulanan</b>
             <p id="dlExcelDesc">Format sama persis dengan Excel bulanan di aplikasi teknisi: sheet Rekap Kamar + Detail Unit (air flow, suhu, kondisi, catatan, jumlah foto).</p>
           </button>
         </div>
@@ -646,7 +706,7 @@ try{if(window.supabase&&window.supabase.createClient)
 let ME=null,MY_PROFILE=null;
 let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
 let SETTINGS={targetBulanan:60,cycleBulan:3};
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null,rekapJenis:'ac'};
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false};
 let unsubMsgs=null,presenceTimer=null;
 
 /* ---------- gerbang level ---------- */
@@ -1035,9 +1095,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
 $('#monthPick').addEventListener('change',e=>{if(e.target.value){state.month=e.target.value;state.page=1;const rm=$('#rekapMonth');if(rm)rm.value=state.month;render()}});
 const _rekapMonthEl=$('#rekapMonth');
 if(_rekapMonthEl)_rekapMonthEl.addEventListener('change',e=>{if(e.target.value){state.month=e.target.value;state.page=1;$('#monthPick').value=state.month;render()}});
-document.querySelectorAll('[data-rekap-jenis]').forEach(b=>b.addEventListener('click',()=>{
-  state.rekapJenis=b.dataset.rekapJenis;renderRekapInfo();
-}));
+/* OJ-REKAP-TABEL-v1: klik Bulanan membuka tabel, klik baris memilih jenis */
+const _rekapBulananBtn=$('#rekapBulananBtn');
+if(_rekapBulananBtn)_rekapBulananBtn.addEventListener('click',()=>{
+  state.rekapOpen=!state.rekapOpen;renderRekapInfo();
+});
+document.querySelectorAll('[data-rekap-jenis]').forEach(b=>{
+  const pick=()=>{state.rekapJenis=b.dataset.rekapJenis;renderRekapInfo()};
+  b.addEventListener('click',pick);
+  b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});
+});
 $('#q').addEventListener('input',e=>{state.q=e.target.value;state.page=1;renderTable()});
 $('#flt').addEventListener('change',e=>{state.flt=e.target.value;state.page=1;renderTable()});
 $('#sortSel').addEventListener('change',e=>{state.sort=e.target.value;state.page=1;renderTable()});
@@ -1359,7 +1426,7 @@ function saveBlobAdmin(blob,name){
 }
 
 /* ---------- rekap & download ---------- */
-/* OJ-REKAP-JENIS-v1 — rekap bulanan per jenis: AC (format lama), Pool, Listrik/MEP */
+/* OJ-REKAP-JENIS-v1 + OJ-REKAP-TABEL-v1 — rekap bulanan per jenis: AC (format lama), Pool, Listrik/MEP; pemilih tabel */
 const REKAP_META={
   ac:{label:'Maintenance AC',file:'Rekap-Maintenance-AC',
     pdfTitle:'Download PDF Maintenance AC + Foto',
@@ -1600,15 +1667,38 @@ function buildMepPdf(list){
 }
 
 function renderRekapInfo(){
-  const jenis=state.rekapJenis||'ac',meta=REKAP_META[jenis];
+  const jenis=state.rekapJenis,meta=jenis?REKAP_META[jenis]:null;
   const ac=monthAC(),pool=monthPool(),mep=monthMep();
-  const list=rekapList(jenis),empty=list.length===0;
-  const setC=(id,n)=>{const el=$(id);if(el)el.textContent=n+' laporan · '+monthName(state.month)};
+  const counts={ac:ac.length,pool:pool.length,listrik:mep.length};
+  const list=jenis?rekapList(jenis):[],empty=!jenis||list.length===0;
+  const setC=(id,n)=>{const el=$(id);if(el)el.textContent=n+' laporan'};
   setC('#rekapCountAc',ac.length);setC('#rekapCountPool',pool.length);setC('#rekapCountListrik',mep.length);
   document.querySelectorAll('[data-rekap-jenis]').forEach(b=>{
     const on=b.dataset.rekapJenis===jenis;
     b.classList.toggle('active',on);b.setAttribute('aria-checked',on?'true':'false')});
+  [['ac','#rekapStatusAc'],['pool','#rekapStatusPool'],['listrik','#rekapStatusListrik']].forEach(([j,id])=>{
+    const el=$(id);if(!el)return;
+    el.textContent=jenis===j?'✓ Terpilih':counts[j]===0?'Belum ada data':'Pilih';
+    el.classList.toggle('kosong',jenis!==j&&counts[j]===0)});
+  const wrap=$('#rekapTabelWrap');if(wrap)wrap.classList.toggle('hidden',!state.rekapOpen);
+  const bb=$('#rekapBulananBtn');if(bb)bb.setAttribute('aria-expanded',state.rekapOpen?'true':'false');
+  const bs=$('#rekapBulananSub');
+  if(bs)bs.textContent=meta?meta.label+' · '+monthName(state.month):'Klik untuk memilih jenis laporan';
+  const tb=$('#rekapTabelBulan');if(tb)tb.textContent='· '+monthName(state.month);
   const rm=$('#rekapMonth');if(rm&&rm.value!==state.month)rm.value=state.month;
+  if(!meta){
+    $('#dlPdfTitle').textContent='Download PDF Rekap Bulanan';
+    $('#dlPdfDesc').textContent='Klik Bulanan, lalu pilih jenis laporan dari tabel untuk mengaktifkan download PDF.';
+    $('#dlExcelTitle').textContent='Download Excel Rekap Bulanan';
+    $('#dlExcelDesc').textContent='Klik Bulanan, lalu pilih jenis laporan dari tabel untuk mengaktifkan download Excel.';
+    $('#rekapSub').textContent='Klik Bulanan, pilih bulan, lalu pilih jenis laporan dari tabel.';
+    $('#rekapInfo').textContent='Belum ada jenis laporan dipilih';
+    $('#rekapNote').textContent='';
+    ['#dlPdf','#dlExcel'].forEach(sel=>{const b=$(sel);b.disabled=true;b.dataset.empty='1'});
+    $('#rekapSummary').innerHTML='<div class="kv"><span>'+monthName(state.month)+
+      '</span><b>Klik Bulanan lalu pilih jenis laporan dari tabel di atas.</b></div>';
+    return;
+  }
   $('#dlPdfTitle').textContent=meta.pdfTitle;$('#dlPdfDesc').textContent=meta.pdfDesc;
   $('#dlExcelTitle').textContent=meta.xlsTitle;$('#dlExcelDesc').textContent=meta.xlsDesc;
   $('#rekapSub').textContent='Pilih bulan dan jenis rekap, lalu download PDF atau Excel. Terpilih: '+
