@@ -187,6 +187,19 @@ tbody tr.clickable:hover{background:#FAFAFF}
 .dl-card b{font-size:1.02rem;display:block}
 .dl-card p{color:var(--muted);font-size:.88rem;margin-top:4px;line-height:1.55}
 .dl-card:disabled{opacity:.55;cursor:wait}
+.dl-card:disabled[data-empty="1"]{cursor:not-allowed}
+.rekap-tools{display:grid;grid-template-columns:minmax(190px,260px) 1fr;gap:16px;align-items:start;margin:4px 0 18px}
+.rekap-tools label{display:block;font-size:.84rem;font-weight:700;color:var(--muted);margin-bottom:7px}
+.rekap-tools input[type="month"]{width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:12px;background:rgba(255,255,255,.08);outline:none;color:var(--ink);color-scheme:dark}
+.rekap-tools input[type="month"]:focus{border-color:var(--accent)}
+.rekap-jenis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rekap-jenis button{text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer;transition:.18s}
+.rekap-jenis button b{display:block;font-size:.96rem}
+.rekap-jenis button span{display:block;color:var(--muted);font-size:.82rem;margin-top:3px;line-height:1.4}
+.rekap-jenis button:hover{border-color:var(--accent);transform:translateY(-1px)}
+.rekap-jenis button.active{border-color:var(--accent);background:linear-gradient(135deg,rgba(124,92,241,.16),rgba(29,182,164,.12));box-shadow:0 10px 24px rgba(21,26,45,.12)}
+.rekap-note{margin-top:14px;color:var(--muted);font-size:.88rem;line-height:1.55}
+@media (max-width:860px){.rekap-tools{grid-template-columns:1fr}.rekap-jenis{grid-template-columns:1fr}}
 .progress{display:none;margin-top:16px;background:var(--soft);border-radius:12px;padding:13px 15px;font-size:.9rem;font-weight:700;color:var(--muted)}
 .progress .bar{margin-top:9px}
 .field{margin:16px 0}
@@ -479,19 +492,31 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
     <div id="view-rekap" class="hidden">
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Rekap Bulanan Lengkap</h2>
-          <p class="card-sub" id="rekapSub">Unduh rekap bulan terpilih (ganti bulan di kanan atas) beserta foto-fotonya.</p></div></div>
+          <p class="card-sub" id="rekapSub">Pilih bulan dan jenis rekap, lalu download PDF atau Excel.</p></div></div>
+        <!-- OJ-REKAP-JENIS-v1: pilihan bulan + jenis rekap AC / Pool / Listrik -->
+        <div class="rekap-tools">
+          <div><label for="rekapMonth">Bulan rekap</label><input type="month" id="rekapMonth"></div>
+          <div><label>Jenis file rekap</label>
+            <div class="rekap-jenis" role="radiogroup" aria-label="Jenis file rekap">
+              <button type="button" role="radio" aria-checked="true" class="active" data-rekap-jenis="ac"><b>Maintenance AC</b><span id="rekapCountAc">— laporan</span></button>
+              <button type="button" role="radio" aria-checked="false" data-rekap-jenis="pool"><b>Laporan Pool</b><span id="rekapCountPool">— laporan</span></button>
+              <button type="button" role="radio" aria-checked="false" data-rekap-jenis="listrik"><b>Laporan Maintenance Listrik</b><span id="rekapCountListrik">— laporan</span></button>
+            </div>
+          </div>
+        </div>
         <div class="dl-grid">
           <button class="dl-card" id="dlPdf" type="button">
             <div class="ic" style="background:#FDECEA;color:#D93025"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15h6M9 18h4"/></svg></div>
-            <b>Download PDF + Foto</b>
-            <p>Format sama persis dengan rekap bulanan di aplikasi teknisi: kop CV. Ocean Jaya Bali, ringkasan bulan, rincian per unit, plus lampiran foto temuan/catatan saja (sama seperti rekap teknisi).</p>
+            <b id="dlPdfTitle">Download PDF Maintenance AC + Foto</b>
+            <p id="dlPdfDesc">Format sama persis dengan rekap bulanan di aplikasi teknisi: kop CV. Ocean Jaya Bali, ringkasan bulan, rincian per unit, plus lampiran foto temuan/catatan saja (sama seperti rekap teknisi).</p>
           </button>
           <button class="dl-card" id="dlExcel" type="button">
             <div class="ic" style="background:#E0F5F1;color:#0E7A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
-            <b>Download Excel</b>
-            <p>Format sama persis dengan Excel bulanan di aplikasi teknisi: sheet Rekap Kamar + Detail Unit (air flow, suhu, kondisi, catatan, jumlah foto).</p>
+            <b id="dlExcelTitle">Download Excel Maintenance AC</b>
+            <p id="dlExcelDesc">Format sama persis dengan Excel bulanan di aplikasi teknisi: sheet Rekap Kamar + Detail Unit (air flow, suhu, kondisi, catatan, jumlah foto).</p>
           </button>
         </div>
+        <p class="rekap-note" id="rekapNote"></p>
         <div class="progress" id="dlProgress"><span id="dlProgressText">Menyiapkan…</span>
           <div class="bar"><i id="dlProgressBar" style="width:0%"></i></div></div>
       </div>
@@ -619,9 +644,9 @@ try{if(window.supabase&&window.supabase.createClient)
   sb=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey)}catch(e){sb=null}
 
 let ME=null,MY_PROFILE=null;
-let ALL_AC=[],ALL_POOL=[],USERS=[],PRESENCE={},CHATS={};
+let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
 let SETTINGS={targetBulanan:60,cycleBulan:3};
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null};
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null,rekapJenis:'ac'};
 let unsubMsgs=null,presenceTimer=null;
 
 /* ---------- gerbang level ---------- */
@@ -659,7 +684,7 @@ auth.onAuthStateChanged(async user=>{
   $('#userEmail').textContent=user.email||'';
   $('#userName').textContent=(MY_PROFILE&&MY_PROFILE.username)||(user.email||'Admin').split('@')[0];
   $('#userAvatar').textContent=($('#userName').textContent[0]||'A').toUpperCase();
-  $('#monthPick').value=state.month;
+  $('#monthPick').value=state.month;const _rm=$('#rekapMonth');if(_rm)_rm.value=state.month;
   $('#myAccountInfo').textContent=(user.email||'')+' · level Admin';
   $('#myUsername').value=(MY_PROFILE&&MY_PROFILE.username)||'';
   startPresence();
@@ -701,12 +726,14 @@ async function loadSettings(){
 }
 async function loadData(){
   try{
-    const [acSnap,poolSnap]=await Promise.all([
+    const [acSnap,poolSnap,mepSnap]=await Promise.all([
       db.collection('reports').get(),
-      db.collection('pool_reports').get().catch(()=>null)
+      db.collection('pool_reports').get().catch(()=>null),
+      db.collection('mep_reports').get().catch(e=>{MEP_LOAD_ERR=(e&&e.message)||String(e);return null})
     ]);
     ALL_AC=[];acSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted&&Array.isArray(r.units))ALL_AC.push(r)});
     ALL_POOL=[];if(poolSnap)poolSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_POOL.push(r)});
+    ALL_MEP=[];if(mepSnap){MEP_LOAD_ERR='';mepSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_MEP.push(r)})}
     render();
   }catch(ex){
     const e=$('#loadErr');
@@ -731,6 +758,7 @@ function listenUsersPresenceChats(){
 const isOnline=uid=>{const p=PRESENCE[uid];return !!(p&&p.lastSeen&&Date.now()-p.lastSeen<150000)};
 const monthAC=()=>ALL_AC.filter(r=>(r.tanggal||'').slice(0,7)===state.month);
 const monthPool=()=>ALL_POOL.filter(r=>(r.tgl||'').slice(0,7)===state.month);
+const monthMep=()=>ALL_MEP.filter(r=>(r.tgl||'').slice(0,7)===state.month);
 
 /* ---------- navigasi view ---------- */
 const VIEW_META={
@@ -1004,7 +1032,12 @@ function closeDrawer(){
 $('#drawerX').addEventListener('click',closeDrawer);
 $('#drawerBg').addEventListener('click',closeDrawer);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
-$('#monthPick').addEventListener('change',e=>{if(e.target.value){state.month=e.target.value;state.page=1;render()}});
+$('#monthPick').addEventListener('change',e=>{if(e.target.value){state.month=e.target.value;state.page=1;const rm=$('#rekapMonth');if(rm)rm.value=state.month;render()}});
+const _rekapMonthEl=$('#rekapMonth');
+if(_rekapMonthEl)_rekapMonthEl.addEventListener('change',e=>{if(e.target.value){state.month=e.target.value;state.page=1;$('#monthPick').value=state.month;render()}});
+document.querySelectorAll('[data-rekap-jenis]').forEach(b=>b.addEventListener('click',()=>{
+  state.rekapJenis=b.dataset.rekapJenis;renderRekapInfo();
+}));
 $('#q').addEventListener('input',e=>{state.q=e.target.value;state.page=1;renderTable()});
 $('#flt').addEventListener('change',e=>{state.flt=e.target.value;state.page=1;renderTable()});
 $('#sortSel').addEventListener('change',e=>{state.sort=e.target.value;state.page=1;renderTable()});
@@ -1326,17 +1359,294 @@ function saveBlobAdmin(blob,name){
 }
 
 /* ---------- rekap & download ---------- */
+/* OJ-REKAP-JENIS-v1 — rekap bulanan per jenis: AC (format lama), Pool, Listrik/MEP */
+const REKAP_META={
+  ac:{label:'Maintenance AC',file:'Rekap-Maintenance-AC',
+    pdfTitle:'Download PDF Maintenance AC + Foto',
+    pdfDesc:'Format sama persis dengan rekap bulanan di aplikasi teknisi: kop CV. Ocean Jaya Bali, ringkasan bulan, rincian per unit, plus lampiran foto temuan/catatan saja (sama seperti rekap teknisi).',
+    xlsTitle:'Download Excel Maintenance AC',
+    xlsDesc:'Format sama persis dengan Excel bulanan di aplikasi teknisi: sheet Rekap Kamar + Detail Unit (air flow, suhu, kondisi, catatan, jumlah foto).',
+    note:''},
+  pool:{label:'Laporan Pool',file:'Rekap-Laporan-Pool',
+    pdfTitle:'Download PDF Laporan Pool',
+    pdfDesc:'Kop CV. Ocean Jaya Bali, ringkasan kunjungan pool bulan terpilih, lalu rincian tiap laporan: pekerjaan, test kit sebelum/sesudah (pH, Free Chlorine, Total Alkalinity), kondisi air, bahan kimia, dan catatan.',
+    xlsTitle:'Download Excel Laporan Pool',
+    xlsDesc:'Sheet Ringkasan Pool + Detail Pool: tanggal, property, teknisi, test kit sebelum/sesudah, checklist pekerjaan, kondisi peralatan, kondisi air, bahan kimia, dan catatan.',
+    note:''},
+  listrik:{label:'Laporan Maintenance Listrik',file:'Rekap-Maintenance-Listrik',
+    pdfTitle:'Download PDF Laporan Maintenance Listrik',
+    pdfDesc:'Kop CV. Ocean Jaya Bali, ringkasan per jenis (Elektrikal / Panel / Plumbing), lalu rincian tiap laporan MEP: lokasi/panel, teknisi, pekerjaan, hasil akhir, material, dan catatan.',
+    xlsTitle:'Download Excel Laporan Maintenance Listrik',
+    xlsDesc:'Sheet Ringkasan Listrik + Detail Laporan + Detail Pekerjaan: nomor laporan, jenis, property, lokasi/panel, teknisi, pekerjaan, hasil akhir, material, dan catatan.',
+    note:'Catatan: foto MEP tersimpan di HP teknisi (cloud hanya menyimpan data laporan), jadi rekap Listrik dari dashboard admin tidak menyertakan lampiran foto.'}
+};
+const rekapList=jenis=>jenis==='pool'?monthPool():jenis==='listrik'?monthMep():monthAC();
+const POOL_AIR={jernih:'Jernih',keruh:'Keruh',tindak:'Perlu tindak lanjut'};
+const POOL_CEK=['Skimming / bersihkan permukaan','Sikat dinding & lantai kolam','Vacuum kolam','Bersihkan basket skimmer & pompa','Penyesuaian kimia air (jika perlu)'];
+const POOL_ALAT=[
+  {k:'backwash',t:'Filter sudah di-backwash',o:{sudah:'Sudah',belum:'Belum',na:'Tidak perlu'}},
+  {k:'tekanan',t:'Tekanan filter (pressure gauge)',num:true},
+  {k:'pompa',t:'Pompa sirkulasi',o:{normal:'Normal',kendala:'Ada kendala'}},
+  {k:'pipa',t:'Pipa / fitting / valve',o:{aman:'Tidak bocor',bocor:'Bocor'}},
+  {k:'panel',t:'Panel listrik / kontrol pompa',o:{baik:'Berfungsi',rusak:'Tidak berfungsi'}},
+  {k:'timer',t:'Timer / jadwal pompa',o:{baik:'Berfungsi',rusak:'Tidak berfungsi',na:'Tidak ada'}},
+  {k:'dosing',t:'Chlorinator / dosing pump',o:{baik:'Berfungsi',rusak:'Tidak berfungsi',na:'Tidak ada'}},
+  {k:'lampu',t:'Lampu kolam',o:{nyala:'Menyala',mati:'Mati',na:'Tidak ada'}},
+  {k:'skimmer',t:'Skimmer & inlet',o:{bersih:'Bersih',sumbat:'Tersumbat'}},
+  {k:'drain',t:'Main drain / cover',o:{aman:'Aman',rusak:'Rusak / lepas'}},
+  {k:'level',t:'Level air',o:{normal:'Normal',kurang:'Kurang',lebih:'Berlebih'}},
+  {k:'keramik',t:'Keramik / nat kolam',o:{baik:'Baik',rusak:'Retak / lepas'}},
+  {k:'heater',t:'Heater / heat pump',o:{baik:'Berfungsi',rusak:'Tidak berfungsi',na:'Tidak ada'}}
+];
+const poolAlatText=(r,a)=>{const s=(r.alat&&r.alat[a.k])||{};if(a.num)return s.v||'';
+  return (a.o&&a.o[s.v])||s.v||''};
+const poolFindText=r=>{const out=poolKitBad(r).map(b=>b.label+' '+b.val+' (standar '+b.ref+')');
+  if(r.air&&r.air!=='jernih')out.push('Air '+(POOL_AIR[r.air]||r.air));
+  POOL_ALAT.forEach(a=>{const s=(r.alat&&r.alat[a.k])||{};
+    if(['belum','kendala','bocor','rusak','mati','sumbat','kurang','lebih'].includes(s.v))
+      out.push(a.t+': '+poolAlatText(r,a))});
+  return out.join('; ')};
+const MEP_TYPE={elektrikal:'Elektrikal',panel:'Panel',plumbing:'Plumbing'};
+const MEP_JOB={
+  sambungan:'Pengecekan Sambungan Instalasi',konslet:'Mengatasi Konsleting / MCB Trip',
+  lampu:'Perbaikan Lampu Penerangan',saklar:'Perbaikan Saklar & Stop Kontak',
+  grounding:'Pengecekan Grounding & Penangkal Petir',darurat:'Uji Lampu Darurat & Exit Sign',
+  peralatan:'Perbaikan Exhaust Fan / Peralatan Listrik',
+  ampere:'Pengecekan Ampere / Beban Panel',thermal:'Pengecekan Suhu Terminal (Thermal)',
+  baut:'Pengencangan Baut Terminal & Busbar',bersih:'Pembersihan Panel',
+  komponen:'Pemeriksaan & Penggantian Komponen',kontrol:'Pengujian Panel Pompa / Kontrol',
+  kapasitor:'Pengecekan Capacitor Bank',label:'Label & Dokumentasi Panel',
+  pompa:'Pengecekan Pompa',perbaikanpompa:'Perbaikan Pompa',pipa:'Pengecekan Instalasi Pemipaan',
+  bocor:'Perbaikan Kebocoran Pipa',sanitary:'Perbaikan Sanitary',mampet:'Penanganan Saluran Tersumbat',
+  tangki:'Tangki Air & Pengolahan Air',airpanas:'Sistem Air Panas'};
+const MEP_AKHIR={normal:'Normal / Selesai',catatan:'Selesai dengan Catatan',
+  pending:'Pending – Menunggu Material',tl:'Perlu Tindak Lanjut'};
+const mepJobNames=r=>(r.jobs||[]).map(j=>MEP_JOB[j.k]||j.k).filter(Boolean);
+const mepPhotoCount=r=>(r.jobs||[]).reduce((n,j)=>n+(j.pb?1:0)+(j.pa?1:0)+((j.px||[]).length),0);
+const mepLoc=r=>[r.f&&r.f.panel,r.f&&r.f.tipe,r.f&&r.f.lokasi].filter(Boolean).join(' · ');
+const mepTek=r=>[r.tekNama,...(r.helperNama||[])].filter(Boolean).join(', ');
+
+function xlsxBlob(sheets){
+  const wb=XLSX.utils.book_new();
+  sheets.forEach(([name,rows,widths])=>{
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    if(widths)ws['!cols']=widths.map(w=>({wch:w}));
+    if(rows.length>1&&rows[0].length)
+      ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:rows[0].length-1}})};
+    XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+  });
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  return new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function buildPoolXlsx(list){
+  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||(a.jam||'').localeCompare(b.jam||''));
+  const follow=sorted.filter(poolNeedsFollow).length;
+  const jernih=sorted.filter(r=>r.air==='jernih').length;
+  const avg=k=>{const v=sorted.map(r=>parseFloat(r.kit&&r.kit[k]&&r.kit[k].a)).filter(x=>!isNaN(x));
+    return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)/100:''};
+  const ring=[['Rekap Laporan Pool',monthName(state.month)],
+    ['Total laporan pool',sorted.length],['Selesai',sorted.length-follow],['Tindak lanjut',follow],
+    ['Air jernih',jernih],['Rata-rata pH sesudah',avg('ph')],
+    ['Rata-rata Free Chlorine sesudah (ppm)',avg('fc')],
+    ['Rata-rata Total Alkalinity sesudah (ppm)',avg('ta')]];
+  const head=['No','Tanggal','Jam','Property','Alamat','Teknisi','Pengawas / Owner','Pekerjaan',
+    'pH sebelum','pH sesudah','Free Chlorine sebelum (ppm)','Free Chlorine sesudah (ppm)',
+    'Total Alkalinity sebelum (ppm)','Total Alkalinity sesudah (ppm)','Kondisi air','Bahan kimia',
+    ...POOL_CEK,...POOL_ALAT.flatMap(a=>[a.t,a.t+' catatan']),'Temuan','Catatan','Status'];
+  const rows=[head];
+  sorted.forEach((r,i)=>{
+    const kit=(k,ph)=>(r.kit&&r.kit[k]&&r.kit[k][ph])||'';
+    rows.push([i+1,r.tgl||'',r.jam||'',r.propNama||'',r.propAlamat||'',r.tekNama||'',r.pengawas||'',
+      poolWork(r),kit('ph','b'),kit('ph','a'),kit('fc','b'),kit('fc','a'),kit('ta','b'),kit('ta','a'),
+      POOL_AIR[r.air]||r.air||'',r.kimia||'',
+      ...POOL_CEK.map((_,ci)=>{const v=((r.cek||[])[ci]||{}).done;return v==='ya'?'Sudah':v==='tidak'?'Tidak':v||''}),
+      ...POOL_ALAT.flatMap(a=>[poolAlatText(r,a),((r.alat&&r.alat[a.k])||{}).note||'']),
+      poolFindText(r),r.catatan||'',poolNeedsFollow(r)?'Tindak lanjut':'Selesai']);
+  });
+  return xlsxBlob([['Ringkasan Pool',ring,[34,22]],
+    ['Detail Pool',rows,[6,12,8,24,24,20,18,34,11,11,16,16,18,18,16,20,
+      ...POOL_CEK.map(()=>18),...POOL_ALAT.flatMap(()=>[20,20]),36,36,16]]]);
+}
+function buildMepXlsx(list){
+  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||
+    String(a.no||'').localeCompare(String(b.no||'')));
+  const byType=t=>sorted.filter(r=>r.type===t).length;
+  const byAkhir=a=>sorted.filter(r=>(r.akhir||'normal')===a).length;
+  const ring=[['Rekap Laporan Maintenance Listrik',monthName(state.month)],
+    ['Total laporan',sorted.length],['Elektrikal',byType('elektrikal')],['Panel',byType('panel')],
+    ['Plumbing',byType('plumbing')],
+    ['Total pekerjaan',sorted.reduce((n,r)=>n+(r.jobs||[]).length,0)],
+    ...Object.entries(MEP_AKHIR).map(([k,l])=>[l,byAkhir(k)]),
+    ['Foto (tersimpan di HP teknisi)',sorted.reduce((n,r)=>n+mepPhotoCount(r),0)],
+    ['Catatan foto','Foto MEP tidak tersimpan di cloud; rekap ini berisi data laporan saja.']];
+  const head=['No','Tanggal','Jam mulai','Jam selesai','No. laporan','Jenis','Property','Alamat',
+    'Panel / Tipe / Lokasi','Teknisi','Jenis pekerjaan (WO)','Pekerjaan','Hasil akhir',
+    'Material dipakai','Catatan / rekomendasi','PIC property','Jumlah foto di HP teknisi'];
+  const rows=[head];
+  sorted.forEach((r,i)=>rows.push([i+1,r.tgl||'',r.jam1||'',r.jam2||'',r.no||'',
+    MEP_TYPE[r.type]||r.type||'',r.propNama||'',r.propAlamat||'',mepLoc(r),mepTek(r),
+    r.jenisWO||'',mepJobNames(r).join('; '),MEP_AKHIR[r.akhir]||r.akhir||'',
+    r.material||'',r.catatan||'',r.pic||'',mepPhotoCount(r)]));
+  const jhead=['Tanggal','No. laporan','Jenis','Property','Pekerjaan','Checklist selesai',
+    'Total checklist','Pengukuran / isian','Keterangan','Foto sebelum (HP)','Foto sesudah (HP)','Foto tambahan (HP)'];
+  const jrows=[jhead];
+  sorted.forEach(r=>(r.jobs||[]).forEach(j=>{
+    const m=j.m&&typeof j.m==='object'?Object.entries(j.m).filter(([,v])=>v!==''&&v!=null)
+      .map(([k,v])=>k+': '+v).join('; '):'';
+    jrows.push([r.tgl||'',r.no||'',MEP_TYPE[r.type]||r.type||'',r.propNama||'',
+      MEP_JOB[j.k]||j.k,(j.cek||[]).filter(Boolean).length,(j.cek||[]).length,m,j.ket||'',
+      j.pb?1:0,j.pa?1:0,(j.px||[]).length]);
+  }));
+  return xlsxBlob([['Ringkasan Listrik',ring,[38,24]],
+    ['Detail Laporan',rows,[6,12,10,11,16,14,24,24,30,24,24,44,24,34,34,20,16]],
+    ['Detail Pekerjaan',jrows,[12,16,14,24,42,16,14,40,34,16,16,18]]]);
+}
+/* PDF generik sepadan rekap AC: kop sama, ringkasan, tabel rincian, footer halaman */
+function buildJenisPdf(opt){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'mm',format:'a4',orientation:'landscape'});
+  const W=297,H=210,M=12,CW=W-2*M;let y=M;
+  const navy=[22,70,104],ink=[21,32,42],muted=[90,103,116],line=[211,218,224],soft=[245,247,249];
+  const col=c=>doc.setTextColor(...c);
+  const kop=()=>{const lh=15,lw=lh*656/199;try{doc.addImage(LOGO,'PNG',M,M-2,lw,lh)}catch(e){}
+    doc.setFont('helvetica','bold');doc.setFontSize(14);col(navy);
+    doc.text('CV. OCEAN JAYA BALI',W-M,M+7,{align:'right'});
+    const by=M+lh+1;doc.setDrawColor(...navy);doc.setLineWidth(1);doc.line(M,by,W-M,by);
+    doc.setLineWidth(.3);doc.line(M,by+1.4,W-M,by+1.4);y=by+7};
+  const cols=opt.cols; /* [[judul,lebar],...] total = CW */
+  const thead=()=>{doc.setFillColor(...soft);doc.rect(M,y,CW,9,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(8);col(muted);let x=M;
+    cols.forEach(([l,w])=>{doc.text(doc.splitTextToSize(l,w-3),x+1.5,y+4);x+=w});y+=9};
+  kop();
+  doc.setFont('helvetica','bold');doc.setFontSize(14);col(ink);
+  doc.text(opt.title,W/2,y+3,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);col(muted);
+  doc.text('Periode '+opt.period,W/2,y+8.5,{align:'center'});y+=14;
+  doc.setFont('helvetica','bold');doc.setFontSize(12);col(ink);
+  doc.text('RINGKASAN BULAN',M,y+3);y+=10;
+  const cards=opt.summary;const cw2=CW/Math.max(1,cards.length);
+  cards.forEach(([k,v],i)=>{const x=M+i*cw2;
+    doc.setFont('helvetica','normal');doc.setFontSize(9);col(muted);
+    doc.text(doc.splitTextToSize(k,cw2-4),x,y);
+    doc.setFont('helvetica','bold');doc.setFontSize(16);col(ink);
+    doc.text(String(v),x,y+8)});
+  y+=16;
+  if(opt.note){doc.setFont('helvetica','normal');doc.setFontSize(9);col(muted);
+    const nl=doc.splitTextToSize(opt.note,CW);doc.text(nl,M,y+3);y+=nl.length*4.2+3}
+  doc.setFont('helvetica','normal');doc.setFontSize(9);col(muted);
+  doc.text('Rincian tiap laporan ada di halaman berikutnya. Rekap ini digabung dari laporan tanggal 1 sampai akhir bulan.',M,y+3);
+  doc.addPage();kop();
+  doc.setFont('helvetica','bold');doc.setFontSize(13);col(ink);
+  doc.text(opt.detailTitle,M,y+3);y+=10;thead();
+  opt.rows.forEach(cells=>{
+    doc.setFont('helvetica','normal');doc.setFontSize(8);
+    const wrapped=cells.map((c,j)=>doc.splitTextToSize(String(c==null||c===''?'–':c),cols[j][1]-3));
+    const rh=Math.max(...wrapped.map(w=>w.length))*3.6+3.2;
+    if(y+rh>H-M-8){doc.addPage();kop();thead()}
+    let x=M;wrapped.forEach((w,j)=>{col(ink);doc.text(w,x+1.5,y+4.4);x+=cols[j][1]});
+    doc.setDrawColor(...line);doc.setLineWidth(.2);doc.line(M,y+rh,W-M,y+rh);y+=rh;
+  });
+  const n=doc.getNumberOfPages();
+  for(let p=1;p<=n;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(8);col(muted);
+    doc.text('Rekap '+opt.period+'  |  '+opt.footerCount,M,H-7);
+    doc.text('Halaman '+p+' dari '+n,W-M,H-7,{align:'right'})}
+  return doc.output('blob');
+}
+function buildPoolPdf(list){
+  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||(a.jam||'').localeCompare(b.jam||''));
+  const follow=sorted.filter(poolNeedsFollow).length;
+  const jernih=sorted.filter(r=>r.air==='jernih').length;
+  const avg=k=>{const v=sorted.map(r=>parseFloat(r.kit&&r.kit[k]&&r.kit[k].a)).filter(x=>!isNaN(x));
+    return v.length?(Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)/100).toString().replace('.',','):'–'};
+  const kitBA=(r,k)=>{const b=(r.kit&&r.kit[k]&&r.kit[k].b)||'–',a=(r.kit&&r.kit[k]&&r.kit[k].a)||'–';
+    return b+' → '+a};
+  return buildJenisPdf({
+    title:'REKAP LAPORAN POOL',period:monthName(state.month),
+    summary:[['Laporan pool',sorted.length],['Selesai',sorted.length-follow],
+      ['Tindak lanjut',follow],['Air jernih',jernih],
+      ['Rata-rata pH sesudah',avg('ph')],['Rata-rata Free Chlorine sesudah',avg('fc')],
+      ['Rata-rata Total Alkalinity sesudah',avg('ta')]],
+    detailTitle:'RINCIAN LAPORAN POOL',
+    cols:[['No',8],['Tanggal',20],['Property',30],['Teknisi',24],['Pekerjaan',42],
+      ['pH sebelum → sesudah',24],['Free Chlorine sebelum → sesudah',30],
+      ['Total Alkalinity sebelum → sesudah',32],['Kondisi air',20],['Catatan / temuan',43]],
+    rows:sorted.map((r,i)=>[String(i+1),fmtTgl(r.tgl)+(r.jam?' '+r.jam:''),
+      r.propNama||'Kolam',r.tekNama||r.pengawas||'–',poolWork(r),
+      kitBA(r,'ph'),kitBA(r,'fc'),kitBA(r,'ta'),POOL_AIR[r.air]||r.air||'–',
+      [poolFindText(r),r.kimia?'Kimia: '+r.kimia:'',r.catatan||''].filter(Boolean).join('; ')||'–']),
+    footerCount:sorted.length+' laporan pool'});
+}
+function buildMepPdf(list){
+  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||
+    String(a.no||'').localeCompare(String(b.no||'')));
+  const byType=t=>sorted.filter(r=>r.type===t).length;
+  const follow=sorted.filter(r=>['pending','tl'].includes(r.akhir)).length;
+  return buildJenisPdf({
+    title:'REKAP LAPORAN MAINTENANCE LISTRIK',period:monthName(state.month),
+    summary:[['Total laporan',sorted.length],['Elektrikal',byType('elektrikal')],
+      ['Panel',byType('panel')],['Plumbing',byType('plumbing')],
+      ['Total pekerjaan',sorted.reduce((n,r)=>n+(r.jobs||[]).length,0)],
+      ['Pending / tindak lanjut',follow]],
+    note:'Catatan: foto MEP tersimpan di HP teknisi (cloud hanya menyimpan data laporan), jadi rekap ini tidak menyertakan lampiran foto.',
+    detailTitle:'RINCIAN LAPORAN LISTRIK / MEP',
+    cols:[['No',8],['Tanggal',20],['No. laporan',22],['Jenis',20],['Property',30],
+      ['Panel / lokasi',34],['Teknisi',26],['Pekerjaan',52],['Hasil akhir',26],['Material / catatan',35]],
+    rows:sorted.map((r,i)=>[String(i+1),fmtTgl(r.tgl)+(r.jam1?' '+r.jam1:''),
+      r.no||'–',MEP_TYPE[r.type]||r.type||'–',r.propNama||'–',mepLoc(r)||'–',
+      mepTek(r)||'–',mepJobNames(r).join('; ')||'–',
+      MEP_AKHIR[r.akhir]||r.akhir||'–',
+      [r.material?'Material: '+r.material:'',r.catatan||''].filter(Boolean).join('; ')||'–']),
+    footerCount:sorted.length+' laporan listrik/MEP'});
+}
+
 function renderRekapInfo(){
-  const ac=monthAC(),pool=monthPool();
-  const follow=ac.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
-  const photos=ac.reduce((n,r)=>n+photoCount(r),0);
-  $('#rekapSub').textContent='Unduh rekap '+monthName(state.month)+' lengkap beserta foto-fotonya. Ganti bulan di kanan atas.';
-  $('#rekapInfo').textContent='Isi rekap '+monthName(state.month);
-  $('#rekapSummary').innerHTML=
-    '<div class="kv"><span>Total laporan</span><b>'+(ac.length+pool.length)+' ('+ac.length+' AC · '+pool.length+' Pool)</b></div>'
-    +'<div class="kv"><span>Selesai / tindak lanjut</span><b>'+(ac.length+pool.length-follow)+' / '+follow+'</b></div>'
-    +'<div class="kv"><span>Unit AC dikerjakan</span><b>'+ac.reduce((n,r)=>n+(r.units||[]).length,0)+' unit</b></div>'
-    +'<div class="kv"><span>Foto terdokumentasi</span><b>'+photos.toLocaleString('id-ID')+' foto</b></div>';
+  const jenis=state.rekapJenis||'ac',meta=REKAP_META[jenis];
+  const ac=monthAC(),pool=monthPool(),mep=monthMep();
+  const list=rekapList(jenis),empty=list.length===0;
+  const setC=(id,n)=>{const el=$(id);if(el)el.textContent=n+' laporan · '+monthName(state.month)};
+  setC('#rekapCountAc',ac.length);setC('#rekapCountPool',pool.length);setC('#rekapCountListrik',mep.length);
+  document.querySelectorAll('[data-rekap-jenis]').forEach(b=>{
+    const on=b.dataset.rekapJenis===jenis;
+    b.classList.toggle('active',on);b.setAttribute('aria-checked',on?'true':'false')});
+  const rm=$('#rekapMonth');if(rm&&rm.value!==state.month)rm.value=state.month;
+  $('#dlPdfTitle').textContent=meta.pdfTitle;$('#dlPdfDesc').textContent=meta.pdfDesc;
+  $('#dlExcelTitle').textContent=meta.xlsTitle;$('#dlExcelDesc').textContent=meta.xlsDesc;
+  $('#rekapSub').textContent='Pilih bulan dan jenis rekap, lalu download PDF atau Excel. Terpilih: '+
+    meta.label+' — '+monthName(state.month)+'. Nama file: '+meta.file+'-'+state.month+'.pdf / .xlsx';
+  $('#rekapInfo').textContent='Isi rekap '+meta.label+' · '+monthName(state.month);
+  const note=$('#rekapNote');
+  note.textContent=(jenis==='listrik'&&MEP_LOAD_ERR)
+    ?'Data Listrik/MEP belum terbaca dari cloud ('+MEP_LOAD_ERR+'). Coba muat ulang; bila tetap gagal, periksa aturan Firestore untuk koleksi mep_reports di menu Setting.'
+    :meta.note;
+  ['#dlPdf','#dlExcel'].forEach(sel=>{const b=$(sel);b.disabled=empty;
+    if(empty)b.dataset.empty='1';else delete b.dataset.empty});
+  const kv=(k,v)=>'<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>';
+  const emptyRow=empty?kv(monthName(state.month),'Belum ada '+meta.label+' bulan ini — tombol download nonaktif.'):'';
+  if(jenis==='ac'){
+    const follow=ac.filter(acNeedsFollow).length;
+    const photos=ac.reduce((n,r)=>n+photoCount(r),0);
+    $('#rekapSummary').innerHTML=
+      kv('Laporan Maintenance AC',ac.length+' laporan')
+      +kv('Selesai / tindak lanjut',(ac.length-follow)+' / '+follow)
+      +kv('Unit AC dikerjakan',ac.reduce((n,r)=>n+(r.units||[]).length,0)+' unit')
+      +kv('Foto terdokumentasi',photos.toLocaleString('id-ID')+' foto')+emptyRow;
+  }else if(jenis==='pool'){
+    const follow=pool.filter(poolNeedsFollow).length;
+    const jernih=pool.filter(r=>r.air==='jernih').length;
+    $('#rekapSummary').innerHTML=
+      kv('Laporan Pool',pool.length+' laporan')
+      +kv('Selesai / tindak lanjut',(pool.length-follow)+' / '+follow)
+      +kv('Air jernih',jernih+' kunjungan')+emptyRow;
+  }else{
+    const by=t=>mep.filter(r=>r.type===t).length;
+    const jobs=mep.reduce((n,r)=>n+(r.jobs||[]).length,0);
+    const follow=mep.filter(r=>['pending','tl'].includes(r.akhir)).length;
+    $('#rekapSummary').innerHTML=
+      kv('Laporan Maintenance Listrik',mep.length+' laporan')
+      +kv('Elektrikal / Panel / Plumbing',by('elektrikal')+' / '+by('panel')+' / '+by('plumbing'))
+      +kv('Total pekerjaan',jobs+' pekerjaan')
+      +kv('Pending / tindak lanjut',follow+' laporan')+emptyRow;
+  }
 }
 function setProgress(text,pct){
   const p=$('#dlProgress');
@@ -1402,6 +1712,16 @@ $('#dlExcel').addEventListener('click',async()=>{
   const btn=$('#dlExcel');btn.disabled=true;
   try{
     if(typeof XLSX==='undefined')throw new Error('Pustaka Excel belum termuat, periksa koneksi.');
+    if(state.rekapJenis==='pool'||state.rekapJenis==='listrik'){
+      const meta=REKAP_META[state.rekapJenis],list=rekapList(state.rekapJenis);
+      if(!list.length)throw new Error('Tidak ada '+meta.label+' pada '+monthName(state.month)+'.');
+      setProgress('Menyusun Excel '+meta.label+'…',60);
+      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolXlsx(list):buildMepXlsx(list),
+        meta.file+'-'+state.month+'.xlsx');
+      setProgress(null);
+      toast('Excel '+meta.label+' '+monthName(state.month)+' terunduh.');
+      return;
+    }
     const ac=[...monthAC()].sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')||
       String(a.kamar||'').localeCompare(String(b.kamar||''),'id',{numeric:true}));
     if(!ac.length)throw new Error('Tidak ada laporan AC pada '+monthName(state.month)+'.');
@@ -1413,13 +1733,24 @@ $('#dlExcel').addEventListener('click',async()=>{
   }catch(ex){
     setProgress(null);
     toast('Gagal membuat Excel: '+(ex.message||ex));
-  }finally{btn.disabled=false}
+  }finally{renderRekapInfo()}
 });
 
 $('#dlPdf').addEventListener('click',async()=>{
   const btn=$('#dlPdf');btn.disabled=true;
   try{
     if(!window.jspdf)throw new Error('Pembuat PDF belum termuat. Periksa koneksi lalu muat ulang.');
+    if(state.rekapJenis==='pool'||state.rekapJenis==='listrik'){
+      const meta=REKAP_META[state.rekapJenis],list=rekapList(state.rekapJenis);
+      if(!list.length)throw new Error('Tidak ada '+meta.label+' pada '+monthName(state.month)+'.');
+      setProgress('Menyusun PDF '+meta.label+'…',60);
+      await new Promise(r=>setTimeout(r,30));
+      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolPdf(list):buildMepPdf(list),
+        meta.file+'-'+state.month+'.pdf');
+      setProgress(null);
+      toast('PDF '+meta.label+' '+monthName(state.month)+' terunduh.');
+      return;
+    }
     const ac=[...monthAC()].sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')||
       String(a.kamar||'').localeCompare(String(b.kamar||''),'id',{numeric:true}));
     if(!ac.length)throw new Error('Tidak ada laporan AC pada '+monthName(state.month)+'.');
@@ -1439,7 +1770,7 @@ $('#dlPdf').addEventListener('click',async()=>{
   }catch(ex){
     setProgress(null);
     toast('Gagal membuat PDF: '+(ex.message||ex));
-  }finally{btn.disabled=false}
+  }finally{renderRekapInfo()}
 });
 
 /* ---------- setting ---------- */
@@ -1560,6 +1891,8 @@ const RULES_TEXT=[
 "    }",
 "    match /reports/{doc} { allow read, write: if signedIn(); }",
 "    match /pool_reports/{doc} { allow read, write: if signedIn(); }",
+"    match /mep_reports/{doc} { allow read, write: if signedIn(); }",
+"    match /mep_master/{doc} { allow read, write: if signedIn(); }",
 "  }",
 "}"
 ].join('\n');
