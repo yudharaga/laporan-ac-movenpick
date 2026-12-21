@@ -1888,5 +1888,634 @@ body.glass-ready #ojOffPill{background:rgba(20,26,45,.88);color:#F2F6FF;border-c
 })();
 </script>
 
+<!-- OJ-TEK-v1: dashboard teknisi Pool/MEP + menu sidebar teknisi (21 Des 2026). Form laporan tidak diubah. -->
+<style id="oj-tek-css">
+#view-tek{display:none}
+body[data-view="tek"] #view-tek{display:block}
+body[data-view="tek"]>.wrap>.kop,body[data-view="tek"]>.wrap>.kop-rule,body[data-view="tek"]>.wrap>header.top,
+body[data-view="tek"]>.wrap>.due,body[data-view="tek"]>.wrap>.cloudbar,body[data-view="tek"]>.wrap>.warn,
+body[data-view="tek"]>.wrap>#pepBox,body[data-view="tek"]>.wrap>#forkBar,body[data-view="tek"]>.wrap>#units,
+body[data-view="tek"]>.wrap>section.panel:not(#view-tek){display:none!important}
+body[data-view="tek"] .bar{display:none}
+@media(min-width:900px){
+  body[data-view="tek"] .oj-side{display:flex}
+  body[data-view="tek"]>.wrap{max-width:none;width:100%;padding-left:calc(340px + clamp(20px,3vw,44px))}
+  body[data-view="tek"] #view-tek{grid-column:1/-1;width:100%}
+  body[data-view="tek"]>.wrap>.dropmenu{display:none!important}
+  body[data-view="tek"] .tb-logoimg{display:none}
+}
+.ojtek{--tk-ink:#16324a;--tk-mut:#5b7488;--tk-card:rgba(255,255,255,.92);--tk-line:rgba(22,50,74,.14);
+  --tk-pool:#e8890c;--tk-mep:#2f7fe0;--tk-bad:#d64545;--tk-ok:#1d9e75;--tk-warnbg:#fff3e0;--tk-badbg:#fdecec;--tk-okbg:#e6f6f0;
+  color:var(--tk-ink);font:inherit}
+:root[data-theme="dark"] .ojtek{--tk-ink:#eaf6ff;--tk-mut:#a9cfe8;--tk-card:rgba(16,42,66,.92);--tk-line:rgba(165,243,252,.22);
+  --tk-warnbg:rgba(232,137,12,.18);--tk-badbg:rgba(214,69,69,.18);--tk-okbg:rgba(29,158,117,.18)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .ojtek{--tk-ink:#eaf6ff;--tk-mut:#a9cfe8;--tk-card:rgba(16,42,66,.92);--tk-line:rgba(165,243,252,.22);
+  --tk-warnbg:rgba(232,137,12,.18);--tk-badbg:rgba(214,69,69,.18);--tk-okbg:rgba(29,158,117,.18)}}
+.ojtek-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:4px 0 14px}
+.ojtek-head h2{margin:0;font-size:1.35rem}
+.ojtek-head p{margin:2px 0 0;color:var(--tk-mut);font-size:.9rem}
+.ojtek-btn{border:1px solid var(--tk-line);background:var(--tk-card);color:var(--tk-ink);border-radius:99px;
+  padding:8px 16px;font-weight:600;cursor:pointer;font-size:.92rem}
+.ojtek-btn.primary{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;border-color:transparent}
+.ojtek-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.ojtek-stat{background:var(--tk-card);border:1px solid var(--tk-line);border-radius:16px;padding:14px}
+.ojtek-stat span{color:var(--tk-mut);font-size:.85rem;display:block}
+.ojtek-stat b{font-size:1.7rem;line-height:1.15}
+.ojtek-stat small{color:var(--tk-mut);display:block}
+.ojtek-card{background:var(--tk-card);border:1px solid var(--tk-line);border-radius:16px;padding:16px;margin-bottom:14px}
+.ojtek-card h3{margin:0 0 4px;font-size:1.05rem}
+.ojtek-card .sub{color:var(--tk-mut);font-size:.88rem;margin:0 0 10px}
+.ojtek-row{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;
+  background:transparent;border:0;border-top:1px solid var(--tk-line);padding:11px 2px;color:var(--tk-ink);cursor:pointer;font:inherit}
+.ojtek-row:first-of-type{border-top:0}
+.ojtek-row b{display:block}
+.ojtek-row span span{color:var(--tk-mut);font-size:.88rem;display:block}
+.ojtek-pill{flex:none;font-size:.78rem;font-weight:700;border-radius:99px;padding:4px 10px;background:var(--tk-okbg);color:var(--tk-ok)}
+.ojtek-pill.late{background:var(--tk-badbg);color:var(--tk-bad)}
+.ojtek-pill.warn{background:var(--tk-warnbg);color:var(--tk-pool)}
+.ojtek-pill.info{background:rgba(47,127,224,.14);color:var(--tk-mep)}
+.ojtek-empty{color:var(--tk-mut);padding:10px 2px}
+.ojtek-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.ojtek-tabs button{border:1px solid var(--tk-line);background:var(--tk-card);color:var(--tk-ink);
+  border-radius:99px;padding:7px 15px;font-weight:600;cursor:pointer}
+.ojtek-tabs button.on{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;border-color:transparent}
+.ojtek-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.ojtek-kv div{background:rgba(127,160,190,.10);border-radius:12px;padding:10px}
+.ojtek-kv small{color:var(--tk-mut);display:block}
+.ojtek-kv b{font-size:1.05rem}
+.ojtek-kv .bad{color:var(--tk-bad)} .ojtek-kv .ok{color:var(--tk-ok)}
+.ojtek-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ojtek-chart h4{margin:0 0 2px}.ojtek-chart .ref{color:var(--tk-mut);font-size:.82rem}
+.ojtek-modal{position:fixed;inset:0;background:rgba(6,24,40,.55);z-index:9990;display:flex;align-items:flex-end;justify-content:center}
+.ojtek-sheet{background:var(--tk-card);color:var(--tk-ink);width:min(640px,100%);max-height:88dvh;overflow:auto;
+  border-radius:20px 20px 0 0;padding:18px}
+@media(min-width:720px){.ojtek-modal{align-items:center}.ojtek-sheet{border-radius:20px}}
+.ojtek-sheet h3{margin:0 0 8px}
+.ojtek-sheet table{width:100%;border-collapse:collapse;font-size:.92rem}
+.ojtek-sheet td{border-top:1px solid var(--tk-line);padding:7px 4px;vertical-align:top}
+.ojtek-sheet td:first-child{color:var(--tk-mut);width:38%}
+/* menu sisipan di sidebar teknisi.html */
+.ojtek-navsep{margin:10px 6px 4px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+body[data-bidang="ac"] [data-tek-kind="pool"],body[data-bidang="ac"] [data-tek-kind="mep"],
+body[data-bidang="pool"] [data-tek-kind="mep"],body[data-bidang="listrik"] [data-tek-kind="pool"],
+body[data-bidang="pending"] [data-tek],body[data-bidang="ac"] [data-tek],
+body[data-bidang="pending"] .ojtek-navsep,body[data-bidang="ac"] .ojtek-navsep{display:none!important}
+/* standalone Pool/Listrik: tombol menu + drawer sidebar + view */
+#ojtekFab{position:fixed;left:14px;bottom:86px;z-index:9980;border:0;border-radius:99px;padding:11px 18px;
+  background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;font-weight:700;cursor:pointer;
+  box-shadow:0 8px 24px rgba(10,60,110,.35);font-size:.95rem}
+#ojtekDrawer{position:fixed;inset:0;z-index:9985;display:none}
+#ojtekDrawer.open{display:block}
+#ojtekDrawer .scrim{position:absolute;inset:0;background:rgba(6,24,40,.5)}
+#ojtekDrawer aside{position:absolute;left:0;top:0;bottom:0;width:min(300px,86vw);overflow:auto;
+  background:var(--tk-card,#fff);color:var(--tk-ink,#16324a);padding:18px 14px;box-shadow:8px 0 32px rgba(6,24,40,.3)}
+#ojtekDrawer h3{margin:2px 6px 12px}
+#ojtekDrawer button.m{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:0;background:transparent;
+  color:inherit;padding:12px 10px;border-radius:12px;font-weight:600;cursor:pointer;font-size:1rem}
+#ojtekDrawer button.m:hover{background:rgba(47,127,224,.12)}
+#ojtekView{display:none;max-width:1080px;margin:0 auto;padding:18px 14px 90px}
+body.ojtek-open #ojtekView{display:block}
+body.ojtek-open .app{display:none}
+@media print{#ojtekFab,#ojtekDrawer{display:none!important}}
+</style>
+<script id="oj-tek-js">
+(function(){
+'use strict';
+var PAGE=/laporan-pool/.test(location.pathname)?'pool':/laporan-listrik/.test(location.pathname)?'listrik':'teknisi';
+var inIframe=window.self!==window.top;
+var KIT=[{k:'ph',label:'pH',min:7.2,max:7.8,unit:''},{k:'fc',label:'Free Chlorine',min:1,max:3,unit:' ppm'},{k:'ta',label:'Total Alkalinity',min:80,max:120,unit:' ppm'}];
+var AIR={jernih:'Jernih',keruh:'Keruh',tindak:'Perlu tindak lanjut'};
+var ALAT=[['backwash','Filter sudah di-backwash',{sudah:'Sudah',belum:'Belum',na:'Tidak perlu'}],
+ ['pompa','Pompa sirkulasi',{normal:'Normal',kendala:'Ada kendala'}],
+ ['pipa','Pipa / fitting / valve',{aman:'Tidak bocor',bocor:'Bocor'}],
+ ['panel','Panel listrik / kontrol pompa',{baik:'Berfungsi',rusak:'Tidak berfungsi'}],
+ ['timer','Timer / jadwal pompa',{baik:'Berfungsi',rusak:'Tidak berfungsi',na:'Tidak ada'}],
+ ['dosing','Chlorinator / dosing pump',{baik:'Berfungsi',rusak:'Tidak berfungsi',na:'Tidak ada'}],
+ ['lampu','Lampu kolam',{nyala:'Menyala',mati:'Mati',na:'Tidak ada'}],
+ ['skimmer','Skimmer & inlet',{bersih:'Bersih',sumbat:'Tersumbat'}],
+ ['drain','Main drain / cover',{aman:'Aman',rusak:'Rusak / lepas'}],
+ ['level','Level air',{normal:'Normal',kurang:'Kurang',lebih:'Berlebih'}],
+ ['keramik','Keramik / nat kolam',{baik:'Baik',rusak:'Retak / lepas'}],
+ ['heater','Heater / heat pump',{baik:'Berfungsi',rusak:'Tidak berfungsi',na:'Tidak ada'}]];
+var BAD=['kendala','bocor','rusak','mati','sumbat','kurang','lebih'];
+var JOBS=[{k:'backwash',label:'Backwash',done:function(r){return r.alat&&r.alat.backwash&&r.alat.backwash.v==='sudah'}},
+ {k:'vacuum',label:'Vacuum',done:function(r){return r.cek&&r.cek[2]&&r.cek[2].done==='ya'}},
+ {k:'dosing',label:'Dosing / kimia',done:function(r){return r.cek&&r.cek[4]&&r.cek[4].done==='ya'}}];
+var MEP_TYPE={elektrikal:'Elektrikal',panel:'Panel',plumbing:'Plumbing'};
+var MEP_AKHIR={normal:'Normal / Selesai',catatan:'Selesai dengan Catatan',pending:'Pending – Menunggu Material',tl:'Perlu Tindak Lanjut'};
+var MEP_JOB={sambungan:'Pengecekan Sambungan Instalasi',konslet:'Mengatasi Konsleting / MCB Trip',lampu:'Perbaikan Lampu Penerangan',
+ saklar:'Perbaikan Saklar & Stop Kontak',grounding:'Pengecekan Grounding & Penangkal Petir',darurat:'Uji Lampu Darurat & Exit Sign',
+ peralatan:'Perbaikan Exhaust Fan / Peralatan Listrik',ampere:'Pengecekan Ampere / Beban Panel',thermal:'Pengecekan Suhu Terminal (Thermal)',
+ baut:'Pengencangan Baut Terminal & Busbar',bersih:'Pembersihan Panel',komponen:'Pemeriksaan & Penggantian Komponen',
+ kontrol:'Pengujian Panel Pompa / Kontrol',kapasitor:'Pengecekan Capacitor Bank',label:'Label & Dokumentasi Panel',
+ pompa:'Pengecekan Pompa',perbaikanpompa:'Perbaikan Pompa',pipa:'Pengecekan Instalasi Pemipaan',bocor:'Perbaikan Kebocoran Pipa',
+ sanitary:'Perbaikan Sanitary',mampet:'Penanganan Saluran Tersumbat',tangki:'Tangki Air & Pengolahan Air',airpanas:'Sistem Air Panas'};
+
+var S={user:null,bidang:null,name:'',pool:null,mep:null,intervals:{backwash:7,vacuum:7,dosing:7},
+ follow:{},followErr:'',loaded:false,loading:false,view:'dash-pool',kindTab:null,siteOpen:null,err:''};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmtTgl(s){if(!s)return'—';var d=new Date(String(s).slice(0,10)+'T00:00:00');
+ return isNaN(d)?s:d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function monthStr(){return todayStr().slice(0,7)}
+function daysAgo(tgl){var t=Date.parse(String(tgl||'').slice(0,10)+'T00:00:00');
+ return isNaN(t)?null:Math.max(0,Math.floor((Date.now()-t)/864e5))}
+function siteKey(r){return String(r.propNama||'').trim().toLowerCase().replace(/\s+/g,' ')}
+function kinds(){if(PAGE==='pool')return['pool'];if(PAGE==='listrik')return['mep'];
+ if(S.bidang==='pool')return['pool'];if(S.bidang==='listrik')return['mep'];
+ if(S.bidang==='semua')return['pool','mep'];return[]}
+function reps(kind){return (kind==='pool'?S.pool:S.mep)||[]}
+function isMine(r){if(!S.user)return false;
+ var o=r.ownerUid||r.createdBy||r.uid;if(o)return o===S.user.uid;
+ return !!(S.name&&r.tekNama&&String(r.tekNama).toLowerCase()===String(S.name).toLowerCase())}
+function kitBad(r){var out=[];KIT.forEach(function(p){var v=parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].a);
+ if(!isNaN(v)&&(v<p.min||v>p.max))out.push({label:p.label,val:v,ref:p.min+'–'+p.max})});return out}
+function poolFollow(r){return kitBad(r).length>0||(r.air&&r.air!=='jernih')}
+function mepFollow(r){return r.akhir==='pending'||r.akhir==='tl'}
+function needsFollow(kind,r){return kind==='pool'?poolFollow(r):mepFollow(r)}
+function byDateDesc(a,b){return String(b.tgl||'').localeCompare(String(a.tgl||''))||String(b.jam||b.jam1||'').localeCompare(String(a.jam||a.jam1||''))}
+function groups(kind){var map={},order=[];
+ reps(kind).forEach(function(r){var k=siteKey(r);
+  if(!map[k]){map[k]={key:k,names:{},reps:[]};order.push(k)}
+  var nm=String(r.propNama||'').trim();if(nm)map[k].names[nm]=(map[k].names[nm]||0)+1;
+  map[k].reps.push(r)});
+ return order.map(function(k){var g=map[k];
+  g.name=k?(Object.keys(g.names).sort(function(a,b){return g.names[b]-g.names[a]||(/^[A-Z]/.test(b)-/^[A-Z]/.test(a))||a.localeCompare(b)})[0]||k):'Tanpa nama site';
+  g.reps.sort(byDateDesc);return g})
+  .sort(function(a,b){return (a.key==='')-(b.key==='')||b.reps.length-a.reps.length||a.name.localeCompare(b.name,'id')})}
+function histItems(){var items=[];
+ (S.pool||[]).forEach(function(r){
+  ALAT.forEach(function(a){var st=(r.alat&&r.alat[a[0]])||{};
+   if(BAD.indexOf(st.v)>=0)items.push({id:String(r.id||'')+'__'+a[0],r:r,key:a[0],
+    title:a[1]+': '+((a[2]&&a[2][st.v])||st.v),note:st.note||''})});
+  if(r.catatan&&String(r.catatan).trim())items.push({id:String(r.id||'')+'__catatan',r:r,key:'catatan',
+   title:'Catatan / rekomendasi',note:String(r.catatan).trim()})});
+ return items.sort(function(a,b){return byDateDesc(a.r,b.r)})}
+function reminders(){var rows=[];
+ groups('pool').filter(function(g){return g.key}).forEach(function(g){
+  JOBS.forEach(function(j){var last=g.reps.filter(j.done)[0];
+   var d=last?daysAgo(last.tgl):null,iv=S.intervals[j.k]||7;
+   rows.push({site:g.name,job:j.label,d:d,iv:iv,late:d==null||d>iv,last:last})})});
+ return rows.sort(function(a,b){return (b.late-a.late)||((b.d==null?9999:b.d)-(a.d==null?9999:a.d))})}
+
+/* ---------- data ---------- */
+function db(){return firebase.firestore()}
+function load(force){
+ if(S.loading||(S.loaded&&!force))return Promise.resolve();
+ if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length)return Promise.resolve();
+ S.loading=true;S.err='';
+ var ks=kinds();var jobs=[];
+ ks.forEach(function(kind){
+  jobs.push(db().collection(kind==='pool'?'pool_reports':'mep_reports').get().then(function(snap){
+   var arr=[];snap.forEach(function(doc){var d=doc.data()||{};if(!d.deleted){d.id=d.id||doc.id;arr.push(d)}});
+   arr.sort(byDateDesc);if(kind==='pool')S.pool=arr;else S.mep=arr;
+  }))});
+ if(ks.indexOf('pool')>=0){
+  jobs.push(db().collection('settings').doc('app').get().then(function(doc){
+   var d=doc.exists?doc.data():null;
+   if(d&&d.poolIntervals)JOBS.forEach(function(j){if(+d.poolIntervals[j.k]>0)S.intervals[j.k]=+d.poolIntervals[j.k]});
+  }).catch(function(){}));
+  jobs.push(db().collection('pool_followups').get().then(function(snap){
+   S.follow={};snap.forEach(function(doc){S.follow[doc.id]=doc.data()||{}});S.followErr='';
+  }).catch(function(e){S.followErr=(e&&e.message)||String(e)}));
+ }
+ return Promise.all(jobs).then(function(){S.loaded=true})
+  .catch(function(e){S.err=(e&&e.message)||String(e)})
+  .then(function(){S.loading=false;renderAll()});
+}
+function queueItems(){
+ return new Promise(function(res){
+  var done=false;function fin(v){if(!done){done=true;res(v)}}
+  try{
+   var ls=JSON.parse(localStorage.getItem('oj-offline-queue-v1')||'null');
+   if(Array.isArray(ls)&&ls.length)return fin(ls);
+  }catch(e){}
+  try{
+   var req=indexedDB.open('oj-offline-v1',1);
+   req.onerror=function(){fin([])};
+   req.onsuccess=function(){try{
+     var tx=req.result.transaction('queue','readonly');
+     var rq=tx.objectStore('queue').getAll();
+     rq.onsuccess=function(){fin(rq.result||[])};rq.onerror=function(){fin([])};
+    }catch(e){fin([])}};
+  }catch(e){fin([])}
+  setTimeout(function(){fin([])},2500);
+ });
+}
+
+/* ---------- potongan tampilan ---------- */
+function pill(txt,cls){return '<span class="ojtek-pill '+(cls||'')+'">'+esc(txt)+'</span>'}
+function repRow(kind,r,extra){
+ var f=needsFollow(kind,r);
+ var title=kind==='pool'?(r.propNama||'Tanpa nama site'):(r.propNama||'Tanpa nama site');
+ var sub=fmtTgl(r.tgl)+' · Teknisi '+(r.tekNama||'—');
+ if(kind==='pool'){var bad=kitBad(r);
+  sub+=(r.air?' · air '+(AIR[r.air]||r.air):'')+(bad.length?' · '+bad.map(function(b){return b.label+' '+b.val}).join(', '):' · test kit dalam standar')}
+ else{sub+=' · '+(MEP_TYPE[r.type]||r.type||'MEP')+' · '+(MEP_AKHIR[r.akhir]||r.akhir||'—')}
+ return '<button type="button" class="ojtek-row" data-tekrep="'+kind+':'+esc(r.id)+'"><span style="min-width:0"><b>'
+  +esc(title)+(extra?' '+extra:'')+'</b><span>'+esc(sub)+'</span></span>'
+  +pill(f?'Tindak lanjut':'Selesai',f?'late':'')+'</button>';
+}
+function stat(label,val,small){return '<div class="ojtek-stat"><span>'+esc(label)+'</span><b>'+esc(val)+'</b><small>'+esc(small||'')+'</small></div>'}
+function kitChart(p,list){
+ var pts=list.slice().sort(function(a,b){return String(a.tgl).localeCompare(String(b.tgl))})
+  .map(function(r){return{t:Date.parse(String(r.tgl||'').slice(0,10)+'T00:00:00'),
+   b:parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].b),a:parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].a)}})
+  .filter(function(x){return !isNaN(x.t)&&(!isNaN(x.a)||!isNaN(x.b))});
+ var head='<div class="ojtek-chart"><h4>'+p.label+'</h4><div class="ref">Standar '+p.min+'–'+p.max+p.unit+' · garis oranye sesudah, putus-putus sebelum</div>';
+ if(!pts.length)return head+'<div class="ojtek-empty">Belum ada data test kit.</div></div>';
+ var vals=[p.min,p.max];pts.forEach(function(x){[x.b,x.a].forEach(function(v){if(!isNaN(v))vals.push(v)})});
+ var lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals),pad=(hi-lo)*0.15||1;lo-=pad;hi+=pad;
+ var W=320,H=120,L=8,R=8,T=10,B=18,t0=pts[0].t,t1=pts[pts.length-1].t||t0+1;
+ function X(t){return L+(t1===t0?0.5:(t-t0)/(t1-t0))*(W-L-R)}
+ function Y(v){return T+(hi-v)/(hi-lo)*(H-T-B)}
+ function line(key,color,dash){var pp=pts.filter(function(x){return !isNaN(x[key])});
+  if(!pp.length)return'';
+  return '<polyline fill="none" stroke="'+color+'" stroke-width="2.4" '+(dash?'stroke-dasharray="5 4"':'')
+   +' points="'+pp.map(function(x){return X(x.t).toFixed(1)+','+Y(x[key]).toFixed(1)}).join(' ')+'"/>'
+   +pp.map(function(x){return '<circle cx="'+X(x.t).toFixed(1)+'" cy="'+Y(x[key]).toFixed(1)+'" r="3" fill="'+color+'"><title>'
+    +new Date(x.t).toLocaleDateString('id-ID')+': '+x[key]+'</title></circle>'}).join('')}
+ var lastA=pts.filter(function(x){return !isNaN(x.a)}).slice(-1)[0];
+ return head+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Grafik '+p.label+'">'
+  +'<rect x="'+L+'" y="'+Y(p.max).toFixed(1)+'" width="'+(W-L-R)+'" height="'+Math.max(0,Y(p.min)-Y(p.max)).toFixed(1)+'" fill="rgba(29,158,117,.20)"/>'
+  +line('b','#8fa3c4',true)+line('a','#e8890c',false)+'</svg>'
+  +'<div class="ref">Terakhir sesudah: <b>'+(lastA?lastA.a:'—')+'</b></div></div>';
+}
+function headHtml(title,sub){
+ return '<div class="ojtek-head"><div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div>'
+  +'<span style="display:flex;gap:8px;flex-wrap:wrap">'
+  +(PAGE==='teknisi'?'<button type="button" class="ojtek-btn" data-tekback>← Dashboard</button>'
+    :'<button type="button" class="ojtek-btn" data-tekback>← Form Laporan</button>')
+  +'<button type="button" class="ojtek-btn" data-tekrefresh>↻ Muat ulang</button></span></div>'
+  +(S.err?'<div class="ojtek-card"><b>Gagal memuat data:</b> '+esc(S.err)+'</div>':'')
+  +(!S.loaded?'<div class="ojtek-card"><div class="ojtek-empty">Memuat data laporan…</div></div>':'');
+}
+function kindTabs(active){
+ var ks=kinds();if(ks.length<2)return'';
+ return '<div class="ojtek-tabs">'+ks.map(function(k){
+  return '<button type="button" data-tektab="'+k+'" class="'+(k===active?'on':'')+'">'
+   +(k==='pool'?'Pool':'Listrik/MEP')+'</button>'}).join('')+'</div>';
+}
+function activeKind(){var ks=kinds();return ks.indexOf(S.kindTab)>=0?S.kindTab:ks[0]}
+
+function viewDashPool(){
+ var all=S.pool||[],mine=all.filter(isMine),m=monthStr(),t=todayStr();
+ var mineMonth=mine.filter(function(r){return String(r.tgl||'').slice(0,7)===m});
+ var mineToday=mine.filter(function(r){return String(r.tgl||'').slice(0,10)===t});
+ var openFollow=all.filter(poolFollow);
+ var rem=reminders(),late=rem.filter(function(x){return x.late});
+ var hist=histItems(),histOpen=hist.filter(function(it){return !(S.follow[it.id]&&S.follow[it.id].closed)});
+ var lastSite=mine[0]?siteKey(mine[0]):(all[0]?siteKey(all[0]):'');
+ var siteReps=all.filter(function(r){return siteKey(r)===lastSite});
+ var lastRep=siteReps[0];
+ var html=headHtml('Dashboard Teknisi Pool','Ringkasan kerja Pool — site, kualitas air, pengingat rutin, kerusakan terbuka');
+ html+='<div class="ojtek-grid">'
+  +stat('Laporan saya hari ini',mineToday.length,'dari '+all.filter(function(r){return String(r.tgl||'').slice(0,10)===t}).length+' laporan Pool hari ini')
+  +stat('Laporan saya bulan ini',mineMonth.length,'total Pool bulan ini '+all.filter(function(r){return String(r.tgl||'').slice(0,7)===m}).length)
+  +stat('Tindak lanjut terbuka',openFollow.length,'hasil air di luar standar / keruh')
+  +stat('Pengingat lewat target',late.length,'backwash / vacuum / dosing')
+  +stat('Kerusakan masih terbuka',histOpen.length,'peralatan + rekomendasi')
+  +'</div>';
+ if(lastRep){
+  var lastName=(groups('pool').find(function(g){return g.key===lastSite})||{}).name||lastRep.propNama||'Tanpa nama site';
+  html+='<div class="ojtek-card"><h3>Site terakhir: '+esc(lastName)+'</h3>'
+   +'<p class="sub">Laporan terakhir '+esc(fmtTgl(lastRep.tgl))+' · Teknisi '+esc(lastRep.tekNama||'—')
+   +' · air '+esc(AIR[lastRep.air]||lastRep.air||'—')+'</p><div class="ojtek-kv">'
+   +KIT.map(function(p){var v=lastRep.kit&&lastRep.kit[p.k]&&lastRep.kit[p.k].a;
+     var n=parseFloat(v),bad=!isNaN(n)&&(n<p.min||n>p.max);
+     return '<div><small>'+p.label+' sesudah (standar '+p.min+'–'+p.max+p.unit+')</small>'
+      +'<b class="'+(v===''||v==null?'':bad?'bad':'ok')+'">'+esc(v===''||v==null?'—':v)+'</b></div>'}).join('')
+   +'</div></div>';
+  var cut=Date.now()-92*864e5;
+  var trend=siteReps.filter(function(r){var d=daysAgo(r.tgl);return d!=null&&d<=92});
+  html+='<div class="ojtek-card"><h3>Tren kualitas air — '+esc(lastName)+'</h3>'
+   +'<p class="sub">3 bulan terakhir, pita hijau = standar form Pool</p><div class="ojtek-charts">'
+   +KIT.map(function(p){return kitChart(p,trend)}).join('')+'</div></div>';
+ }
+ html+='<div class="ojtek-card"><h3>Per site</h3><p class="sub">Laporan terakhir + parameter air terakhir tiap site — ketuk untuk riwayatnya</p>'
+  +(groups('pool').length?groups('pool').map(function(g){var r=g.reps[0];var bad=r?kitBad(r):[];
+     var gLate=rem.filter(function(x){return x.site===g.name&&x.late}).length;
+     var gHist=histOpen.filter(function(it){return siteKey(it.r)===g.key}).length;
+     return '<button type="button" class="ojtek-row" data-teksite="pool:'+esc(g.key)+'"><span style="min-width:0"><b>'+esc(g.name)+'</b><span>'
+      +g.reps.length+' laporan · terakhir '+esc(r?fmtTgl(r.tgl):'—')
+      +(bad.length?' · di luar standar: '+bad.map(function(b){return b.label+' '+b.val}).join(', '):' · test kit dalam standar')
+      +(gLate?' · '+gLate+' pengingat lewat target':'')+(gHist?' · '+gHist+' kerusakan terbuka':'')
+      +'</span></span>'+pill(gLate||gHist||bad.length?'Perlu perhatian':'Aman',gLate||bad.length?'late':gHist?'warn':'')+'</button>'}).join('')
+   :'<div class="ojtek-empty">Belum ada laporan Pool.</div>')+'</div>';
+ html+='<div class="ojtek-card"><h3>⚠️ Perlu perhatian</h3><p class="sub">Hasil sesudah di luar standar, air keruh, atau perlu tindak lanjut</p>'
+  +(openFollow.length?openFollow.slice(0,10).map(function(r){return repRow('pool',r)}).join('')
+   :'<div class="ojtek-empty">Tidak ada yang perlu perhatian. 🎉</div>')+'</div>';
+ return html;
+}
+function viewDashMep(){
+ var all=S.mep||[],mine=all.filter(isMine),m=monthStr(),t=todayStr();
+ var openFollow=all.filter(mepFollow);
+ var html=headHtml('Dashboard Teknisi Listrik/MEP','Ringkasan kerja MEP — laporan saya, tindak lanjut per site, temuan belum selesai');
+ html+='<div class="ojtek-grid">'
+  +stat('Laporan saya hari ini',mine.filter(function(r){return String(r.tgl||'').slice(0,10)===t}).length,'')
+  +stat('Laporan saya bulan ini',mine.filter(function(r){return String(r.tgl||'').slice(0,7)===m}).length,
+    'total MEP bulan ini '+all.filter(function(r){return String(r.tgl||'').slice(0,7)===m}).length)
+  +stat('Tindak lanjut terbuka',openFollow.length,'pending material / perlu tindak lanjut')
+  +stat('Site tercatat',groups('mep').filter(function(g){return g.key}).length,'dari nama Proyek/Lokasi laporan')
+  +'</div>';
+ html+='<div class="ojtek-card"><h3>Per site</h3><p class="sub">Laporan + inspeksi terakhir tiap site, tindak lanjut terbukanya — ketuk untuk riwayatnya</p>'
+  +(groups('mep').length?groups('mep').map(function(g){var r=g.reps[0];
+     var f=g.reps.filter(mepFollow).length;
+     return '<button type="button" class="ojtek-row" data-teksite="mep:'+esc(g.key)+'"><span style="min-width:0"><b>'+esc(g.name)+'</b><span>'
+      +g.reps.length+' laporan · terakhir '+esc(r?fmtTgl(r.tgl):'—')
+      +(r?' · '+(MEP_TYPE[r.type]||r.type||'MEP')+' · '+(MEP_AKHIR[r.akhir]||r.akhir||'—'):'')
+      +(f?' · '+f+' tindak lanjut terbuka':'')
+      +'</span></span>'+pill(f?f+' terbuka':'Aman',f?'late':'')+'</button>'}).join('')
+   :'<div class="ojtek-empty">Belum ada laporan MEP.</div>')+'</div>';
+ html+='<div class="ojtek-card"><h3>⚠️ Temuan belum selesai</h3><p class="sub">Pending material / perlu tindak lanjut, terbaru di atas</p>'
+  +(openFollow.length?openFollow.slice(0,15).map(function(r){return repRow('mep',r)}).join('')
+   :'<div class="ojtek-empty">Tidak ada tindak lanjut terbuka. 🎉</div>')+'</div>';
+ html+='<div class="ojtek-card"><h3>Laporan terakhir</h3><p class="sub">Semua site, terbaru di atas</p>'
+  +(all.length?all.slice(0,10).map(function(r){return repRow('mep',r)}).join('')
+   :'<div class="ojtek-empty">Belum ada laporan MEP.</div>')+'</div>';
+ return html;
+}
+function viewMine(){
+ var kind=activeKind(),all=reps(kind),mine=all.filter(isMine);
+ var html=headHtml('Laporan Saya','Laporan '+(kind==='pool'?'Pool':'Listrik/MEP')+' yang kamu buat — ketuk untuk detail');
+ html+=kindTabs(kind);
+ html+='<div class="ojtek-grid">'+stat('Total laporan saya',mine.length,'')
+  +stat('Bulan ini',mine.filter(function(r){return String(r.tgl||'').slice(0,7)===monthStr()}).length,'')
+  +stat('Tindak lanjut',mine.filter(function(r){return needsFollow(kind,r)}).length,'dari laporan saya')+'</div>';
+ html+='<div class="ojtek-card"><h3>Daftar laporan saya</h3><p class="sub">Terbaru di atas'
+  +(mine.length?'':' — laporan lama tanpa penanda pembuat mungkin tidak terhitung di sini, cek menu Per Site')+'</p>'
+  +(mine.length?mine.slice(0,60).map(function(r){return repRow(kind,r)}).join('')
+   :'<div class="ojtek-empty">Belum ada laporan atas namamu.</div>')+'</div>';
+ return html;
+}
+function viewSites(){
+ var kind=activeKind(),gs=groups(kind);
+ var html=headHtml('Per Site','Riwayat laporan tiap site '+(kind==='pool'?'Pool':'Listrik/MEP')+' — ketuk site, lalu ketuk laporannya');
+ html+=kindTabs(kind);
+ html+='<div class="ojtek-card"><h3>'+gs.filter(function(g){return g.key}).length+' site tercatat</h3>'
+  +'<p class="sub">Mengikuti nama Proyek/Lokasi di laporan; ejaan beda tetap satu site</p>'
+  +(gs.length?gs.map(function(g){
+     var open=S.siteOpen===kind+':'+g.key;
+     var f=g.reps.filter(function(r){return needsFollow(kind,r)}).length;
+     var h='<button type="button" class="ojtek-row" data-teksiteopen="'+kind+':'+esc(g.key)+'"><span style="min-width:0"><b>'
+      +esc(g.name)+'</b><span>'+g.reps.length+' laporan · terakhir '+esc(g.reps[0]?fmtTgl(g.reps[0].tgl):'—')
+      +(f?' · '+f+' tindak lanjut':'')+'</span></span>'+pill(open?'Tutup':'Lihat',f?'warn':'info')+'</button>';
+     if(open)h+=g.reps.slice(0,40).map(function(r){return repRow(kind,r)}).join('');
+     return h}).join('')
+   :'<div class="ojtek-empty">Belum ada laporan.</div>')+'</div>';
+ return html;
+}
+function viewRemind(){
+ var ks=kinds(),html=headHtml('Pengingat','Yang lewat target dan tindak lanjut terbuka — kerjakan yang paling atas dulu');
+ if(ks.indexOf('pool')>=0){
+  var rem=reminders();
+  html+='<div class="ojtek-card"><h3>Pengingat rutin Pool</h3><p class="sub">Target backwash '+S.intervals.backwash
+   +' hari · vacuum '+S.intervals.vacuum+' hari · dosing '+S.intervals.dosing+' hari (diatur admin di dashboard)</p>'
+   +(rem.length?rem.map(function(x){
+      return '<div class="ojtek-row" style="cursor:default"><span style="min-width:0"><b>'+esc(x.site)+' — '+esc(x.job)+'</b><span>'
+       +(x.d==null?'Belum pernah tercatat':x.job+' terakhir '+x.d+' hari lalu ('+esc(fmtTgl(x.last.tgl))+')')
+       +' · target tiap '+x.iv+' hari</span></span>'+pill(x.late?'Lewat target':'Aman',x.late?'late':'')+'</div>'}).join('')
+    :'<div class="ojtek-empty">Belum ada laporan Pool.</div>')+'</div>';
+ }
+ if(ks.indexOf('mep')>=0){
+  var open=(S.mep||[]).filter(mepFollow);
+  html+='<div class="ojtek-card"><h3>Tindak lanjut MEP terbuka</h3><p class="sub">Pending material / perlu tindak lanjut per site</p>'
+   +(open.length?open.map(function(r){return repRow('mep',r)}).join('')
+    :'<div class="ojtek-empty">Tidak ada tindak lanjut MEP terbuka. 🎉</div>')+'</div>';
+ }
+ if(!ks.length)html+='<div class="ojtek-card"><div class="ojtek-empty">Bidang kerja belum terbaca.</div></div>';
+ return html;
+}
+function viewHist(){
+ var items=histItems();
+ var open=items.filter(function(it){return !(S.follow[it.id]&&S.follow[it.id].closed)});
+ var closed=items.filter(function(it){return S.follow[it.id]&&S.follow[it.id].closed});
+ function row(it,isClosed){
+  return '<div class="ojtek-row" style="cursor:default"><span style="min-width:0"><b>'
+   +esc(it.r.propNama||'Tanpa nama site')+' — '+esc(it.title)+'</b><span>'
+   +esc(fmtTgl(it.r.tgl))+' · Teknisi '+esc(it.r.tekNama||'—')+(it.note?' · '+esc(it.note):'')
+   +'</span></span><button type="button" class="ojtek-btn" data-tekhist="'+esc(it.id)+'" data-closed="'+(isClosed?1:0)+'">'
+   +(isClosed?'Buka lagi':'Tandai selesai')+'</button></div>';
+ }
+ var html=headHtml('Riwayat Kerusakan Pool','Kendala peralatan + rekomendasi dari laporan Pool — tandai selesai kalau sudah beres');
+ html+='<div class="ojtek-card"><h3>'+open.length+' masih terbuka · '+closed.length+' sudah ditutup</h3>'
+  +'<p class="sub">Status tutup tersimpan di server, laporan asli tidak diubah</p>'
+  +(S.followErr?'<div class="ojtek-empty">⚠️ Status tutup belum terbaca ('+esc(S.followErr)+').</div>':'')
+  +(items.length?open.map(function(it){return row(it,false)}).join('')
+    +(closed.length?'<h3 style="margin-top:16px">Sudah ditutup</h3>'+closed.map(function(it){return row(it,true)}).join(''):'')
+   :'<div class="ojtek-empty">Belum ada kendala peralatan atau rekomendasi di laporan Pool.</div>')
+  +'</div>';
+ return html;
+}
+function viewQueue(){
+ return headHtml('Antrean Offline','Laporan yang menunggu terkirim dari perangkat ini')
+  +'<div class="ojtek-card"><h3>Status: '+(navigator.onLine?'🟢 Online':'🔴 Offline')+'</h3>'
+  +'<p class="sub">Antrean terkirim otomatis begitu online lagi. Jangan hapus data browser sebelum antrean kosong.</p>'
+  +'<div id="ojtekQueueList"><div class="ojtek-empty">Membaca antrean…</div></div></div>';
+}
+function fillQueue(){
+ var el=document.getElementById('ojtekQueueList');if(!el)return;
+ queueItems().then(function(items){
+  var ks=kinds();
+  var mine=items.filter(function(q){return ks.indexOf(q.kind)>=0||PAGE!=='teknisi'});
+  if(!mine.length){el.innerHTML='<div class="ojtek-empty">Antrean kosong — semua laporan sudah terkirim. 🎉</div>';return}
+  el.innerHTML=mine.map(function(q){var r=q.report||q.doc||{};
+   return '<div class="ojtek-row" style="cursor:default"><span style="min-width:0"><b>'
+    +esc((q.kind==='pool'?'Pool':q.kind==='listrik'?'Listrik/MEP':'AC')+' · '+(r.propNama||r.hotel||'Laporan'))
+    +'</b><span>'+esc(fmtTgl(r.tgl||r.tanggal))+' · '+(q.status==='failed'?'gagal kirim, akan dicoba lagi':'menunggu terkirim')
+    +'</span></span>'+pill(q.status==='failed'?'Gagal':'Menunggu',q.status==='failed'?'late':'warn')+'</div>'}).join('');
+ });
+}
+var VIEWS={'dash-pool':viewDashPool,'dash-mep':viewDashMep,mine:viewMine,sites:viewSites,
+ remind:viewRemind,hist:viewHist,queue:viewQueue};
+function renderView(){
+ var host=document.getElementById('ojtekBody');if(!host)return;
+ var fn=VIEWS[S.view]||viewDashPool;
+ host.innerHTML=fn();
+ if(S.view==='queue')fillQueue();
+}
+function renderDashStrip(){
+ var host=document.getElementById('ojtekStrip');if(!host)return;
+ var ks=kinds();if(!ks.length||!S.loaded){host.innerHTML='';return}
+ var cards=[];
+ if(ks.indexOf('pool')>=0){
+  var late=reminders().filter(function(x){return x.late}).length;
+  var att=(S.pool||[]).filter(poolFollow).length;
+  cards.push('<div class="ojtek-card" style="margin:0"><h3>🏊 Panel Teknisi Pool</h3>'
+   +'<p class="sub">'+att+' perlu perhatian · '+late+' pengingat lewat target</p>'
+   +'<button type="button" class="ojtek-btn primary" data-tek="dash-pool">Buka dashboard Pool</button></div>');
+ }
+ if(ks.indexOf('mep')>=0){
+  var open=(S.mep||[]).filter(mepFollow).length;
+  cards.push('<div class="ojtek-card" style="margin:0"><h3>⚡ Panel Teknisi Listrik/MEP</h3>'
+   +'<p class="sub">'+open+' tindak lanjut terbuka</p>'
+   +'<button type="button" class="ojtek-btn primary" data-tek="dash-mep">Buka dashboard MEP</button></div>');
+ }
+ host.innerHTML=cards.length?'<div class="ojtek" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px">'
+  +cards.join('')+'</div>':'';
+}
+function renderAll(){renderView();renderDashStrip()}
+
+/* ---------- detail laporan ---------- */
+function detailModal(kind,r){
+ var rows=[];
+ function add(k,v){if(v!==''&&v!=null)rows.push([k,v])}
+ add('Site / Proyek',r.propNama);add('Alamat',r.propAlamat);
+ add('Tanggal',fmtTgl(r.tgl)+(r.jam?' · '+r.jam:r.jam1?' · '+r.jam1+(r.jam2?'–'+r.jam2:''):''));
+ add('Teknisi',r.tekNama);add('No. laporan',r.no);
+ if(kind==='pool'){
+  add('Kondisi air',AIR[r.air]||r.air);
+  KIT.forEach(function(p){var k=(r.kit&&r.kit[p.k])||{};
+   add(p.label,'sebelum '+(k.b===''||k.b==null?'—':k.b)+' → sesudah '+(k.a===''||k.a==null?'—':k.a)
+    +' (standar '+p.min+'–'+p.max+p.unit+')')});
+  var cek=['Skimming','Sikat dinding','Vacuum','Basket skimmer','Kimia air'];
+  add('Pekerjaan',(r.cek||[]).map(function(c,i){return c&&c.done==='ya'?cek[i]:null}).filter(Boolean).join(', '));
+  ALAT.forEach(function(a){var st=(r.alat&&r.alat[a[0]])||{};
+   if(st.v)add(a[1],((a[2]&&a[2][st.v])||st.v)+(st.note?' · '+st.note:''))});
+  if(r.alat&&r.alat.tekanan&&(r.alat.tekanan.v||r.alat.tekanan.note))
+   add('Tekanan filter',(r.alat.tekanan.v||'—')+' → '+(r.alat.tekanan.note||'—'));
+  add('Bahan kimia',r.kimia);add('Catatan / rekomendasi',r.catatan);
+ }else{
+  add('Jenis',MEP_TYPE[r.type]||r.type);
+  add('Lokasi / panel',[r.f&&r.f.panel,r.f&&r.f.tipe,r.f&&r.f.lokasi].filter(Boolean).join(' · '));
+  add('Pekerjaan',(r.jobs||[]).map(function(j){return MEP_JOB[j.k]||j.k}).join(', '));
+  add('Hasil akhir',MEP_AKHIR[r.akhir]||r.akhir);
+  add('Catatan',r.catatan||(r.f&&r.f.catatan));
+ }
+ var m=document.createElement('div');m.className='ojtek-modal ojtek';m.id='ojtekModal';
+ m.innerHTML='<div class="ojtek-sheet" role="dialog" aria-modal="true"><h3>'
+  +(kind==='pool'?'Detail Laporan Pool':'Detail Laporan Listrik/MEP')+'</h3><table>'
+  +rows.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td><b>'+esc(x[1])+'</b></td></tr>'}).join('')
+  +'</table><p style="margin:16px 0 0"><button type="button" class="ojtek-btn primary" data-tekclose>Tutup</button></p></div>';
+ document.body.appendChild(m);
+ m.addEventListener('click',function(e){if(e.target===m||e.target.closest('[data-tekclose]'))m.remove()});
+}
+
+/* ---------- navigasi & pemasangan menu ---------- */
+function openView(v){
+ S.view=v;
+ if(PAGE==='teknisi'){document.body.dataset.view='tek'}
+ else{document.body.classList.add('ojtek-open');window.scrollTo(0,0)}
+ var dr=document.getElementById('ojtekDrawer');if(dr)dr.classList.remove('open');
+ var dm=document.getElementById('dropMenu');if(dm)dm.classList.remove('open');
+ load(false);renderView();
+}
+function closeView(){
+ if(PAGE==='teknisi'){var b=document.querySelector('[data-ojnav="dashboard"],[data-snav="dashboard"]');
+  if(b)b.click();else document.body.dataset.view='dashboard'}
+ else document.body.classList.remove('ojtek-open');
+}
+var MENU=[['dash-pool','pool','🏊 Dashboard Pool'],['dash-mep','mep','⚡ Dashboard Listrik/MEP'],
+ ['mine',null,'📋 Laporan Saya'],['sites',null,'📍 Per Site'],['remind',null,'⏰ Pengingat'],
+ ['hist','pool','🔧 Riwayat Kerusakan Pool'],['queue',null,'📤 Antrean Offline']];
+function menuButtons(cls){
+ return MENU.map(function(m){
+  return '<button type="button" class="'+cls+'" data-tek="'+m[0]+'"'
+   +(m[1]?' data-tek-kind="'+m[1]+'"':'')+'>'+m[2]+'</button>'}).join('');
+}
+function mountTeknisi(){
+ var wrap=document.querySelector('body>.wrap');if(!wrap||document.getElementById('view-tek'))return;
+ var sec=document.createElement('section');
+ sec.className='panel ojtek';sec.id='view-tek';sec.setAttribute('aria-label','Panel teknisi Pool dan MEP');
+ sec.innerHTML='<div id="ojtekBody"></div>';
+ var dash=document.getElementById('view-dashboard');
+ if(dash&&dash.parentNode===wrap)wrap.insertBefore(sec,dash.nextSibling);else wrap.appendChild(sec);
+ ['.oj-side .saas-nav','.saas-side .saas-nav'].forEach(function(sel){
+  var nav=document.querySelector(sel);if(!nav)return;
+  var sep=document.createElement('div');sep.className='ojtek-navsep';sep.textContent='Panel Teknisi';
+  nav.appendChild(sep);
+  var tmp=document.createElement('div');tmp.innerHTML=menuButtons('');
+  while(tmp.firstChild)nav.appendChild(tmp.firstChild);
+ });
+ var dm=document.getElementById('dropMenu');
+ if(dm){var t2=document.createElement('div');t2.innerHTML=menuButtons('');
+  while(t2.firstChild)dm.appendChild(t2.firstChild)}
+ var main=document.querySelector('.saas-main');
+ if(main){var strip=document.createElement('div');strip.id='ojtekStrip';
+  var stats=main.querySelector('.saas-stats');
+  if(stats&&stats.nextSibling)main.insertBefore(strip,stats.nextSibling);else main.appendChild(strip)}
+}
+function mountStandalone(){
+ if(inIframe)return; /* di dalam teknisi.html menu sudah ada di sidebar induk */
+ if(document.getElementById('ojtekView'))return;
+ var fab=document.createElement('button');fab.id='ojtekFab';fab.type='button';
+ fab.textContent='☰ Panel Teknisi';document.body.appendChild(fab);
+ var dr=document.createElement('div');dr.id='ojtekDrawer';dr.className='ojtek';
+ dr.innerHTML='<div class="scrim" data-tekdrawerclose></div><aside><h3>'
+  +(PAGE==='pool'?'Panel Teknisi Pool':'Panel Teknisi Listrik/MEP')+'</h3>'
+  +'<button type="button" class="m" data-tekback>📝 Form Laporan</button>'
+  +menuButtons('m')+'</aside>';
+ document.body.appendChild(dr);
+ var view=document.createElement('section');view.id='ojtekView';view.className='ojtek';
+ view.innerHTML='<div id="ojtekBody"></div>';document.body.appendChild(view);
+ fab.addEventListener('click',function(){dr.classList.add('open')});
+}
+document.addEventListener('click',function(e){
+ var t=e.target.closest('[data-tek]');
+ if(t){e.preventDefault();openView(t.getAttribute('data-tek'));return}
+ if(e.target.closest('[data-tekback]')){closeView();
+  var dr=document.getElementById('ojtekDrawer');if(dr)dr.classList.remove('open');return}
+ if(e.target.closest('[data-tekdrawerclose]')){
+  document.getElementById('ojtekDrawer').classList.remove('open');return}
+ if(e.target.closest('[data-tekrefresh]')){load(true);return}
+ var tab=e.target.closest('[data-tektab]');
+ if(tab){S.kindTab=tab.getAttribute('data-tektab');renderView();return}
+ var so=e.target.closest('[data-teksiteopen]');
+ if(so){var k=so.getAttribute('data-teksiteopen');
+  S.siteOpen=S.siteOpen===k?null:k;renderView();return}
+ var st=e.target.closest('[data-teksite]');
+ if(st){var parts=st.getAttribute('data-teksite').split(':');
+  S.kindTab=parts[0];S.siteOpen=st.getAttribute('data-teksite');openView('sites');return}
+ var rp=e.target.closest('[data-tekrep]');
+ if(rp){var p2=rp.getAttribute('data-tekrep').split(':');
+  var r=reps(p2[0]).find(function(x){return String(x.id)===p2.slice(1).join(':')});
+  if(r)detailModal(p2[0],r);return}
+ var hb=e.target.closest('[data-tekhist]');
+ if(hb){var id=hb.getAttribute('data-tekhist'),closing=hb.getAttribute('data-closed')!=='1';
+  var it=histItems().find(function(x){return x.id===id});hb.disabled=true;
+  db().collection('pool_followups').doc(id).set({reportId:String(it.r.id||''),item:it.key,
+   site:it.r.propNama||'',title:it.title,closed:closing,
+   closedAt:closing?Date.now():null,closedBy:(S.user&&S.user.email)||''},{merge:true})
+  .then(function(){S.follow[id]={closed:closing,closedAt:closing?Date.now():null};renderAll()})
+  .catch(function(err){hb.disabled=false;
+   alert('Gagal menyimpan: '+((err&&err.message)||err))});
+  return}
+});
+window.addEventListener('online',function(){if(S.view==='queue')renderView()});
+window.addEventListener('offline',function(){if(S.view==='queue')renderView()});
+
+/* ---------- mulai ---------- */
+function start(){
+ if(PAGE==='teknisi')mountTeknisi();else mountStandalone();
+ var tries=0;
+ (function waitFb(){
+  if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
+   firebase.auth().onAuthStateChanged(function(user){
+    S.user=user;
+    if(!user){S.bidang=null;renderAll();return}
+    db().collection('users').doc(user.uid).get().then(function(doc){
+     var d=doc.exists?doc.data():null;
+     if(d&&(d.deleted||d.role==='deleted')){S.bidang=null;renderAll();return}
+     S.name=(d&&(d.nama||d.name))||user.displayName||'';
+     var b=d&&d.bidang;
+     S.bidang=(d&&d.role==='admin')?'semua':
+      (['ac','pool','listrik','semua'].indexOf(b)>=0?b:'semua');
+     document.body.dataset.bidang=S.bidang;
+     if(PAGE!=='teknisi'&&((PAGE==='pool'&&(S.bidang==='ac'||S.bidang==='listrik'))
+       ||(PAGE==='listrik'&&(S.bidang==='ac'||S.bidang==='pool')))){
+      var fab=document.getElementById('ojtekFab');if(fab)fab.remove();
+      return;
+     }
+     load(false);
+    }).catch(function(){S.bidang='semua';load(false)});
+   });
+  }else if(++tries<60)setTimeout(waitFb,500);
+ })();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.OJ_TEK={open:openView,reload:function(){return load(true)},state:S};
+})();
+</script>
+<!-- /OJ-TEK-v1 -->
 </body>
 </html>
