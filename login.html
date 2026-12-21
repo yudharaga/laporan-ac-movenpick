@@ -332,14 +332,17 @@ $('#forgotForm').addEventListener('submit',async e=>{
     }
     const email=await registeredEmail(id);
     if(!email){showErr('Email tidak terdaftar.');return}
-    /* Kirim link reset: coba dengan continue URL ke halaman reset custom.
+    /* Kirim link reset: continue URL ke halaman login — link email membuka
+       handler bawaan Firebase, sesudah password diganti tombol Continue
+       kembali ke login (halaman reset custom belum bisa jadi action URL,
+       Console menolak EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED).
        Kalau domain situs belum ada di Authorized domains Firebase Auth,
        Firebase menolak dengan auth/unauthorized-continue-uri — ulangi
        otomatis TANPA actionCodeSettings supaya email tetap terkirim
        (link membuka halaman reset bawaan Firebase). */
     try{
       await auth.sendPasswordResetEmail(email,{
-        url:location.origin+location.pathname.replace(/login\.html$/,'reset-password.html'),
+        url:location.origin+location.pathname.replace(/login\.html$/,'login.html'),
         handleCodeInApp:false
       });
     }catch(ex){

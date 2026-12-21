@@ -1561,13 +1561,14 @@ $('#authForgot').addEventListener('click',async()=>{
   const em=(($('#authEmail').value)||'').trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){showAuthErr('Masukkan email dulu di kolom Email, lalu ketuk "Lupa password".');return}
   if(!CLOUD.auth){showAuthErr('Cloud belum siap. Periksa koneksi lalu coba lagi.');return}
-  /* Coba continue URL ke halaman reset custom; kalau domain belum ada di
+  /* Continue URL ke halaman login (link email membuka handler bawaan
+       Firebase; Continue kembali ke login). Kalau domain belum ada di
      Authorized domains Firebase (auth/unauthorized-continue-uri), ulangi
      tanpa actionCodeSettings supaya email reset tetap terkirim. */
   try{
     try{
       await CLOUD.auth.sendPasswordResetEmail(em,{
-        url:location.origin+location.pathname.replace(/teknisi\.html$/,'reset-password.html'),
+        url:location.origin+location.pathname.replace(/teknisi\.html$/,'login.html'),
         handleCodeInApp:false
       });
     }catch(ex){
