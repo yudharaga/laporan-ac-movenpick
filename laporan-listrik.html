@@ -905,9 +905,9 @@ function openDb(name){return new Promise(res=>{const r=indexedDB.open(name);r.on
     if(typeof submitForm==='function'&&typeof delReport==='function'&&typeof saveMaster==='function'){
       clearInterval(iv);
       var _submit=submitForm;
-      submitForm=async function(){await _submit();try{if(typeof detailId!=='undefined'&&detailId){var r=S.reports.find(function(x){return x.id===detailId});if(r)syncReport(r)}}catch(e){}};
+      submitForm=async function(){await _submit();try{if(typeof detailId!=='undefined'&&detailId){var r=S.reports.find(function(x){return x.id===detailId});if(r){if(window.OJ_OFFLINE)OJ_OFFLINE.enqueue('listrik',r,{explicit:true});else syncReport(r)}}}catch(e){}};
       var _del=delReport;
-      delReport=async function(id){var before=S.reports.find(function(x){return x.id===id});await _del(id);try{if(db&&user&&before&&!S.reports.find(function(x){return x.id===id})){db.collection('mep_reports').doc(id).set({id:id,deleted:true,updatedAt:Date.now()},{merge:true}).catch(function(){})}}catch(e){}};
+      delReport=async function(id){var before=S.reports.find(function(x){return x.id===id});await _del(id);if(window.OJ_OFFLINE)OJ_OFFLINE.dequeue('listrik',id);try{if(db&&user&&before&&!S.reports.find(function(x){return x.id===id})){db.collection('mep_reports').doc(id).set({id:id,deleted:true,updatedAt:Date.now()},{merge:true}).catch(function(){})}}catch(e){}};
       var _master=saveMaster;
       saveMaster=async function(m){await _master(m);syncMaster(m)};
     }else if(tries>50)clearInterval(iv);
@@ -1243,6 +1243,648 @@ body.glass-ready #ojNotifPanel{background:linear-gradient(180deg,rgba(23,42,78,.
   window.OJ_NOTIF={unread:unread,bidang:function(){return bidang},
     notifs:function(){return state?state.notifs.slice():[]},
     open:function(){togglePanel(true)}};
+})();
+</script>
+
+<!-- OJ-OFFLINE-v1: mode offline teknisi (21 Des 2026).
+     Isi form TIDAK diubah. Laporan tetap tersimpan lokal dulu seperti sebelumnya
+     (IndexedDB aplikasi masing-masing, foto temuan AC ikut di dalamnya; foto
+     progres tetap lokal). Modul ini menambah ANTREAN PERSISTEN: metadata antrean
+     di IndexedDB terpisah 'oj-offline-v1' (fallback localStorage bila IndexedDB
+     tidak tersedia), isinya rujukan id laporan — laporan & foto tidak diduplikasi.
+     Id dokumen Firestore = id laporan yang sama (set, bukan add), jadi kirim
+     ulang/retry tidak pernah menggandakan laporan. Terkirim otomatis saat
+     online lagi, berkala, dan saat halaman dibuka. Di dalam iframe
+     (Pool/Listrik di teknisi.html) modul tetap mengantre/mengirim, tetapi
+     indikator & panel hanya tampil di halaman induk supaya tidak dobel. -->
+<style id="oj-offline-css">
+#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top,0px));z-index:9989;
+  display:inline-flex;align-items:center;gap:7px;max-width:calc(100vw - 28px);
+  padding:9px 14px;border-radius:999px;cursor:pointer;text-align:left;
+  border:1px solid var(--line,#d9e2ea);background:var(--card,#fff);color:var(--ink,var(--txt,#15202b));
+  font:700 13px/1.25 "Plus Jakarta Sans",system-ui,sans-serif;box-shadow:0 10px 26px rgba(10,20,40,.18)}
+#ojOffPill .dot{width:10px;height:10px;border-radius:50%;flex:none;background:#1DB954}
+#ojOffPill.off .dot{background:#F0564F}
+#ojOffPill .cnt{background:#F5A623;color:#231600;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:800;white-space:nowrap}
+#ojOffPill .cnt.fail{background:#F0564F;color:#fff}
+#ojOffPanel{position:fixed;left:14px;top:calc(136px + env(safe-area-inset-top,0px));z-index:9990;
+  width:min(380px,calc(100vw - 28px));max-height:min(520px,calc(100dvh - 170px));display:none;flex-direction:column;overflow:hidden;
+  background:#FFFFFF;color:#15202b;border:1px solid var(--line,#d9e2ea);border-radius:16px;
+  box-shadow:0 22px 55px rgba(5,12,28,.35);font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+#ojOffPanel.open{display:flex}
+.oj-off-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line,#d9e2ea)}
+.oj-off-head b{font-size:1rem}.oj-off-head .sp{flex:1}
+.oj-off-mini{border:1px solid var(--line,#d9e2ea);background:transparent;color:inherit;border-radius:9px;
+  padding:6px 10px;font-weight:700;font-size:.78rem;cursor:pointer;font-family:inherit}
+#ojOffList{overflow-y:auto;padding:8px}
+.oj-off-item{padding:11px 12px;border-radius:12px;border:1px solid var(--line,#d9e2ea);margin-bottom:8px}
+.oj-off-item b{display:block;font-size:.9rem;line-height:1.35}
+.oj-off-item span{display:block;font-size:.82rem;opacity:.8;line-height:1.45;margin-top:2px}
+.oj-off-item .st{display:inline-block;margin-top:7px;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:800}
+.oj-off-item .st.wait{background:#FFF3D6;color:#7A5200}
+.oj-off-item .st.send{background:#E1ECFF;color:#17457E}
+.oj-off-item .st.fail{background:#FFE1DE;color:#8F1D16}
+.oj-off-item .st.done{background:#DDF5E4;color:#14532D}
+.oj-off-item .acts{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+.oj-off-empty{padding:20px 14px;text-align:center;opacity:.75;font-size:.9rem;line-height:1.55}
+.oj-off-foot{padding:11px 16px;border-top:1px solid var(--line,#d9e2ea);font-size:.78rem;line-height:1.55;opacity:.9}
+.oj-off-foot .row{display:flex;gap:8px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+@media (prefers-color-scheme:dark){#ojOffPanel{background:#1B2229;color:#E7ECF0}#ojOffPill{background:#1B2229;color:#E7ECF0}}
+:root[data-theme="light"] #ojOffPanel{background:#FFFFFF;color:#15202b}
+:root[data-theme="light"] #ojOffPill{background:var(--card,#fff);color:var(--ink,#15202b)}
+:root[data-theme="dark"] #ojOffPanel{background:#1B2229;color:#E7ECF0}
+:root[data-theme="dark"] #ojOffPill{background:rgba(20,26,45,.92);color:#F2F6FF}
+body.glass-ready #ojOffPanel{background:linear-gradient(180deg,rgba(23,42,78,.97),rgba(5,10,22,.98));color:#F2F6FF}
+body.glass-ready #ojOffPill{background:rgba(20,26,45,.88);color:#F2F6FF;border-color:rgba(255,255,255,.25)}
+@media (max-width:560px){#ojOffPill{left:10px}#ojOffPanel{left:10px}}
+</style>
+<script id="oj-offline-js">
+(function(){
+  'use strict';
+  if(window.__OJ_OFFLINE_V1)return; window.__OJ_OFFLINE_V1=true;
+  var EMBEDDED=(window.top!==window.self);
+  var PAGE=/laporan-pool\.html/.test(location.pathname)?'pool'
+    :/laporan-listrik\.html/.test(location.pathname)?'listrik':'ac';
+  var COLL={ac:'reports',pool:'pool_reports',listrik:'mep_reports'};
+  var KINDLABEL={ac:'Laporan AC',pool:'Laporan Pool',listrik:'Laporan Listrik/MEP'};
+  var TAB='t'+Math.random().toString(36).slice(2,9);
+  var SEND_TIMEOUT=20000, WRAP_TIMEOUT=15000, CLAIM_MS=30000;
+  var PHOTO_WARN_BYTES=8*1024*1024, THUMB_MAX_CHARS=950000;
+  var cache=[], sentRecent=[], sending=false, authUser=null, panelOpen=false;
+  var lastToastAt=0, bc=null, attemptTimer=null;
+  try{if(window.BroadcastChannel){bc=new BroadcastChannel('oj-offline-v1');
+    bc.onmessage=function(){refresh().then(render)}}}catch(e){}
+  function broadcast(){try{if(bc)bc.postMessage('changed')}catch(e){}}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function toastMsg(t,force){
+    var now=Date.now();
+    if(!force&&now-lastToastAt<30000)return;
+    lastToastAt=now;
+    try{if(typeof toast==='function'){toast(t);return}}catch(e){}
+    try{
+      var d=document.createElement('div');
+      d.textContent=t;
+      d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:9993;max-width:calc(100vw - 32px);background:rgba(21,26,45,.92);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:12px 16px;font:600 14px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;text-align:center;box-shadow:0 14px 34px rgba(5,12,28,.4)';
+      document.body.appendChild(d);
+      setTimeout(function(){d.remove()},3400);
+    }catch(e){}
+  }
+
+  /* ---------- penyimpanan antrean: IndexedDB, fallback localStorage ---------- */
+  var LS_KEY='oj-offline-queue-v1', idbP=null, useLs=false;
+  function qdb(){
+    if(idbP)return idbP;
+    idbP=new Promise(function(res,rej){
+      try{
+        var r=indexedDB.open('oj-offline-v1',1);
+        r.onupgradeneeded=function(){r.result.createObjectStore('queue',{keyPath:'qid'})};
+        r.onsuccess=function(){res(r.result)};
+        r.onerror=function(){rej(r.error)};
+      }catch(e){rej(e)}
+    });
+    return idbP;
+  }
+  function qtx(mode,fn){
+    return qdb().then(function(db){return new Promise(function(res,rej){
+      var t=db.transaction('queue',mode),q=fn(t.objectStore('queue'));
+      t.oncomplete=function(){res(q&&q.result)};
+      t.onerror=function(){rej(t.error)};t.onabort=function(){rej(t.error)};
+    })});
+  }
+  function lsLoad(){try{var a=JSON.parse(localStorage.getItem(LS_KEY)||'[]');
+    return Array.isArray(a)?a:[]}catch(e){return[]}}
+  function lsSave(a){localStorage.setItem(LS_KEY,JSON.stringify(a))}
+  function qAll(){
+    if(useLs)return Promise.resolve(lsLoad());
+    return qtx('readonly',function(s){return s.getAll()})
+      .then(function(a){return a||[]})
+      .catch(function(){useLs=true;return lsLoad()});
+  }
+  function qPut(item){
+    if(useLs){var a=lsLoad().filter(function(x){return x.qid!==item.qid});
+      a.push(item);lsSave(a);return Promise.resolve()}
+    return qtx('readwrite',function(s){return s.put(item)})
+      .catch(function(e){useLs=true;return qPut(item)});
+  }
+  function qDel(qid){
+    if(useLs){lsSave(lsLoad().filter(function(x){return x.qid!==qid}));return Promise.resolve()}
+    return qtx('readwrite',function(s){return s.delete(qid)})
+      .catch(function(){useLs=true;return qDel(qid)});
+  }
+  function refresh(){
+    return qAll().then(function(a){
+      cache=(a||[]).sort(function(x,y){return (x.queuedAt||0)-(y.queuedAt||0)});
+      return cache;
+    }).catch(function(){return cache});
+  }
+
+  /* ---------- label & ukuran foto ---------- */
+  function labelOf(kind,r){
+    if(kind==='ac')return 'AC · Kamar '+((r.kamar||'—')+'').trim()+(r.hotel?' · '+r.hotel:'');
+    if(kind==='pool')return 'Pool · '+(r.propNama||'Kolam');
+    return 'Listrik/MEP · '+(r.propNama||'MEP')+(r.no?' · '+r.no:'');
+  }
+  function dateOf(kind,r){return kind==='ac'?(r.tanggal||''):(r.tgl||'')}
+  function updOf(kind,r){return +(kind==='ac'?r.updated:r.updatedAt)||0}
+  function photoInfo(kind,r){
+    var n=0,bytes=0;
+    function add(src){if(src&&typeof src==='string'&&src.indexOf('data:')===0){n++;bytes+=src.length}}
+    if(kind==='ac'){(r.units||[]).forEach(function(u){['before','after'].forEach(function(k){
+      var p=u[k];if(!p)return;(p.catPhotos||[]).forEach(function(ph){add(ph&&ph.src)})})})}
+    else if(kind==='pool'){Object.values(r.photos||{}).forEach(function(p){add(p&&p.data)})}
+    else{(r.jobs||[]).forEach(function(J){['pb','pa'].forEach(function(k){add(J[k]&&J[k].d)});
+      (J.px||[]).forEach(function(p){add(p&&p.d)})})}
+    return {n:n,bytes:bytes};
+  }
+
+  /* ---------- antre / keluar antrean ---------- */
+  function enqueue(kind,r,opts){
+    opts=opts||{};
+    if(!r||!r.id)return Promise.resolve(false);
+    var qid=kind+':'+r.id, ph=photoInfo(kind,r);
+    return refresh().then(function(){
+      var old=cache.find(function(x){return x.qid===qid});
+      var item=old||{qid:qid,kind:kind,id:r.id,queuedAt:Date.now(),attempts:0};
+      item.label=labelOf(kind,r);item.tanggal=dateOf(kind,r);
+      item.reportUpdated=updOf(kind,r);item.photoCount=ph.n;item.photoBytes=ph.bytes;
+      item.photoWarn=ph.bytes>PHOTO_WARN_BYTES
+        ?('Foto laporan ini besar (±'+Math.round(ph.bytes/1048576*10)/10+' MB). Tetap tersimpan di HP dan masuk antrean; pengiriman bisa lebih lama. Kalau gagal terus, hapus atau perkecil fotonya.')
+        :'';
+      if(item.status!=='mengirim'||Date.now()-(item.claimAt||0)>CLAIM_MS){
+        item.status='menunggu';item.lastError='';item.nextRetryAt=0;
+      }
+      return qPut(item).then(function(){
+        return refresh();
+      }).then(function(){
+        render();broadcast();
+        if(!navigator.onLine)
+          toastMsg('Offline — laporan tersimpan di HP dan masuk antrean. Terkirim otomatis saat online lagi.');
+        else if(!authUser&&opts.explicit)
+          toastMsg('Laporan masuk antrean. Masuk (login) dulu supaya bisa terkirim ke cloud.');
+        if(item.photoWarn)toastMsg(item.photoWarn,true);
+        if(navigator.onLine)attempt(false);
+        return true;
+      });
+    }).catch(function(){
+      toastMsg('PERINGATAN: antrean gagal disimpan di HP ini. Laporan tetap tersimpan lokal, tapi jangan hapus data browser dan segera buka aplikasi saat online supaya terkirim.',true);
+      return false;
+    });
+  }
+  function dequeue(kind,id){
+    var qid=kind+':'+id;
+    return qDel(qid).then(refresh).then(function(){render();broadcast()}).catch(function(){});
+  }
+  /* Klaim item sebelum kirim supaya halaman induk + iframe tidak mengirim dobel.
+     Mengembalikan: 'none' (tidak ada antrean), 'busy' (sedang dikirim konteks lain),
+     'claimed' (kita yang mengirim). */
+  function claim(kind,id,force){
+    var qid=kind+':'+id;
+    return refresh().then(function(){
+      var item=cache.find(function(x){return x.qid===qid});
+      if(!item)return 'none';
+      if(item.status==='mengirim'&&item.claimOwner!==TAB&&Date.now()-(item.claimAt||0)<CLAIM_MS)
+        return 'busy';
+      if(item.status==='gagal'&&!force&&(item.nextRetryAt||0)>Date.now())
+        return 'busy'; /* backoff: jangan hammer server saat jaringan mati */
+      item.status='mengirim';item.claimOwner=TAB;item.claimAt=Date.now();
+      return qPut(item).then(function(){render();broadcast();return 'claimed'});
+    }).catch(function(){return 'none'});
+  }
+  function markFailed(item,msg){
+    item.status='gagal';item.attempts=(item.attempts||0)+1;
+    item.lastError=msg;item.claimOwner='';item.claimAt=0;
+    item.nextRetryAt=Date.now()+Math.min(300000,20000*Math.pow(2,Math.min(4,item.attempts-1)));
+    return qPut(item).then(refresh).then(function(){render();broadcast()});
+  }
+  function markSent(item){
+    sentRecent.unshift({label:item.label,at:Date.now()});
+    sentRecent=sentRecent.slice(0,5);
+    return qDel(item.qid).then(refresh).then(function(){
+      render();broadcast();
+      toastMsg('Laporan terkirim ✓ '+item.label,true);
+      setTimeout(render,11000);
+    });
+  }
+
+  /* ---------- ambil laporan dari penyimpanan aplikasi masing-masing ---------- */
+  function idbGet(dbName,store,id){
+    return new Promise(function(res){
+      try{
+        var r=indexedDB.open(dbName);
+        r.onsuccess=function(){var db=r.result;
+          try{var q=db.transaction(store,'readonly').objectStore(store).get(id);
+            q.onsuccess=function(){res(q.result||null);db.close()};
+            q.onerror=function(){res(null);db.close()};
+          }catch(e){res(null);db.close()}};
+        r.onerror=function(){res(null)};
+      }catch(e){res(null)}
+    });
+  }
+  function fetchReport(kind,id){
+    if(kind==='ac'&&PAGE==='ac'&&typeof dbGet==='function')
+      return Promise.resolve(dbGet(id)).catch(function(){return null});
+    if(kind==='pool'&&PAGE==='pool'&&window.__OJ_POOL_DB&&typeof window.__OJ_POOL_DB.get==='function')
+      return Promise.resolve(window.__OJ_POOL_DB.get(id)).catch(function(){return null});
+    if(kind==='listrik'&&PAGE==='listrik'&&typeof repAll==='function')
+      return Promise.resolve(repAll()).then(function(a){
+        return (a||[]).find(function(x){return x.id===id})||null}).catch(function(){return null});
+    if(kind==='ac')return idbGet('ac-maintenance','reports',id);
+    if(kind==='pool')return idbGet('tku_pool_db','reports',id);
+    return idbGet('tku_mep_v4','reports',id);
+  }
+
+  /* ---------- dokumen cloud (sama persis dengan jalur simpan yang sudah jalan) ---------- */
+  function stripAc(r,uid){
+    var c=JSON.parse(JSON.stringify(r));
+    if(!c.ownerUid&&uid)c.ownerUid=uid;
+    (c.units||[]).forEach(function(u){['before','after'].forEach(function(k){
+      var p=u[k];if(!p)return;
+      ['photos','catPhotos'].forEach(function(key){
+        p[key]=(p[key]||[]).map(function(ph){
+          if(!ph)return{w:0,h:0};
+          if(ph.src&&/^https?:/.test(ph.src))return{url:ph.src,w:ph.w||0,h:ph.h||0};
+          if(ph.src&&ph.src.indexOf('data:')===0&&ph.src.length>100)return{w:ph.w||0,h:ph.h||0,hasPhoto:true};
+          return{w:ph.w||0,h:ph.h||0};
+        });
+      });
+    })});
+    return c;
+  }
+  function stripPool(r,uid){
+    var c=JSON.parse(JSON.stringify(r));
+    if(!c.ownerUid&&uid)c.ownerUid=uid;
+    Object.values(c.photos||{}).forEach(function(p){
+      if(p&&p.data&&/^data:/.test(p.data))delete p.data});
+    return c;
+  }
+  function stripMep(r,uid){
+    var c=JSON.parse(JSON.stringify(r));
+    (c.jobs||[]).forEach(function(J){
+      ['pb','pa'].forEach(function(k){if(J[k])J[k]={w:J[k].w||0,h:J[k].h||0,hasPhoto:true}});
+      J.px=(J.px||[]).map(function(p){return{w:p.w||0,h:p.h||0,hasPhoto:true}});
+    });
+    delete c._allTek;delete c._ex;
+    c.deleted=false;c.ownerUid=uid;c.syncedAt=Date.now();
+    return c;
+  }
+  function buildDoc(kind,r,uid){
+    if(kind==='ac'){
+      if(PAGE==='ac'&&typeof cloudDocFromReport==='function')return cloudDocFromReport(r);
+      return stripAc(r,uid);
+    }
+    if(kind==='pool'){
+      if(PAGE==='pool'&&typeof poolCloudDoc==='function')return poolCloudDoc(r);
+      return stripPool(r,uid);
+    }
+    return stripMep(r,uid);
+  }
+  function canvasShrink(src,max,q){
+    return new Promise(function(res,rej){
+      var img=new Image();
+      img.onload=function(){
+        var k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+        var w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        res({src:c.toDataURL('image/jpeg',q),w:w,h:h});
+      };
+      img.onerror=function(){rej(new Error('foto tidak bisa dibaca'))};
+      img.src=src;
+    });
+  }
+  function withTimeout(p,ms,msg){
+    return Promise.race([p,new Promise(function(_,rej){
+      setTimeout(function(){rej(new Error(msg))},ms)})]);
+  }
+  /* Foto TEMUAN AC saja yang naik (thumbnail 640px, sama seperti jalur sekarang).
+     Foto progres tetap di HP. Id dokumen foto sama seperti jalur sekarang. */
+  function uploadCatPhotos(db,r){
+    var jobs=[];
+    (r.units||[]).forEach(function(u,ui){['before','after'].forEach(function(k){
+      var p=u[k];if(!p)return;
+      (p.catPhotos||[]).forEach(function(ph,pi){
+        if(ph&&ph.src&&ph.src.indexOf('data:')===0&&ph.src.length>100)
+          jobs.push({id:ui+'-'+k+'-c'+pi,ph:ph});
+      });
+    })});
+    var col=db.collection('reports').doc(r.id).collection('photos');
+    var chain=Promise.resolve();
+    jobs.forEach(function(j){
+      chain=chain.then(function(){
+        var shrinkP=(PAGE==='ac'&&typeof shrink==='function')
+          ?Promise.resolve(shrink(j.ph,640,.6))
+          :canvasShrink(j.ph.src,640,.6);
+        return shrinkP.then(function(sh){
+          if(!sh||!sh.src||sh.src.length>THUMB_MAX_CHARS)
+            throw new Error('Foto temuan terlalu besar untuk cloud walau sudah dikompres. Hapus/perkecil foto itu lalu coba lagi — laporan tidak dibuang, tetap di antrean.');
+          return withTimeout(col.doc(j.id).set({src:sh.src,w:sh.w,h:sh.h,updated:Date.now()}),
+            SEND_TIMEOUT,'Foto temuan belum terkirim (koneksi terputus/lambat).');
+        });
+      });
+    });
+    return chain;
+  }
+  function queuePdfKey(key,id){
+    try{var a=JSON.parse(localStorage.getItem(key)||'[]');
+      if(!Array.isArray(a))a=[];
+      if(a.indexOf(id)<0){a.push(id);localStorage.setItem(key,JSON.stringify(a))}}catch(e){}
+  }
+  function afterSent(kind,r){
+    try{
+      if(kind==='ac'){
+        if(PAGE==='ac'&&typeof uploadReportPdf==='function')uploadReportPdf(r);
+        else queuePdfKey('acm-pending-pdfs',r.id);
+      }else if(kind==='pool'){
+        if(PAGE==='pool'&&typeof window.__OJ_POOL_PDF==='function')window.__OJ_POOL_PDF(r);
+        else queuePdfKey('pool-pending-pdfs',r.id);
+      }
+    }catch(e){}
+  }
+  function friendlyErr(e){
+    var m=(e&&e.message)||String(e||'');
+    if(/permission|PERMISSION_DENIED/i.test(m))
+      return 'Ditolak server (izin). Pastikan sudah login dengan akun yang benar, lalu coba lagi.';
+    if(/Foto temuan/.test(m))return m;
+    return 'Belum terkirim (koneksi terputus/lambat). Akan dicoba lagi otomatis.';
+  }
+
+  /* ---------- pengirim ---------- */
+  function fbDb(){
+    if(!window.firebase||!firebase.apps||!firebase.apps.length)return null;
+    try{return firebase.firestore()}catch(e){return null}
+  }
+  function currentUser(){
+    if(authUser)return authUser;
+    try{if(window.firebase&&firebase.apps&&firebase.apps.length)
+      return firebase.auth().currentUser}catch(e){}
+    return null;
+  }
+  function lockAcquire(){
+    try{
+      var raw=localStorage.getItem('oj-offline-lock-v1');
+      var cur=raw?JSON.parse(raw):null;
+      if(cur&&cur.owner!==TAB&&Date.now()-(cur.ts||0)<25000)return false;
+      localStorage.setItem('oj-offline-lock-v1',JSON.stringify({owner:TAB,ts:Date.now()}));
+      return true;
+    }catch(e){return true}
+  }
+  function lockRenew(){
+    try{localStorage.setItem('oj-offline-lock-v1',
+      JSON.stringify({owner:TAB,ts:Date.now()}))}catch(e){}
+  }
+  function lockRelease(){
+    try{var cur=JSON.parse(localStorage.getItem('oj-offline-lock-v1')||'null');
+      if(cur&&cur.owner===TAB)localStorage.removeItem('oj-offline-lock-v1')}catch(e){}
+  }
+  function sendOne(item,db,uid){
+    return fetchReport(item.kind,item.id).then(function(r){
+      if(!r)throw new Error('__NOTFOUND__');
+      if(r.deleted)return qDel(item.qid).then(refresh).then(function(){render();broadcast()});
+      item.label=labelOf(item.kind,r);
+      var doc=buildDoc(item.kind,r,uid);
+      var ref=db.collection(COLL[item.kind]).doc(item.id);
+      var setP=item.kind==='listrik'?ref.set(doc,{merge:true}):ref.set(doc);
+      return withTimeout(setP,SEND_TIMEOUT,'__TIMEOUT__').then(function(){
+        if(item.kind==='ac')return uploadCatPhotos(db,r);
+      }).then(function(){
+        afterSent(item.kind,r);
+        return markSent(item);
+      });
+    });
+  }
+  function scheduleAttempt(ms){
+    if(attemptTimer)return;
+    attemptTimer=setTimeout(function(){attemptTimer=null;attempt(false)},ms||3000);
+  }
+  function attempt(force){
+    if(sending){scheduleAttempt(3000);return Promise.resolve(false)}
+    if(!navigator.onLine){render();return Promise.resolve(false)}
+    var user=currentUser(),db=fbDb();
+    if(!user||!db){render();return Promise.resolve(false)}
+    sending=true;
+    var hb=setInterval(lockRenew,5000);
+    function done(v){clearInterval(hb);lockRelease();sending=false;render();return v}
+    if(!lockAcquire()){clearInterval(hb);sending=false;scheduleAttempt(3000);return Promise.resolve(false)}
+    return refresh().then(function(){
+      var due=cache.filter(function(it){
+        return force||it.status==='menunggu'||(it.nextRetryAt||0)<=Date.now()});
+      var chain=Promise.resolve(),stopped=false;
+      due.forEach(function(item){
+        chain=chain.then(function(){
+          if(stopped||!navigator.onLine)return;
+          return claim(item.kind,item.id,force).then(function(c){
+            if(c!=='claimed')return;
+            var fresh=cache.find(function(x){return x.qid===item.qid})||item;
+            return sendOne(fresh,db,user.uid).catch(function(e){
+              stopped=true;
+              var msg=(e&&e.message)==='__NOTFOUND__'
+                ?'Laporan tidak ditemukan lagi di HP ini. Kalau memang sudah dihapus, hapus dari antrean.'
+                :friendlyErr(e);
+              return markFailed(fresh,msg);
+            });
+          });
+        });
+      });
+      return chain;
+    }).then(function(){
+      var v=done(true);
+      /* masih ada yang menunggu (mis. klaim konteks lain) -> coba lagi sebentar lagi */
+      if(cache.some(function(it){return it.status==='menunggu'}))scheduleAttempt(4000);
+      return v;
+    },function(){return done(false)});
+  }
+
+  /* ---------- bungkus jalur simpan AC & Pool yang sudah jalan ----------
+     Offline: jangan panggil sync asli (promise Firestore menggantung &
+     mengunci flag syncing) — langsung antre. Online: jalur asli jalan seperti
+     biasa; gagal/lambat -> antre; berhasil -> keluar antrean. */
+  function wrapSync(kind,orig){
+    return function(r){
+      if(!r||!r.id)return orig(r);
+      if(!navigator.onLine){
+        try{
+          if(kind==='ac'&&typeof cloudSetStatus==='function')
+            cloudSetStatus('☁️ Offline — tersimpan di HP, masuk antrean','warn');
+          if(kind==='pool'&&typeof poolCloudSetStatus==='function')
+            poolCloudSetStatus('☁ Offline — tersimpan di HP, masuk antrean');
+        }catch(e){}
+        return enqueue(kind,r).then(function(){return false});
+      }
+      return claim(kind,r.id).then(function(c){
+        if(c==='busy')return false; /* sedang dikirim pengirim antrean */
+        var p=Promise.resolve().then(function(){return orig(r)});
+        var timedOut=false;
+        return Promise.race([p,new Promise(function(res){
+          setTimeout(function(){timedOut=true;res('__TIMEOUT__')},WRAP_TIMEOUT)})])
+        .then(function(res){
+          if(timedOut){
+            p.then(function(ok){if(ok)dequeue(kind,r.id)}).catch(function(){});
+            return enqueue(kind,r).then(function(){return false});
+          }
+          if(res===true)return dequeue(kind,r.id).then(function(){return true});
+          return enqueue(kind,r).then(function(){return false});
+        }).catch(function(){
+          return enqueue(kind,r).then(function(){return false});
+        });
+      });
+    };
+  }
+  try{
+    if(PAGE==='ac'&&typeof cloudSyncReport==='function'){
+      var wrappedAc=wrapSync('ac',cloudSyncReport);
+      cloudSyncReport=wrappedAc;window.cloudSyncReport=wrappedAc;
+    }
+    if(PAGE==='pool'&&typeof poolCloudSyncReport==='function'){
+      var wrappedPool=wrapSync('pool',poolCloudSyncReport);
+      poolCloudSyncReport=wrappedPool;window.poolCloudSyncReport=wrappedPool;
+    }
+  }catch(e){}
+
+  /* Amati hasil sync jalur asli (dipakai wrapper Pool di dalam IIFE-nya):
+     berhasil -> keluar antrean; gagal/lambat -> masuk antrean. */
+  function observe(kind,r,p){
+    var timedOut=false;
+    return Promise.race([Promise.resolve(p),new Promise(function(res){
+      setTimeout(function(){timedOut=true;res('__TIMEOUT__')},WRAP_TIMEOUT)})])
+    .then(function(res){
+      if(timedOut){
+        Promise.resolve(p).then(function(ok){if(ok)dequeue(kind,r.id)}).catch(function(){});
+        return enqueue(kind,r).then(function(){return false});
+      }
+      if(res===true)return dequeue(kind,r.id).then(function(){return true});
+      return enqueue(kind,r).then(function(){return false});
+    }).catch(function(){
+      return enqueue(kind,r).then(function(){return false});
+    });
+  }
+
+  /* ---------- indikator + panel (halaman induk saja, anti dobel iframe) ---------- */
+  var pill=null,panel=null;
+  function buildUi(){
+    if(EMBEDDED||pill)return;
+    pill=document.createElement('button');
+    pill.type='button';pill.id='ojOffPill';
+    pill.setAttribute('aria-label','Status koneksi dan antrean laporan');
+    panel=document.createElement('div');
+    panel.id='ojOffPanel';panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-label','Antrean laporan');
+    document.body.appendChild(pill);document.body.appendChild(panel);
+    pill.addEventListener('click',function(){panelOpen=!panelOpen;render()});
+    panel.addEventListener('click',function(e){
+      var b=e.target.closest('[data-ojoff]');if(!b)return;
+      var act=b.getAttribute('data-ojoff'),qid=b.getAttribute('data-qid');
+      if(act==='close'){panelOpen=false;render();return}
+      if(act==='send'){attempt(true);return}
+      if(act==='retry'){
+        var it=cache.find(function(x){return x.qid===qid});
+        if(it){it.status='menunggu';it.nextRetryAt=0;it.lastError='';
+          qPut(it).then(refresh).then(function(){render();broadcast();attempt(true)})}
+        return;
+      }
+      if(act==='drop'){qDel(qid).then(refresh).then(function(){render();broadcast()});return}
+    });
+  }
+  function stChip(it){
+    if(it.status==='mengirim')return '<span class="st send">Mengirim…</span>';
+    if(it.status==='gagal')return '<span class="st fail">Gagal — akan dicoba lagi</span>';
+    return '<span class="st wait">Menunggu terkirim</span>';
+  }
+  function render(){
+    if(EMBEDDED)return;
+    buildUi();if(!pill)return;
+    var on=navigator.onLine,n=cache.length;
+    var fails=cache.filter(function(x){return x.status==='gagal'}).length;
+    pill.className=on?'':'off';
+    pill.innerHTML='<span class="dot"></span><span>'+(on?'Online':'Offline — laporan masuk antrean')+'</span>'
+      +(n?'<span class="cnt'+(fails?' fail':'')+'">⏳ '+n+' menunggu terkirim</span>':'');
+    panel.className=panelOpen?'open':'';
+    if(!panelOpen)return;
+    var user=currentUser();
+    var itemsHtml=cache.map(function(it){
+      var when=new Date(it.queuedAt||Date.now()).toLocaleString('id-ID',
+        {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      return '<div class="oj-off-item"><b>'+esc(it.label||KINDLABEL[it.kind]||it.kind)+'</b>'
+        +'<span>'+esc(KINDLABEL[it.kind]||'')+(it.tanggal?' · '+esc(it.tanggal):'')
+        +' · masuk antrean '+esc(when)
+        +(it.photoCount?' · '+it.photoCount+(it.kind==='ac'?' foto temuan ikut terkirim'
+          :it.kind==='pool'?' foto ikut dalam PDF laporan':' foto tetap di HP ini'):'')+'</span>'
+        +(it.photoWarn?'<span>⚠️ '+esc(it.photoWarn)+'</span>':'')
+        +(it.status==='gagal'&&it.lastError?'<span>⚠️ '+esc(it.lastError)+'</span>':'')
+        +stChip(it)
+        +'<div class="acts">'
+        +(it.status!=='mengirim'?'<button type="button" class="oj-off-mini" data-ojoff="retry" data-qid="'+esc(it.qid)+'">Coba kirim lagi</button>':'')
+        +(it.status==='gagal'?'<button type="button" class="oj-off-mini" data-ojoff="drop" data-qid="'+esc(it.qid)+'">Hapus dari antrean</button>':'')
+        +'</div></div>';
+    }).join('');
+    var sentHtml=sentRecent.filter(function(s){return Date.now()-s.at<10000})
+      .map(function(s){return '<div class="oj-off-item"><b>'+esc(s.label)+'</b>'
+        +'<span class="st done">Terkirim ✓</span></div>'}).join('');
+    panel.innerHTML='<div class="oj-off-head"><b>📤 Antrean Laporan</b><span class="sp"></span>'
+      +'<button type="button" class="oj-off-mini" data-ojoff="close" aria-label="Tutup">✕</button></div>'
+      +'<div id="ojOffList">'
+      +(itemsHtml||sentHtml?itemsHtml+sentHtml
+        :'<div class="oj-off-empty">Tidak ada antrean.<br>Semua laporan sudah terkirim.</div>')
+      +'</div>'
+      +'<div class="oj-off-foot">'
+      +'<div class="row"><span>'+(on?'🟢 Online':'🔴 Offline — tetap bisa isi & simpan laporan, terkirim otomatis saat online lagi.')
+      +(!user&&n?' Belum login — masuk dulu supaya antrean bisa terkirim.':'')+'</span></div>'
+      +(n&&on?'<div class="row"><button type="button" class="oj-off-mini" data-ojoff="send">Kirim sekarang</button></div>':'')
+      +'Laporan antrean tersimpan aman di HP ini. Jangan hapus data browser sebelum antrean kosong.</div>';
+  }
+
+  /* ---------- pemicu kirim: buka halaman, online lagi, berkala, login ---------- */
+  window.addEventListener('online',function(){
+    render();
+    try{if(PAGE==='ac'&&typeof cloudSetStatus==='function'&&cache.length)
+      cloudSetStatus('☁️ Online — mengirim antrean laporan…','warn')}catch(e){}
+    if(!EMBEDDED)toastMsg('Online lagi — mengirim antrean laporan…',true);
+    attempt(true);
+  });
+  window.addEventListener('offline',function(){
+    render();
+    try{if(PAGE==='ac'&&typeof cloudSetStatus==='function')
+      cloudSetStatus('☁️ Offline — tersimpan di HP, masuk antrean','warn')}catch(e){}
+    if(!EMBEDDED)toastMsg('Offline. Laporan tetap bisa diisi & disimpan, masuk antrean.',true);
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible'){refresh().then(render);attempt(false)}
+  });
+  var tick=0;
+  setInterval(function(){
+    tick++;
+    refresh().then(render);
+    if(tick%3===0)attempt(false); /* cek berkala ±15 detik */
+  },5000);
+  var authTries=0;
+  var authIv=setInterval(function(){
+    authTries++;
+    if(window.firebase&&firebase.apps&&firebase.apps.length){
+      clearInterval(authIv);
+      try{firebase.auth().onAuthStateChanged(function(u){
+        authUser=u||null;render();
+        if(u)attempt(false);
+      })}catch(e){}
+    }else if(authTries>60)clearInterval(authIv);
+  },500);
+  /* Item yang tertinggal status "mengirim" (halaman ditutup saat kirim)
+     dikembalikan jadi menunggu supaya dicoba lagi. */
+  refresh().then(function(){
+    var jobs=cache.filter(function(it){
+      return it.status==='mengirim'&&Date.now()-(it.claimAt||0)>CLAIM_MS})
+      .map(function(it){it.status='menunggu';it.claimOwner='';it.claimAt=0;return qPut(it)});
+    return Promise.all(jobs).then(refresh);
+  }).then(function(){
+    render();
+    setTimeout(function(){attempt(false)},1500);
+  });
+
+  window.OJ_OFFLINE={
+    version:1,page:PAGE,embedded:EMBEDDED,
+    enqueue:enqueue,dequeue:dequeue,attempt:attempt,gate:claim,observe:observe,
+    items:function(){return cache.slice()},
+    refresh:function(){return refresh().then(function(){render();return cache.slice()})}
+  };
 })();
 </script>
 
