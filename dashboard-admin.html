@@ -637,6 +637,17 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
           <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
           <button class="btn soft" id="resetPass" type="button">Kirim Link Reset Kata Sandi</button></div>
       </div>
+      <!-- OJ-BACKUP-v1: backup manual semua koleksi dari Setting admin (21 Des 2026).
+           Backup otomatis penuh butuh kredensial server (service account) — rules
+           Firestore tertutup dari luar, jadi tidak bisa dari cron tanpa kredensial. -->
+      <div class="card" style="margin-bottom:16px" id="ojBackupCard">
+        <div class="card-head"><div><h2>💾 Backup Data</h2>
+          <p class="card-sub">Unduh satu file JSON berisi semua data cloud: laporan AC, Pool, Listrik/MEP, daftar user (tanpa kata sandi — kata sandi memang tidak disimpan di database), dan pengaturan. Sesudah diunduh, simpan file-nya ke <b>Google Drive</b> atau <b>repo GitHub privat</b> — jangan ke repo publik, isinya data laporan perusahaan. Foto temuan (thumbnail), foto progres di HP teknisi, dan PDF di Supabase tidak ikut file ini.</p></div></div>
+        <div id="ojBackupWarn" role="alert" style="display:none;background:rgba(245,166,35,.16);border:1px solid rgba(245,166,35,.55);color:inherit;border-radius:12px;padding:12px 14px;font-weight:700;margin-bottom:14px"></div>
+        <p id="ojBackupLast" style="color:var(--muted);font-size:.92rem;margin-bottom:14px">Memeriksa backup terakhir…</p>
+        <button class="btn" id="ojBackupBtn" type="button">⬇️ Unduh Backup JSON Sekarang</button>
+        <p class="card-sub" style="margin-top:12px">Disarankan backup minimal seminggu sekali. Penanda backup terakhir tersimpan di perangkat ini; pengingat muncul di dashboard bila belum pernah backup atau sudah lebih dari 7 hari.</p>
+      </div>
       <div class="card">
         <div class="card-head"><div><h2>Keamanan Database</h2>
           <p class="card-sub">Level admin/teknisi di halaman ini adalah gerbang tampilan. Agar login pakai username dan cek email lupa password jalan, plus teknisi benar-benar tidak bisa membaca chat orang lain atau menaikkan levelnya sendiri, pasang aturan Firestore ini sekali saja: buka Firebase Console → Firestore Database → Rules → hapus isi lama, tempel aturan di bawah (tombol Salin) → Publish. Sesudah Publish, buka dashboard admin ini sekali supaya indeks username+email semua user terisi otomatis, lalu tes login username dan lupa password.</p></div></div>
@@ -2567,5 +2578,509 @@ body.sb-morphing .nav-indicator{transition:top 0s,height .42s cubic-bezier(.22,1
   syncRail();
 })();
 </script>
+<!-- OJ-NOTIF-v1: notifikasi laporan baru + perubahan status tindak lanjut (21 Des 2026).
+     Admin semua jenis; teknisi hanya bidangnya (Semua = semua). Lonceng + badge +
+     daftar + toast realtime + Notification API (izin lewat tombol, tidak dipaksa).
+     Status baca per user di localStorage PER PERANGKAT. Baseline: laporan yang
+     sudah ada saat pertama dibuka tidak jadi notifikasi. Saat halaman ini
+     di-embed (iframe Pool/Listrik di teknisi.html) modul diam — lonceng halaman
+     induk yang menangani, supaya tidak dobel listener/toast. -->
+<style id="oj-notif-css">
+.oj-notif-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex:none;
+  border-radius:12px;border:1px solid var(--line,#d9e2ea);background:var(--card,#fff);color:var(--ink,var(--txt,#15202b));
+  cursor:pointer;box-shadow:0 2px 10px rgba(10,20,40,.08)}
+.oj-notif-bell:hover{filter:brightness(1.06)}
+.oj-notif-bell svg{width:20px;height:20px}
+.oj-notif-badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;
+  background:#F0564F;color:#fff;font:800 11px/20px system-ui,sans-serif;text-align:center;border:2px solid #fff;display:none}
+.oj-notif-badge.on{display:block}
+.oj-notif-fixed{position:fixed;top:14px;right:14px;z-index:9990}
+#ojNotifPanel{position:fixed;top:70px;right:14px;z-index:9991;width:min(380px,calc(100vw - 20px));
+  max-height:min(560px,calc(100dvh - 90px));display:none;flex-direction:column;overflow:hidden;
+  background:#FFFFFF;color:#15202b;border:1px solid var(--line,#d9e2ea);
+  border-radius:16px;box-shadow:0 22px 55px rgba(5,12,28,.35);font-family:inherit}
+@media (prefers-color-scheme:dark){#ojNotifPanel{background:#1B2229;color:#E7ECF0}}
+:root[data-theme="light"] #ojNotifPanel{background:#FFFFFF;color:#15202b}
+:root[data-theme="dark"] #ojNotifPanel{background:#1B2229;color:#E7ECF0}
+body.glass-ready #ojNotifPanel{background:linear-gradient(180deg,rgba(23,42,78,.97),rgba(5,10,22,.98));color:#F2F6FF}
+#ojNotifPanel.open{display:flex}
+.oj-notif-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line,#d9e2ea)}
+.oj-notif-head b{font-size:1rem}
+.oj-notif-head .sp{flex:1}
+.oj-notif-mini{border:1px solid var(--line,#d9e2ea);background:transparent;color:inherit;border-radius:9px;
+  padding:6px 10px;font-weight:700;font-size:.78rem;cursor:pointer}
+.oj-notif-mini:hover{filter:brightness(1.08)}
+#ojNotifList{overflow-y:auto;padding:6px}
+.oj-notif-item{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;cursor:pointer;
+  padding:11px 12px;border-radius:12px;font-family:inherit}
+.oj-notif-item:hover{background:rgba(124,92,241,.10)}
+.oj-notif-item.unread{background:rgba(124,92,241,.14)}
+.oj-notif-item b{display:block;font-size:.9rem;line-height:1.35}
+.oj-notif-item span{display:block;font-size:.82rem;opacity:.78;line-height:1.45;margin-top:2px}
+.oj-notif-item small{display:block;font-size:.72rem;opacity:.6;margin-top:4px;font-weight:700}
+.oj-notif-item .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#F0564F;margin-right:6px;vertical-align:1px}
+.oj-notif-empty{padding:22px 16px;text-align:center;opacity:.7;font-size:.9rem;line-height:1.5}
+.oj-notif-foot{padding:11px 16px;border-top:1px solid var(--line,#d9e2ea);font-size:.76rem;line-height:1.5;opacity:.85}
+.oj-notif-foot .row{display:flex;gap:8px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+#ojNotifToasts{position:fixed;top:70px;right:14px;z-index:9992;display:flex;flex-direction:column;gap:9px;
+  width:min(360px,calc(100vw - 20px));pointer-events:none}
+.oj-notif-toast{pointer-events:auto;background:#151A2D;color:#F2F6FF;border:1px solid rgba(255,255,255,.16);
+  border-radius:14px;padding:13px 15px;box-shadow:0 18px 44px rgba(5,12,28,.4);cursor:pointer;
+  animation:ojNotifIn .25s ease;font-family:inherit;text-align:left;width:100%}
+.oj-notif-toast b{display:block;font-size:.92rem;line-height:1.35}
+.oj-notif-toast span{display:block;font-size:.83rem;opacity:.82;line-height:1.45;margin-top:2px}
+@keyframes ojNotifIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (max-width:560px){#ojNotifPanel{right:10px;top:64px}#ojNotifToasts{right:10px;top:64px}}
+</style>
+<script id="oj-notif-js">
+(function(){
+  'use strict';
+  if(window.__OJ_NOTIF_V1)return; window.__OJ_NOTIF_V1=true;
+  /* Di dalam iframe (Pool/Listrik di teknisi.html) halaman induk yang
+     menangani notifikasi — jangan dobel lonceng/listener/toast. */
+  if(window.top!==window.self){window.OJ_NOTIF_EMBEDDED=true;return}
+
+  var KINDS={
+    ac:{coll:'reports',label:'Laporan AC',color:'#7C5CF1'},
+    pool:{coll:'pool_reports',label:'Laporan Pool',color:'#F5A623'},
+    listrik:{coll:'mep_reports',label:'Laporan Listrik/MEP',color:'#3E8BFD'}
+  };
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  function needsFollow(kind,r){
+    if(kind==='ac')return (r.units||[]).some(function(u){
+      var cond=(u.after&&u.after.cond)||{};
+      return Object.keys(cond).some(function(k){return cond[k]==='kurang'||cond[k]==='kotor'})});
+    if(kind==='pool'){
+      var ref={ph:[7.2,7.8],fc:[1,3],ta:[80,120]},bad=false;
+      Object.keys(ref).forEach(function(k){
+        var v=parseFloat(r.kit&&r.kit[k]&&r.kit[k].a);
+        if(!isNaN(v)&&(v<ref[k][0]||v>ref[k][1]))bad=true});
+      return bad||(!!r.air&&r.air!=='jernih');
+    }
+    return r.akhir==='pending'||r.akhir==='tl';
+  }
+  function locOf(kind,r){
+    if(kind==='ac')return [(r.hotel||'').trim(),'Kamar '+(r.kamar||'—')].filter(Boolean).join(' · ');
+    if(kind==='pool')return r.propNama||'Kolam';
+    return [r.propNama||'Listrik/MEP',(r.f&&r.f.lokasi)||''].filter(Boolean).join(' · ');
+  }
+  function tekOf(kind,r){
+    if(kind==='ac'){var n=(r.staff||[]).map(function(s){return (s.nama||'').trim()}).filter(Boolean);
+      return n.join(' & ')}
+    return r.tekNama||r.pengawas||'';
+  }
+  function dateOf(kind,r){return kind==='ac'?(r.tanggal||''):(r.tgl||'')}
+  function tsOf(r){return +r.updated||+r.updatedAt||+r.syncedAt||+r.createdAt||0}
+  function ownerOf(r){return r.ownerUid||r.createdBy||r.uid||null}
+  function fmtWhen(ts){
+    var d=new Date(ts),now=new Date();
+    var jam=d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':');
+    if(d.toDateString()===now.toDateString())return 'Hari ini '+jam;
+    return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+' '+jam;
+  }
+
+  var uid=null,bidang=null,state=null,unsubs={},sessionFirst={},listenErr={};
+  function lsKey(){return 'oj-notif-v1:'+uid}
+  function loadState(){
+    try{state=JSON.parse(localStorage.getItem(lsKey())||'null')}catch(e){state=null}
+    if(!state||typeof state!=='object')state={};
+    if(!state.seen||typeof state.seen!=='object')state.seen={};
+    if(!Array.isArray(state.notifs))state.notifs=[];
+    if(!state.baseline||typeof state.baseline!=='object')state.baseline={};
+  }
+  function saveState(){
+    if(!uid||!state)return;
+    state.notifs=state.notifs.slice(0,100);
+    var keys=Object.keys(state.seen);
+    if(keys.length>3000){keys.sort(function(a,b){return (state.seen[a].ts||0)-(state.seen[b].ts||0)});
+      keys.slice(0,keys.length-3000).forEach(function(k){delete state.seen[k]})}
+    try{localStorage.setItem(lsKey(),JSON.stringify(state))}catch(e){}
+  }
+  function unread(){return state?state.notifs.filter(function(n){return !n.read}).length:0}
+
+  /* ---------- UI: lonceng + panel + toast ---------- */
+  var bells=[],panel=null,listEl=null,permBtn=null,errEl=null;
+  function bellHTML(){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="oj-notif-badge"></span>';
+  }
+  function makeBell(anchor,mode){
+    var b=document.createElement('button');
+    b.type='button';b.className='oj-notif-bell';b.innerHTML=bellHTML();
+    b.setAttribute('aria-label','Notifikasi laporan');
+    b.addEventListener('click',function(ev){ev.stopPropagation();togglePanel()});
+    if(mode==='prepend'&&anchor.firstChild)anchor.insertBefore(b,anchor.firstChild);
+    else if(mode==='before-avatar'){
+      var av=anchor.querySelector('#avatar');
+      if(av)anchor.insertBefore(b,av);else anchor.appendChild(b);
+    }else anchor.appendChild(b);
+    bells.push(b);return b;
+  }
+  function buildUI(){
+    if(panel)return;
+    var placed=false;
+    var ta=document.querySelector('.top-actions');
+    if(ta){makeBell(ta,'prepend');placed=true}
+    var sh=document.querySelector('.saas-head-btns');
+    if(sh){makeBell(sh,'prepend');placed=true}
+    var tb=document.querySelector('.topbar');
+    if(tb&&tb.querySelector('#avatar')){makeBell(tb,'before-avatar');placed=true}
+    if(!placed){
+      var ht=document.querySelector('header.top')||document.querySelector('body > .top');
+      if(ht){makeBell(ht,'append');placed=true}
+    }
+    if(!placed){var f=makeBell(document.body,'append');f.classList.add('oj-notif-fixed')}
+    panel=document.createElement('div');panel.id='ojNotifPanel';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Notifikasi laporan');
+    panel.innerHTML=
+      '<div class="oj-notif-head"><b>🔔 Notifikasi Laporan</b><span class="sp"></span>'
+      +'<button type="button" class="oj-notif-mini" id="ojNotifReadAll">Tandai semua dibaca</button>'
+      +'<button type="button" class="oj-notif-mini" id="ojNotifClose" aria-label="Tutup">✕</button></div>'
+      +'<div id="ojNotifList"></div>'
+      +'<div class="oj-notif-foot"><div class="row"><button type="button" class="oj-notif-mini" id="ojNotifPerm"></button></div>'
+      +'<div id="ojNotifErr" style="color:#F0564F;font-weight:700"></div>'
+      +'Notifikasi laporan baru &amp; perubahan tindak lanjut sesuai bidang kerja. '
+      +'Status baca tersimpan <b>per perangkat</b> — beda HP/browser, beda status bacanya. '
+      +'Laporan lama yang sudah ada saat pertama kali dibuka tidak dihitung notifikasi.</div>';
+    document.body.appendChild(panel);
+    listEl=panel.querySelector('#ojNotifList');
+    permBtn=panel.querySelector('#ojNotifPerm');
+    errEl=panel.querySelector('#ojNotifErr');
+    panel.querySelector('#ojNotifClose').addEventListener('click',function(){togglePanel(false)});
+    panel.querySelector('#ojNotifReadAll').addEventListener('click',function(){
+      if(!state)return;state.notifs.forEach(function(n){n.read=true});saveState();render()});
+    permBtn.addEventListener('click',function(){
+      if(!('Notification' in window)){renderPerm();return}
+      if(Notification.permission==='default'){
+        Notification.requestPermission().then(renderPerm).catch(renderPerm);
+      }else renderPerm();
+    });
+    document.addEventListener('click',function(ev){
+      if(panel.classList.contains('open')&&!panel.contains(ev.target))togglePanel(false)});
+    var toasts=document.createElement('div');toasts.id='ojNotifToasts';
+    document.body.appendChild(toasts);
+    render();
+  }
+  function togglePanel(force){
+    if(!panel)buildUI();
+    var open=typeof force==='boolean'?force:!panel.classList.contains('open');
+    panel.classList.toggle('open',open);
+    if(open){var tb=document.getElementById('ojNotifToasts');if(tb)tb.innerHTML='';render()}
+  }
+  function renderPerm(){
+    if(!permBtn)return;
+    if(!('Notification' in window)){permBtn.textContent='Notifikasi browser tidak didukung di perangkat ini';permBtn.disabled=true;return}
+    if(Notification.permission==='granted'){permBtn.textContent='✓ Notifikasi browser aktif (saat tab tidak aktif)';permBtn.disabled=true}
+    else if(Notification.permission==='denied'){permBtn.textContent='Notifikasi browser diblokir — aktifkan di pengaturan browser';permBtn.disabled=true}
+    else{permBtn.textContent='Aktifkan notifikasi browser';permBtn.disabled=false}
+  }
+  function render(){
+    var n=unread();
+    bells.forEach(function(b){
+      var bd=b.querySelector('.oj-notif-badge');
+      bd.textContent=n>99?'99+':String(n);
+      bd.classList.toggle('on',n>0);
+      b.setAttribute('aria-label','Notifikasi laporan'+(n?' ('+n+' belum dibaca)':''));
+    });
+    renderPerm();
+    if(errEl){
+      var errs=Object.keys(listenErr).filter(function(k){return listenErr[k]});
+      errEl.textContent=errs.length?('Sebagian notifikasi gagal dimuat ('+errs.map(function(k){return KINDS[k].label}).join(', ')+'). Periksa koneksi lalu muat ulang.'):'';
+    }
+    if(!listEl)return;
+    if(!state||!state.notifs.length){
+      listEl.innerHTML='<div class="oj-notif-empty">Belum ada notifikasi.<br>Laporan baru sesuai bidang kerja akan muncul di sini.</div>';
+      return;
+    }
+    listEl.innerHTML=state.notifs.map(function(nt){
+      return '<button type="button" class="oj-notif-item'+(nt.read?'':' unread')+'" data-ojnotif="'+esc(nt.id)+'">'
+        +'<b>'+(nt.read?'':'<span class="dot"></span>')+esc(nt.title)+'</b>'
+        +'<span>'+esc(nt.body)+'</span><small>'+esc(fmtWhen(nt.ts))+(nt.read?'':' · belum dibaca')+'</small></button>';
+    }).join('');
+    listEl.querySelectorAll('[data-ojnotif]').forEach(function(el){
+      el.addEventListener('click',function(){
+        var nt=state.notifs.find(function(x){return x.id===el.getAttribute('data-ojnotif')});
+        if(nt&&!nt.read){nt.read=true;saveState();render()}
+      });
+    });
+  }
+  function showToast(nt){
+    var box=document.getElementById('ojNotifToasts');if(!box)return;
+    var t=document.createElement('button');t.type='button';t.className='oj-notif-toast';
+    t.innerHTML='<b>🔔 '+esc(nt.title)+'</b><span>'+esc(nt.body)+'</span>';
+    t.addEventListener('click',function(){t.remove();togglePanel(true)});
+    box.appendChild(t);
+    while(box.children.length>3)box.firstChild.remove();
+    setTimeout(function(){if(t.parentNode)t.remove()},8000);
+    if('Notification' in window&&Notification.permission==='granted'&&document.hidden){
+      try{var bn=new Notification(nt.title,{body:nt.body,tag:nt.id});
+        bn.onclick=function(){try{window.focus()}catch(e){}bn.close()}}catch(e){}
+    }
+  }
+
+  /* ---------- deteksi laporan baru / perubahan status ---------- */
+  function pushNotif(kind,r,type,follow,realtime){
+    var label=KINDS[kind].label;
+    var title=type==='baru'?(label+' baru')
+      :(follow?(label+' jadi tindak lanjut'):(label+' selesai dari tindak lanjut'));
+    var tek=tekOf(kind,r),tgl=dateOf(kind,r);
+    var body=locOf(kind,r)
+      +(tgl?' · '+tgl:'')+(tek?' · '+tek:'')
+      +(type==='baru'?(' · '+(follow?'perlu tindak lanjut':'selesai')):'');
+    var nt={id:kind+':'+r.id+':'+type+':'+(tsOf(r)||Date.now()),
+      kind:kind,reportId:r.id,type:type,title:title,body:body,ts:Date.now(),read:false};
+    if(state.notifs.some(function(x){return x.id===nt.id}))return;
+    state.notifs.unshift(nt);
+    if(realtime)showToast(nt);
+  }
+  function handleSnapshot(kind,snap){
+    if(!state)return;
+    var firstSession=!sessionFirst[kind];sessionFirst[kind]=true;
+    var baseline=!state.baseline[kind];
+    var changed=false;
+    snap.forEach(function(doc){
+      var r=doc.data()||{};if(!r.id)r.id=doc.id;
+      var key=kind+':'+r.id,ts=tsOf(r),follow=needsFollow(kind,r);
+      var prev=state.seen[key];
+      if(r.deleted){state.seen[key]={ts:ts,follow:follow};changed=true;return}
+      if(!prev){
+        state.seen[key]={ts:ts,follow:follow};changed=true;
+        if(!baseline&&ownerOf(r)!==uid)pushNotif(kind,r,'baru',follow,!firstSession);
+      }else{
+        if(!baseline&&prev.follow!==follow&&ownerOf(r)!==uid)
+          pushNotif(kind,r,'status',follow,!firstSession);
+        if(prev.ts!==ts||prev.follow!==follow){state.seen[key]={ts:ts,follow:follow};changed=true}
+      }
+    });
+    if(baseline){state.baseline[kind]=true;changed=true}
+    if(changed)saveState();
+    render();
+  }
+  function allowedKinds(){
+    if(bidang==='semua')return ['ac','pool','listrik'];
+    return KINDS[bidang]?[bidang]:[];
+  }
+  function syncListeners(db){
+    var want=allowedKinds();
+    Object.keys(unsubs).forEach(function(k){
+      if(want.indexOf(k)<0){try{unsubs[k]()}catch(e){}delete unsubs[k];delete sessionFirst[k]}
+    });
+    want.forEach(function(kind){
+      if(unsubs[kind])return;
+      unsubs[kind]=db.collection(KINDS[kind].coll).onSnapshot(
+        function(snap){listenErr[kind]='';handleSnapshot(kind,snap)},
+        function(err){listenErr[kind]=(err&&err.message)||'gagal';render()});
+    });
+  }
+  function normBidang(d){
+    if(d&&d.role==='admin')return 'semua';
+    var b=d&&d.bidang;
+    return (b==='ac'||b==='pool'||b==='listrik'||b==='semua')?b:'semua';
+  }
+  function start(){
+    var tries=0;
+    var iv=setInterval(function(){
+      tries++;
+      if(window.firebase&&firebase.apps&&firebase.apps.length){
+        clearInterval(iv);
+        buildUI();
+        var db=firebase.firestore(),unsubUser=null;
+        firebase.auth().onAuthStateChanged(function(user){
+          if(unsubUser){try{unsubUser()}catch(e){}unsubUser=null}
+          Object.keys(unsubs).forEach(function(k){try{unsubs[k]()}catch(e){}});
+          unsubs={};sessionFirst={};listenErr={};
+          if(!user){uid=null;bidang=null;state=null;render();return}
+          uid=user.uid;loadState();render();
+          unsubUser=db.collection('users').doc(uid).onSnapshot(function(snap){
+            var d=snap.exists?snap.data():null;
+            if(d&&(d.deleted||d.role==='deleted')){bidang=null;
+              Object.keys(unsubs).forEach(function(k){try{unsubs[k]()}catch(e){}});unsubs={};return}
+            bidang=normBidang(d);
+            syncListeners(db);
+          },function(){bidang='semua';syncListeners(db)});
+        });
+      }else if(tries>80)clearInterval(iv);
+    },100);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+  else start();
+  window.OJ_NOTIF={unread:unread,bidang:function(){return bidang},
+    notifs:function(){return state?state.notifs.slice():[]},
+    open:function(){togglePanel(true)}};
+})();
+</script>
+
+<!-- OJ-BACKUP-v1 (dashboard admin saja): ekspor JSON semua koleksi +
+     penanda backup terakhir + peringatan >7 hari + banner pengingat dashboard.
+     Backup otomatis penuh tanpa kredensial baru tidak bisa: rules Firestore
+     tertutup dari luar (REST tanpa auth ditolak), jadi cron VM/GitHub Actions
+     tanpa service account tidak dapat membaca data. Rules TIDAK dilemahkan dan
+     file backup TIDAK ditaruh di repo publik. -->
+<style id="oj-backup-css">
+#ojBackupBanner{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;
+  background:rgba(245,166,35,.16);border:1px solid rgba(245,166,35,.55);border-radius:14px;padding:13px 16px}
+#ojBackupBanner.show{display:flex}
+#ojBackupBanner p{flex:1;min-width:220px;font-weight:700;line-height:1.45}
+#ojBackupBanner .oj-bk-btn{border:0;border-radius:10px;padding:9px 15px;font-weight:800;cursor:pointer;
+  background:#F5A623;color:#231600}
+#ojBackupBanner .oj-bk-ghost{border:1px solid rgba(245,166,35,.7);background:transparent;color:inherit;
+  border-radius:10px;padding:9px 13px;font-weight:700;cursor:pointer}
+</style>
+<script id="oj-backup-js">
+(function(){
+  'use strict';
+  if(window.__OJ_BACKUP_V1)return; window.__OJ_BACKUP_V1=true;
+  var LAST_KEY='oj-backup-last-v1',DISMISS_KEY='oj-backup-remind-dismissed-v1';
+  var WEEK=7*24*60*60*1000;
+  var COLLS=[['reports','laporanAC'],['pool_reports','laporanPool'],
+    ['mep_reports','laporanListrikMEP'],['users','users'],['settings','settings']];
+  var me=null;
+  function lastBackup(){
+    try{var o=JSON.parse(localStorage.getItem(LAST_KEY)||'null');
+      return o&&o.ts?o:null}catch(e){return null}
+  }
+  function isDue(){
+    var l=lastBackup();
+    return !l||(Date.now()-l.ts>WEEK);
+  }
+  function dismissedRecently(){
+    try{var t=+localStorage.getItem(DISMISS_KEY)||0;
+      return t&&Date.now()-t<WEEK}catch(e){return false}
+  }
+  function fmt(ts){
+    return new Date(ts).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})
+      +' '+new Date(ts).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':');
+  }
+  function stripSecrets(v){
+    if(Array.isArray(v))return v.map(stripSecrets);
+    if(v&&typeof v==='object'){
+      var out={};
+      Object.keys(v).forEach(function(k){
+        if(/^(password|pass|kataSandi|kata_sandi)$/i.test(k))return;
+        out[k]=stripSecrets(v[k]);
+      });
+      return out;
+    }
+    return v;
+  }
+  function fetchAll(db){
+    var out={meta:{
+      aplikasi:'Laporan Maintenance Ocean Jaya',
+      jenis:'backup-json-manual',versi:1,
+      dieksporPada:new Date().toISOString(),
+      dieksporOleh:(me&&me.email)||'',
+      catatan:'Berisi laporan AC, Pool, Listrik/MEP, users (tanpa kata sandi), settings. '
+        +'Tidak termasuk: thumbnail foto temuan, foto progres di HP teknisi, PDF Supabase, chat, presence, indeks username/email.'
+    },data:{},jumlah:{}};
+    var chain=Promise.resolve();
+    COLLS.forEach(function(pair){
+      chain=chain.then(function(){
+        return db.collection(pair[0]).get().then(function(snap){
+          var arr=[];
+          snap.forEach(function(doc){
+            var d=doc.data()||{};
+            arr.push(stripSecrets(Object.assign({_docId:doc.id},d)));
+          });
+          out.data[pair[1]]=arr;out.jumlah[pair[1]]=arr.length;
+        });
+      });
+    });
+    return chain.then(function(){return out});
+  }
+  function fileName(){
+    var d=new Date(),p=function(n){return String(n).padStart(2,'0')};
+    return 'backup-laporan-ocean-jaya-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())
+      +'-'+p(d.getHours())+p(d.getMinutes())+'.json';
+  }
+  function render(){
+    var last=lastBackup(),due=isDue();
+    var lastEl=document.getElementById('ojBackupLast');
+    var warnEl=document.getElementById('ojBackupWarn');
+    if(lastEl)lastEl.textContent=last
+      ?('Backup terakhir: '+fmt(last.ts)
+        +(last.jumlah?(' · '+Object.keys(last.jumlah).map(function(k){
+            return k+' '+last.jumlah[k]}).join(' · ')):'')
+        +' (penanda di perangkat ini)')
+      :'Belum pernah backup dari perangkat ini.';
+    if(warnEl){
+      warnEl.style.display=due?'block':'none';
+      warnEl.textContent=due
+        ?(last?'⚠️ Backup terakhir sudah lebih dari 7 hari lalu. Unduh backup baru sekarang, lalu simpan ke Google Drive / repo privat.'
+              :'⚠️ Data belum pernah dibackup dari perangkat ini. Unduh backup sekarang, lalu simpan ke Google Drive / repo privat.')
+        :'';
+    }
+    var banner=document.getElementById('ojBackupBanner');
+    if(banner){
+      var show=due&&!!me&&!dismissedRecently();
+      banner.classList.toggle('show',show);
+      var txt=document.getElementById('ojBackupBannerText');
+      if(txt)txt.textContent=last
+        ?'💾 Backup data terakhir sudah lebih dari 7 hari lalu ('+fmt(last.ts)+'). Backup sekarang?'
+        :'💾 Data laporan belum pernah dibackup. Backup sekarang supaya aman?';
+    }
+  }
+  function buildBanner(){
+    if(document.getElementById('ojBackupBanner'))return;
+    var topbar=document.querySelector('.topbar');if(!topbar)return;
+    var b=document.createElement('div');b.id='ojBackupBanner';b.setAttribute('role','status');
+    b.innerHTML='<p id="ojBackupBannerText"></p>'
+      +'<button type="button" class="oj-bk-btn" id="ojBackupGo">Backup Sekarang</button>'
+      +'<button type="button" class="oj-bk-ghost" id="ojBackupLater">Nanti</button>';
+    topbar.parentNode.insertBefore(b,topbar.nextSibling);
+    b.querySelector('#ojBackupGo').addEventListener('click',function(){
+      var nav=document.querySelector('[data-view="setting"]');
+      if(nav)nav.click();
+      var card=document.getElementById('ojBackupCard');
+      if(card)setTimeout(function(){card.scrollIntoView({behavior:'smooth',block:'start'})},80);
+    });
+    b.querySelector('#ojBackupLater').addEventListener('click',function(){
+      try{localStorage.setItem(DISMISS_KEY,String(Date.now()))}catch(e){}
+      render();
+    });
+  }
+  function doExport(db,btn){
+    if(btn){btn.disabled=true;btn.textContent='⏳ Mengambil data dari cloud…'}
+    return fetchAll(db).then(function(payload){
+      var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=fileName();
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+      try{localStorage.setItem(LAST_KEY,JSON.stringify(
+        {ts:Date.now(),jumlah:payload.jumlah,oleh:(me&&me.email)||''}))}catch(e){}
+      try{localStorage.removeItem(DISMISS_KEY)}catch(e){}
+      render();
+      if(typeof window.toast==='function')window.toast('Backup JSON terunduh. Simpan ke Google Drive / repo privat ya.');
+      return payload;
+    }).catch(function(err){
+      if(typeof window.toast==='function')
+        window.toast('Backup gagal: '+((err&&err.message)||err)+'. Periksa koneksi/login lalu coba lagi.');
+      throw err;
+    }).finally(function(){
+      if(btn){btn.disabled=false;btn.textContent='⬇️ Unduh Backup JSON Sekarang'}
+    });
+  }
+  function start(){
+    var tries=0;
+    var iv=setInterval(function(){
+      tries++;
+      if(window.firebase&&firebase.apps&&firebase.apps.length){
+        clearInterval(iv);
+        buildBanner();render();
+        var db=firebase.firestore();
+        var btn=document.getElementById('ojBackupBtn');
+        if(btn)btn.addEventListener('click',function(){doExport(db,btn).catch(function(){})});
+        firebase.auth().onAuthStateChanged(function(user){me=user;render()});
+        window.OJ_BACKUP={due:isDue,last:lastBackup,
+          exportData:function(){return fetchAll(db)},
+          download:function(){return doExport(db,btn)}};
+      }else if(tries>80)clearInterval(iv);
+    },100);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+  else start();
+})();
+</script>
+
 </body>
 </html>
