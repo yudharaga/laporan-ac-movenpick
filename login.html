@@ -182,15 +182,17 @@ async function emailForUsername(raw){
   return '';
 }
 
-/* Cek email terdaftar di data user aplikasi (Firebase Auth sendiri tidak
-   memberi tahu email terdaftar atau tidak — anti-enumeration). */
+/* OJ-EMAIL-INDEX-v1 — cek email terdaftar lewat indeks emails/{emailLower}
+   yang hanya berisi uid dan hanya bisa dicek satu-satu (list dilarang di
+   rules), karena koleksi users tidak bisa dibaca sebelum login. Firebase
+   Auth sendiri tidak memberi tahu email terdaftar atau tidak. */
 async function registeredEmail(raw){
   const id=String(raw||'').trim();
   if(!id.includes('@'))return emailForUsername(id);
   const email=id.toLowerCase();
   try{
-    const snap=await db.collection('users').where('email','==',email).limit(1).get();
-    if(!snap.empty)return email;
+    const idx=await db.collection('emails').doc(email).get();
+    if(idx.exists)return email;
   }catch(e){}
   return '';
 }

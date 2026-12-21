@@ -623,7 +623,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       </div>
       <div class="card">
         <div class="card-head"><div><h2>Keamanan Database</h2>
-          <p class="card-sub">Level admin/teknisi di halaman ini adalah gerbang tampilan. Agar teknisi benar-benar tidak bisa membaca chat orang lain atau menaikkan levelnya sendiri, pasang aturan Firestore ini sekali saja di Firebase Console → Firestore Database → Rules, lalu Publish.</p></div></div>
+          <p class="card-sub">Level admin/teknisi di halaman ini adalah gerbang tampilan. Agar login pakai username dan cek email lupa password jalan, plus teknisi benar-benar tidak bisa membaca chat orang lain atau menaikkan levelnya sendiri, pasang aturan Firestore ini sekali saja: buka Firebase Console → Firestore Database → Rules → hapus isi lama, tempel aturan di bawah (tombol Salin) → Publish. Sesudah Publish, buka dashboard admin ini sekali supaya indeks username+email semua user terisi otomatis, lalu tes login username dan lupa password.</p></div></div>
         <pre class="rules" id="rulesText"></pre>
         <button class="btn soft" id="copyRules" type="button" style="margin-top:14px">Salin Aturan Firestore</button>
       </div>
@@ -708,8 +708,10 @@ try{if(window.supabase&&window.supabase.createClient)
   sb=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey)}catch(e){sb=null}
 
 let ME=null,MY_PROFILE=null;
-/* OJ-LOGIN-USERNAME-v1 — username unik lowercase untuk login email/username.
-   Indeks usernames/{username} hanya berisi email+uid. */
+/* OJ-LOGIN-USERNAME-v1 + OJ-EMAIL-INDEX-v1 — username unik lowercase untuk
+   login email/username. Indeks usernames/{username} hanya berisi email+uid;
+   indeks emails/{emailLower} hanya berisi uid, untuk cek lupa password
+   sebelum login tanpa membaca koleksi users. */
 const normUsername=v=>String(v||'').trim().toLowerCase();
 const validUsername=v=>/^[a-z0-9._]{3,30}$/.test(normUsername(v));
 async function usernameTaken(uname,exceptUid){
@@ -729,6 +731,8 @@ async function setUsernameFor(uid,rawName,email,oldName){
   const old=normUsername(oldName);
   if(old&&old!==uname)batch.delete(db.collection('usernames').doc(old));
   batch.set(db.collection('usernames').doc(uname),{username:uname,email:email||'',uid:uid,updatedAt:Date.now()});
+  const emailLower=String(email||'').trim().toLowerCase();
+  if(emailLower)batch.set(db.collection('emails').doc(emailLower),{uid:uid,updatedAt:Date.now()});
   batch.set(db.collection('users').doc(uid),{username:uname,usernameLower:uname},{merge:true});
   await batch.commit();
   return uname;
@@ -736,14 +740,24 @@ async function setUsernameFor(uid,rawName,email,oldName){
 const _backfilledUsernames=new Set();
 async function backfillUsernameIndex(users){
   for(const u of users||[]){
+    if(!u.uid)continue;
     const uname=normUsername(u.username);
-    if(!u.uid||!validUsername(uname)||_backfilledUsernames.has(u.uid+':'+uname))continue;
-    _backfilledUsernames.add(u.uid+':'+uname);
+    const emailLower=String(u.email||'').trim().toLowerCase();
+    const key=u.uid+':'+uname+':'+emailLower;
+    if(_backfilledUsernames.has(key))continue;
+    _backfilledUsernames.add(key);
     try{
-      const ref=db.collection('usernames').doc(uname);
-      const idx=await ref.get();
-      if(!idx.exists)await ref.set({username:uname,email:u.email||'',uid:u.uid,updatedAt:Date.now()});
-      if(u.usernameLower!==uname)await db.collection('users').doc(u.uid).set({usernameLower:uname},{merge:true}).catch(()=>{});
+      if(validUsername(uname)){
+        const ref=db.collection('usernames').doc(uname);
+        const idx=await ref.get();
+        if(!idx.exists)await ref.set({username:uname,email:u.email||'',uid:u.uid,updatedAt:Date.now()});
+        if(u.usernameLower!==uname)await db.collection('users').doc(u.uid).set({usernameLower:uname},{merge:true}).catch(()=>{});
+      }
+      if(emailLower){
+        const eref=db.collection('emails').doc(emailLower);
+        const eidx=await eref.get();
+        if(!eidx.exists)await eref.set({uid:u.uid,updatedAt:Date.now()});
+      }
     }catch(e){}
   }
 }
@@ -1268,6 +1282,7 @@ $('#newTekForm').addEventListener('submit',async e=>{
       username:username,usernameLower:username,email:email,role:'teknisi',bidang:bidang,createdAt:Date.now(),
       createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'});
     batch.set(db.collection('usernames').doc(username),{username:username,email:email,uid:cred.user.uid,updatedAt:Date.now()});
+    batch.set(db.collection('emails').doc(email),{uid:cred.user.uid,updatedAt:Date.now()});
     await batch.commit();
     await secondary.auth().signOut().catch(()=>{});
     e.target.reset();
@@ -2027,6 +2042,14 @@ const RULES_TEXT=[
 "      allow delete: if isAdmin();",
 "    }",
 "    match /usernames/{username} {",
+"      allow get: if true;",
+"      allow list: if false;",
+"      allow create, update: if isAdmin()",
+"                    || (signedIn() && request.resource.data.uid == request.auth.uid);",
+"      allow delete: if isAdmin()",
+"                    || (signedIn() && resource.data.uid == request.auth.uid);",
+"    }",
+"    match /emails/{email} {",
 "      allow get: if true;",
 "      allow list: if false;",
 "      allow create, update: if isAdmin()",
