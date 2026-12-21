@@ -124,6 +124,13 @@ tbody tr.clickable:hover{background:#FAFAFF}
 .pill.follow{background:#FEF3DF;color:#9A6700}
 .pill.ac{background:#EFE9FF;color:var(--accent)}
 .pill.pool{background:#FEF3DF;color:#9A6700}
+.pill.mep{background:#E4EEFE;color:#2563C9}
+.jenis-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:16px}
+.jenis-item{display:flex;align-items:center;gap:12px}
+.jenis-item .dotj{width:12px;height:12px;border-radius:4px;flex:none}
+.jenis-item b{font-size:1.05rem;display:block}
+.jenis-item span{color:var(--muted);font-size:.84rem;font-weight:600;display:block}
+.jenis-item .cntj{margin-left:auto;font-size:1.5rem;font-weight:800}
 .pill.admin{background:#EFE9FF;color:var(--accent)}
 .pill.teknisi{background:#E4EEFE;color:#2563C9}
 .pill.late{background:#FDECEA;color:#B3261E}
@@ -386,7 +393,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       <section class="kpis">
         <div class="card kpi c1">
           <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div>
-          <small>Total Laporan</small><b id="kTotal">—</b><span class="sub" id="kTotalSub">AC + Pool bulan ini</span>
+          <small>Total Laporan</small><b id="kTotal">—</b><span class="sub" id="kTotalSub">AC + Pool + MEP bulan ini</span>
         </div>
         <div class="card kpi c2">
           <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
@@ -402,6 +409,8 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
         </div>
       </section>
 
+      <section class="jenis-strip" id="jenisStrip" aria-label="Rincian laporan per jenis"></section>
+
       <section class="grid2">
         <div class="card">
           <div class="card-head">
@@ -409,6 +418,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
             <div class="legend">
               <button type="button" id="lgAc"><i style="background:#7C5CF1"></i>AC</button>
               <button type="button" id="lgPool"><i style="background:#F5A623"></i>Pool</button>
+              <button type="button" id="lgMep"><i style="background:#3E8BFD"></i>MEP</button>
             </div>
           </div>
           <div id="chart"></div>
@@ -425,7 +435,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
 
       <section class="grid2eq">
         <div class="card">
-          <div class="card-head"><div><h2>Tren 6 Bulan Terakhir</h2><p class="card-sub">Total laporan AC + Pool per bulan</p></div></div>
+          <div class="card-head"><div><h2>Tren 6 Bulan Terakhir</h2><p class="card-sub">Total laporan AC + Pool + MEP per bulan</p></div></div>
           <div id="trend"></div>
         </div>
         <div class="card">
@@ -444,9 +454,10 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
             <input id="q" type="search" placeholder="Cari kamar, teknisi, hotel…">
           </label>
           <select class="select" id="flt" aria-label="Filter laporan">
-            <option value="all">Semua</option>
+            <option value="all">Semua jenis</option>
             <option value="ac">AC saja</option>
             <option value="pool">Pool saja</option>
+            <option value="mep">MEP saja</option>
             <option value="done">Selesai</option>
             <option value="follow">Tindak lanjut</option>
           </select>
@@ -490,24 +501,9 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
     <!-- ===== VIEW: TEKNISI & CHAT ===== -->
     <div id="view-teknisi" class="hidden">
       <div class="card" style="margin-bottom:16px">
-        <div class="card-head"><div><h2>Daftarkan Akun Teknisi Baru</h2>
-          <p class="card-sub">Akun teknisi hanya bisa dibuat oleh admin. Pilih bidang kerjanya: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya melihat laporan Pool, Teknisi Listrik/MEP hanya melihat laporan Listrik/MEP, Semua melihat ketiganya. Setelah dibuat, teknisi masuk lewat halaman login pakai username atau Gmail + kata sandi ini. Username huruf kecil, boleh huruf/angka/titik/underscore, tanpa spasi.</p></div></div>
-        <form id="newTekForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
-          <div class="field" style="margin:0"><label for="ntUser">Username</label>
-            <input id="ntUser" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false" placeholder="mis. azis07" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="ntEmail">Gmail teknisi</label>
-            <input id="ntEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="ntPass">Kata sandi awal</label>
-            <input id="ntPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="ntBidang">Bidang kerja</label>
-            <select id="ntBidang" class="select" style="max-width:none;width:100%">
-              <option value="ac">Maintenance AC</option>
-              <option value="pool">Teknisi Pool</option>
-              <option value="listrik">Teknisi Listrik/MEP</option>
-              <option value="semua" selected>Semua (AC &amp; Pool)</option>
-            </select></div>
-          <button class="btn" id="ntBtn" type="submit">Buat Akun Teknisi</button>
-        </form>
+        <div class="card-head"><div><h2>Tambah User Baru</h2>
+          <p class="card-sub">Pembuatan akun admin &amp; teknisi sekarang satu pintu di menu <b>Setting</b> (form Buat User Baru: nama, username, email, kata sandi, level, dan bidang kerja).</p></div>
+          <button class="btn" id="gotoSettingUser" type="button" style="margin-left:auto">Buka Form di Setting</button></div>
       </div>
 
       <div class="chat-layout">
@@ -592,52 +588,54 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
 
     <!-- ===== VIEW: SETTING ===== -->
     <div id="view-setting" class="hidden">
-      <div class="grid2eq">
-        <div class="card">
-          <div class="card-head"><div><h2>Pengaturan Laporan</h2><p class="card-sub">Berlaku untuk dashboard admin</p></div></div>
-          <div class="field"><label for="setTarget">Target unit AC per bulan</label>
-            <input id="setTarget" type="number" min="1" max="1000"></div>
-          <div class="field"><label for="setCycle">Siklus maintenance per kamar (bulan)</label>
-            <input id="setCycle" type="number" min="1" max="24"></div>
-          <button class="btn" id="saveSettings" type="button">Simpan Pengaturan</button>
-        </div>
-        <div class="card">
-          <div class="card-head"><div><h2>Akun Saya</h2><p class="card-sub" id="myAccountInfo">—</p></div></div>
-          <div class="field"><label for="myUsername">Username</label>
-            <input id="myUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false"></div>
-          <button class="btn soft" id="saveUsername" type="button">Simpan Username</button>
-          <div class="field" style="margin-top:24px"><label>Kata sandi</label>
-            <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
-            <button class="btn soft" id="resetPass" type="button">Kirim Link Reset Kata Sandi</button></div>
-        </div>
+      <!-- OJ-SETTING-USER-v1: Pengaturan Laporan (target/siklus) dihapus dari UI
+           atas permintaan Yudha; nilai settings/app lama tetap dibaca dashboard
+           (catatan target grafik + jadwal maintenance), default 60 unit / 3 bulan. -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Buat User Baru</h2>
+          <p class="card-sub">Satu form untuk admin dan teknisi. User baru langsung bisa masuk lewat halaman login pakai username atau Gmail + kata sandi awal ini. Sesi admin yang sedang login tidak ikut terganti. Username huruf kecil, boleh huruf/angka/titik/underscore, tanpa spasi. Bidang kerja: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya Pool, Teknisi Listrik/MEP hanya Listrik/MEP, Semua melihat ketiganya. Admin selalu bidang Semua.</p></div></div>
+        <form id="newUserForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
+          <div class="field" style="margin:0"><label for="nuNama">Nama</label>
+            <input id="nuNama" type="text" required maxlength="60" placeholder="mis. Budi Santoso" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="nuUser">Username</label>
+            <input id="nuUser" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false" placeholder="mis. budi07" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="nuEmail">Gmail</label>
+            <input id="nuEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="nuPass">Kata sandi awal</label>
+            <input id="nuPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="nuLevel">Level</label>
+            <select id="nuLevel" class="select" style="max-width:none;width:100%">
+              <option value="teknisi" selected>Teknisi</option>
+              <option value="admin">Admin</option>
+            </select></div>
+          <div class="field" style="margin:0"><label for="nuBidang">Bidang kerja</label>
+            <select id="nuBidang" class="select" style="max-width:none;width:100%">
+              <option value="ac">Maintenance AC</option>
+              <option value="pool">Teknisi Pool</option>
+              <option value="listrik">Teknisi Listrik/MEP</option>
+              <option value="semua" selected>Semua</option>
+            </select></div>
+          <button class="btn" id="nuBtn" type="submit">Buat Akun User</button>
+        </form>
       </div>
       <div class="card" style="margin-bottom:16px">
-        <div class="card-head"><div><h2>Kelola User &amp; Level</h2>
-          <p class="card-sub">Di sini admin bisa menambah admin baru, menaikkan/menurunkan level, mengatur bidang kerja, dan mengatur username teknisi (dipakai login selain email), dan menghapus user (akses dicabut, tidak bisa login lagi) (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
-        <!-- OJ-TAMBAH-ADMIN-v1: tambah admin baru dari Setting -->
-        <h3 style="margin:4px 0 6px">Tambah Admin Baru</h3>
-        <p class="card-sub" style="margin-bottom:12px">Admin baru langsung bisa masuk lewat halaman login pakai username atau Gmail + kata sandi awal ini, level Admin, bidang Semua. Sesi admin yang sedang login tidak ikut terganti. Untuk menaikkan teknisi yang sudah ada jadi admin, ubah saja kolom Ubah Level di tabel bawah.</p>
-        <form id="newAdminForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin-bottom:20px">
-          <div class="field" style="margin:0"><label for="naNama">Nama</label>
-            <input id="naNama" type="text" required maxlength="60" placeholder="mis. Budi Santoso" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="naUser">Username</label>
-            <input id="naUser" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false" placeholder="mis. budi07" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="naEmail">Gmail admin</label>
-            <input id="naEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="naPass">Kata sandi awal</label>
-            <input id="naPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="naLevel">Level</label>
-            <select id="naLevel" class="select" style="max-width:none;width:100%" disabled><option value="admin" selected>Admin</option></select></div>
-          <div class="field" style="margin:0"><label for="naBidang">Bidang kerja</label>
-            <select id="naBidang" class="select" style="max-width:none;width:100%" disabled><option value="semua" selected>Semua</option></select></div>
-          <button class="btn" id="naBtn" type="submit">Buat Akun Admin</button>
-        </form>
+        <div class="card-head"><div><h2>Daftar User &amp; Level</h2>
+          <p class="card-sub">User yang sudah terdaftar. Di sini admin bisa menaikkan/menurunkan level, mengatur bidang kerja (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua), mengatur username (dipakai login selain email), dan menghapus user (akses dicabut, tidak bisa login lagi). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
         <div style="overflow-x:auto">
         <table id="userTable">
           <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th><th>Ubah Username</th><th>Hapus User</th></tr></thead>
           <tbody></tbody>
         </table>
         </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Akun Saya</h2><p class="card-sub" id="myAccountInfo">—</p></div></div>
+        <div class="field"><label for="myUsername">Username</label>
+          <input id="myUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false"></div>
+        <button class="btn soft" id="saveUsername" type="button">Simpan Username</button>
+        <div class="field" style="margin-top:24px"><label>Kata sandi</label>
+          <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
+          <button class="btn soft" id="resetPass" type="button">Kirim Link Reset Kata Sandi</button></div>
       </div>
       <div class="card">
         <div class="card-head"><div><h2>Keamanan Database</h2>
@@ -661,7 +659,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
 /* ===== Dashboard Admin Ocean Jaya (level admin).
    Data: Firestore reports + pool_reports (sama dengan aplikasi laporan),
    users (level admin/teknisi), presence (teknisi aktif), chats (chat admin<->teknisi),
-   settings/app (target & siklus). Foto: Supabase bucket laporan-ac. ===== */
+   settings/app (target & siklus lama, UI dihapus dari Setting). Foto: Supabase bucket laporan-ac. ===== */
 const FIREBASE_CONFIG={apiKey:"AIzaSyBTX5HcN--v-LKVjTKaukTBYiyE2YnT8ps",authDomain:"laporan-ac-movenpick.firebaseapp.com",projectId:"laporan-ac-movenpick",storageBucket:"laporan-ac-movenpick.firebasestorage.app",messagingSenderId:"949443782856",appId:"1:949443782856:web:a679b1da44184bfadeddfd"};
 const SUPABASE_CONFIG={url:"https://hdadjbhwzbycldftniqd.supabase.co",anonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhkYWRqYmh3emJ5Y2xkZnRuaXFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzc4NjcsImV4cCI6MjExMTkxMzg2N30.7ZOMYG9bwOppdWir0s6uvH7utfWW49hEnCQ0NoYJAMI",bucket:"laporan-ac"};
 const ADMIN_EMAILS=['yudharagaputra30@gmail.com'];
@@ -690,6 +688,11 @@ const POOL_KIT_REF=[{k:'ph',label:'pH',min:7.2,max:7.8},{k:'fc',label:'Free Chlo
 function poolKitBad(r){const out=[];POOL_KIT_REF.forEach(p=>{const v=parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].a);
   if(!isNaN(v)&&(v<p.min||v>p.max))out.push({label:p.label,val:v,ref:p.min+'–'+p.max})});return out}
 const poolNeedsFollow=r=>poolKitBad(r).length>0||(r.air&&r.air!=='jernih');
+const poolPhotoCount=r=>Object.values(r.photos||{}).filter(Boolean).length;
+/* Tindak lanjut MEP sama dengan rekap: hasil akhir pending / perlu tindak lanjut
+   (catatan = selesai dengan catatan, normal = selesai). */
+const mepNeedsFollow=r=>['pending','tl'].includes(r.akhir);
+const mepPhotoCountDash=r=>(r.jobs||[]).reduce((n,j)=>n+(j.pb?1:0)+(j.pa?1:0)+((j.px||[]).length),0);
 function poolWork(r){const L=['Skimming','Sikat dinding','Vacuum','Basket skimmer','Kimia air'];
   const a=(r.cek||[]).map((c,i)=>c&&c.done==='ya'?L[i]:null).filter(Boolean);
   if(r.alat&&r.alat.backwash&&r.alat.backwash.v==='sudah')a.push('Backwash');
@@ -779,9 +782,9 @@ async function backfillUsernameIndex(users){
     }catch(e){}
   }
 }
-let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
+let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',POOL_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
 let SETTINGS={targetBulanan:60,cycleBulan:3};
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false};
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false};
 let unsubMsgs=null,presenceTimer=null;
 
 /* ---------- gerbang level ---------- */
@@ -862,18 +865,19 @@ async function loadSettings(){
       if(+d.targetBulanan>0)SETTINGS.targetBulanan=+d.targetBulanan;
       if(+d.cycleBulan>0)SETTINGS.cycleBulan=+d.cycleBulan;}
   }catch(e){}
-  $('#setTarget').value=SETTINGS.targetBulanan;
-  $('#setCycle').value=SETTINGS.cycleBulan;
+  /* UI Pengaturan Laporan sudah dihapus dari Setting (permintaan Yudha);
+     nilai lama settings/app tetap dipakai catatan target + jadwal,
+     default aman 60 unit / 3 bulan bila dokumen kosong. */
 }
 async function loadData(){
   try{
     const [acSnap,poolSnap,mepSnap]=await Promise.all([
       db.collection('reports').get(),
-      db.collection('pool_reports').get().catch(()=>null),
+      db.collection('pool_reports').get().catch(e=>{POOL_LOAD_ERR=(e&&e.message)||String(e);return null}),
       db.collection('mep_reports').get().catch(e=>{MEP_LOAD_ERR=(e&&e.message)||String(e);return null})
     ]);
     ALL_AC=[];acSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted&&Array.isArray(r.units))ALL_AC.push(r)});
-    ALL_POOL=[];if(poolSnap)poolSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_POOL.push(r)});
+    ALL_POOL=[];if(poolSnap){POOL_LOAD_ERR='';poolSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_POOL.push(r)})}
     ALL_MEP=[];if(mepSnap){MEP_LOAD_ERR='';mepSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_MEP.push(r)})}
     render();
   }catch(ex){
@@ -907,7 +911,7 @@ const VIEW_META={
   dashboard:['Dashboard Admin',null],
   teknisi:['Teknisi & Chat','Teknisi yang aktif dan chat langsung ke halaman teknisi.'],
   rekap:['Rekap & Download','Unduh rekap bulanan lengkap beserta foto (PDF / Excel).'],
-  setting:['Setting','Pengaturan laporan, kelola user & level, dan keamanan database.']
+  setting:['Setting','Buat user baru, daftar user & level, akun saya, dan keamanan database.']
 };
 function setView(v){
   state.view=v;
@@ -928,9 +932,9 @@ function renderSub(){
 }
 
 /* ---------- dashboard ---------- */
-function lineChart(acW,poolW){
+function lineChart(acW,poolW,mepW){
   const W=640,H=280,PL=38,PR=42,PT=22,PB=34;
-  const maxV=Math.max(4,...acW,...poolW),max=Math.ceil(maxV/2)*2;
+  const maxV=Math.max(4,...acW,...poolW,...(mepW||[])),max=Math.ceil(maxV/2)*2;
   const X=i=>PL+(W-PL-PR)*(i/3),Y=v=>PT+(H-PT-PB)*(1-v/max);
   let g='';
   for(let v=0;v<=max;v+=2)g+='<line x1="'+PL+'" y1="'+Y(v)+'" x2="'+(W-PR)+'" y2="'+Y(v)+'" stroke="#E8EAF2" stroke-dasharray="3 5"/><text x="'+(PL-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" font-weight="600" fill="#9AA3B2">'+v+'</text>';
@@ -948,7 +952,8 @@ function lineChart(acW,poolW){
       +pts.map((p,i)=>'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="5" fill="'+color+'" stroke="#fff" stroke-width="2.5"/><text x="'+p[0].toFixed(1)+'" y="'+(p[1]-12).toFixed(1)+'" text-anchor="middle" font-size="12" font-weight="800" fill="'+color+'">'+vals[i]+'</text>').join('');
   };
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Grafik aktivitas laporan per pekan">'
-    +g+(state.lgAc?series(acW,'#7C5CF1','fillAc'):'')+(state.lgPool?series(poolW,'#F5A623','fillPool'):'')+'</svg>';
+    +g+(state.lgAc?series(acW,'#7C5CF1','fillAc'):'')+(state.lgPool?series(poolW,'#F5A623','fillPool'):'')
+    +(state.lgMep&&mepW?series(mepW,'#3E8BFD','fillMep'):'')+'</svg>';
 }
 function donut(done,follow){
   const C=2*Math.PI*78,total=done+follow;
@@ -964,12 +969,15 @@ function unitLabel(r){const u=(r.units||[])[0];if(!u)return'—';
 function acTek(r){const n=(r.staff||[]).map(s=>(s.nama||'').trim()).filter(Boolean);
   if(!n.length)return'—';if(n.length<=2)return n.join(' & ');return n[0]+' & '+n[1]+' +'+(n.length-2)}
 function rows(){
-  const ac=monthAC(),pool=monthPool();
+  const ac=monthAC(),pool=monthPool(),mep=monthMep();
   let out=[];
-  if(state.flt!=='pool')out=out.concat(ac.map(r=>({d:r.tanggal||'',jenis:'AC',kamar:String(r.kamar||''),
+  if(!['pool','mep'].includes(state.flt))out=out.concat(ac.map(r=>({d:r.tanggal||'',jenis:'AC',kind:'ac',kamar:String(r.kamar||''),
     lok:'Kamar '+(r.kamar||'—'),unit:unitLabel(r),tek:acTek(r),follow:acNeedsFollow(r),pool:false,raw:r})));
-  if(state.flt!=='ac')out=out.concat(pool.map(r=>({d:r.tgl||'',jenis:'Pool',kamar:'',
+  if(!['ac','mep'].includes(state.flt))out=out.concat(pool.map(r=>({d:r.tgl||'',jenis:'Pool',kind:'pool',kamar:'',
     lok:r.propNama||'Kolam',unit:poolWork(r),tek:(r.tekNama||r.pengawas||'—'),follow:poolNeedsFollow(r),pool:true,raw:r})));
+  if(!['ac','pool'].includes(state.flt))out=out.concat(mep.map(r=>({d:r.tgl||'',jenis:'MEP',kind:'mep',kamar:'',
+    lok:r.propNama||'Listrik/MEP',unit:[MEP_TYPE[r.type]||r.type,mepLoc(r)].filter(Boolean).join(' · ')||'Laporan Listrik/MEP',
+    tek:mepTek(r)||'—',follow:mepNeedsFollow(r),pool:false,raw:r})));
   if(state.flt==='done')out=out.filter(r=>!r.follow);
   if(state.flt==='follow')out=out.filter(r=>r.follow);
   const q=state.q.trim().toLowerCase();
@@ -982,24 +990,41 @@ function rows(){
   return out;
 }
 function render(){
-  const ac=monthAC(),pool=monthPool();
-  const total=ac.length+pool.length;
-  const follow=ac.filter(acNeedsFollow).length+pool.filter(poolNeedsFollow).length;
+  const ac=monthAC(),pool=monthPool(),mep=monthMep();
+  const total=ac.length+pool.length+mep.length;
+  const fAc=ac.filter(acNeedsFollow).length,fPool=pool.filter(poolNeedsFollow).length,
+        fMep=mep.filter(mepNeedsFollow).length;
+  const follow=fAc+fPool+fMep;
   const done=total-follow;
-  const photos=ac.reduce((n,r)=>n+photoCount(r),0);
+  const photos=ac.reduce((n,r)=>n+photoCount(r),0)
+    +pool.reduce((n,r)=>n+poolPhotoCount(r),0)
+    +mep.reduce((n,r)=>n+mepPhotoCountDash(r),0);
   if(state.view==='dashboard')renderSub();
+  const loadMsgs=[];
+  if(POOL_LOAD_ERR)loadMsgs.push('Data Pool belum terbaca dari cloud ('+POOL_LOAD_ERR+').');
+  if(MEP_LOAD_ERR)loadMsgs.push('Data Listrik/MEP belum terbaca dari cloud ('+MEP_LOAD_ERR+').');
+  const le=$('#loadErr');
+  if(loadMsgs.length){le.textContent=loadMsgs.join(' ')+' Coba muat ulang; bila tetap gagal, periksa aturan Firestore di menu Setting.';le.style.display='block'}
+  else{le.textContent='';le.style.display='none'}
   $('#kTotal').textContent=total;
-  $('#kTotalSub').textContent=ac.length+' AC · '+pool.length+' Pool';
+  $('#kTotalSub').textContent=ac.length+' AC · '+pool.length+' Pool · '+mep.length+' MEP';
   $('#kDone').textContent=done;
   $('#kDoneSub').textContent=total?Math.round(done/total*100)+'% dari total laporan':'belum ada laporan';
   $('#kFollow').textContent=follow;
-  $('#kFollowSub').textContent=follow?'perlu dicek ulang':'semua beres 🎉';
+  $('#kFollowSub').textContent=follow?fAc+' AC · '+fPool+' Pool · '+fMep+' MEP':'semua beres 🎉';
   $('#kPhotos').textContent=photos.toLocaleString('id-ID');
+  const strip=$('#jenisStrip');
+  if(strip)strip.innerHTML=[
+    ['AC','#7C5CF1',ac.length,fAc],['Pool','#F5A623',pool.length,fPool],['MEP','#3E8BFD',mep.length,fMep]
+  ].map(([label,color,n,f])=>'<div class="card jenis-item"><i class="dotj" style="background:'+color+'"></i>'
+    +'<div><b>Laporan '+label+'</b><span>'+(n-f)+' selesai · '+f+' tindak lanjut</span></div>'
+    +'<span class="cntj">'+n+'</span></div>').join('');
 
-  const acW=[0,0,0,0],poolW=[0,0,0,0];
+  const acW=[0,0,0,0],poolW=[0,0,0,0],mepW=[0,0,0,0];
   ac.forEach(r=>acW[weekIdx(r.tanggal)]++);
   pool.forEach(r=>poolW[weekIdx(r.tgl)]++);
-  $('#chart').innerHTML=lineChart(acW,poolW);
+  mep.forEach(r=>mepW[weekIdx(r.tgl)]++);
+  $('#chart').innerHTML=lineChart(acW,poolW,mepW);
   $('#chartSub').textContent='Per pekan — '+monthName(state.month);
   const units=ac.reduce((n,r)=>n+(r.units||[]).length,0);
   const isCurrent=state.month===today().slice(0,7);
@@ -1011,7 +1036,8 @@ function render(){
       ?'Target '+TARGET+' unit bulan ini sudah tercapai ('+units+' unit). Perkiraan akhir bulan ~'+Math.round(pace*dim)+' unit.'
       :'Kecepatan '+pace.toFixed(1).replace('.',',')+' unit/hari · '+units+' dari target '+TARGET+' unit · perkiraan akhir bulan ~'+Math.round(pace*dim)+' unit.';
   }else{
-    $('#chartNote').textContent=total?units+' unit AC dikerjakan pada '+monthName(state.month)+' (target '+TARGET+' unit/bulan).'
+    $('#chartNote').textContent=units?units+' unit AC dikerjakan pada '+monthName(state.month)+' (target '+TARGET+' unit/bulan).'
+      :total?'Belum ada unit AC pada '+monthName(state.month)+' (target '+TARGET+' unit/bulan); laporan Pool/MEP tetap terhitung di kartu di atas.'
       :'Belum ada laporan pada '+monthName(state.month)+'.';
   }
   $('#donut').innerHTML=donut(done,follow);
@@ -1021,7 +1047,7 @@ function render(){
   renderTrend();
   renderSchedule();
   renderTable();
-  renderPanels(ac,pool);
+  renderPanels(ac,pool,mep);
   renderRekapInfo();
 }
 function renderTrend(){
@@ -1032,12 +1058,13 @@ function renderTrend(){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     const ac=ALL_AC.filter(r=>(r.tanggal||'').slice(0,7)===key).length;
     const pool=ALL_POOL.filter(r=>(r.tgl||'').slice(0,7)===key).length;
-    months.push({key,label:d.toLocaleDateString('id-ID',{month:'short'}),ac,pool,total:ac+pool});
+    const mep=ALL_MEP.filter(r=>(r.tgl||'').slice(0,7)===key).length;
+    months.push({key,label:d.toLocaleDateString('id-ID',{month:'short'}),ac,pool,mep,total:ac+pool+mep});
   }
   const max=Math.max(4,...months.map(m=>m.total));
   $('#trend').innerHTML=months.map(m=>
     '<div class="bar-row"><div class="bar-h"><span>'+esc(m.label)+' '+esc(m.key.slice(0,4))+
-    ' · '+m.ac+' AC'+(m.pool?' + '+m.pool+' Pool':'')+'</span><b>'+m.total+'</b></div>'
+    ' · '+m.ac+' AC'+(m.pool?' + '+m.pool+' Pool':'')+(m.mep?' + '+m.mep+' MEP':'')+'</span><b>'+m.total+'</b></div>'
     +'<div class="bar"><i style="width:'+Math.round(m.total/max*100)+'%"></i></div></div>').join('');
 }
 function renderSchedule(){
@@ -1061,7 +1088,7 @@ function renderSchedule(){
     :'<div class="empty">Tidak ada kamar jatuh tempo dalam 30 hari. 🎉</div>';
   $('#schedList').querySelectorAll('[data-sched]').forEach(el=>el.addEventListener('click',()=>{
     const r=ALL_AC.find(x=>x.id===el.dataset.sched);
-    if(r)openDrawer({raw:r,pool:false});
+    if(r)openDrawer({raw:r,pool:false,kind:'ac'});
   }));
 }
 function renderTable(){
@@ -1075,23 +1102,27 @@ function renderTable(){
   const tb=$('#repTable tbody');
   tb.innerHTML=show.length?show.map((r,i)=>'<tr class="clickable" data-row="'+i+'">'
     +'<td data-l="Tanggal">'+esc(fmtTgl(r.d))+'</td>'
-    +'<td data-l="Jenis"><span class="pill '+(r.pool?'pool':'ac')+'">'+r.jenis+'</span></td>'
+    +'<td data-l="Jenis"><span class="pill '+(r.kind||(r.pool?'pool':'ac'))+'">'+r.jenis+'</span></td>'
     +'<td data-l="Lokasi / Unit" class="t-lok"><b>'+esc(r.lok)+'</b><span>'+esc(r.unit)+'</span></td>'
     +'<td data-l="Teknisi">'+esc(r.tek)+'</td>'
     +'<td data-l="Status"><span class="pill '+(r.follow?'follow':'done')+'">'+(r.follow?'Tindak lanjut':'Selesai')+'</span></td></tr>').join('')
     :'<tr><td colspan="5"><div class="empty">Tidak ada laporan yang cocok.</div></td></tr>';
   tb.querySelectorAll('[data-row]').forEach(tr=>tr.addEventListener('click',()=>openDrawer(show[Number(tr.dataset.row)])));
 }
-function renderPanels(ac,pool){
+function renderPanels(ac,pool,mep){
   const finds=[];
   ac.filter(acNeedsFollow).forEach(r=>{
     const items=[];(r.units||[]).forEach(u=>unitFindings(u).forEach(f=>items.push(f.label+' '+f.val.toLowerCase())));
-    finds.push({title:'Kamar '+(r.kamar||'—')+' · '+fmtTgl(r.tanggal),desc:[...new Set(items)].join(', '),row:{raw:r,pool:false},d:r.tanggal||''});
+    finds.push({title:'AC · Kamar '+(r.kamar||'—')+' · '+fmtTgl(r.tanggal),desc:[...new Set(items)].join(', '),row:{raw:r,pool:false,kind:'ac'},d:r.tanggal||''});
   });
   pool.filter(poolNeedsFollow).forEach(r=>{
     const items=poolKitBad(r).map(b=>b.label+' '+b.val+' (standar '+b.ref+')');
     if(r.air&&r.air!=='jernih')items.push('Air '+r.air);
-    finds.push({title:(r.propNama||'Kolam')+' · '+fmtTgl(r.tgl),desc:items.join(', '),row:{raw:r,pool:true},d:r.tgl||''});
+    finds.push({title:'Pool · '+(r.propNama||'Kolam')+' · '+fmtTgl(r.tgl),desc:items.join(', '),row:{raw:r,pool:true,kind:'pool'},d:r.tgl||''});
+  });
+  (mep||[]).filter(mepNeedsFollow).forEach(r=>{
+    const desc=[MEP_AKHIR[r.akhir]||r.akhir,mepJobNames(r).join(', ')].filter(Boolean).join(' — ');
+    finds.push({title:'MEP · '+(r.propNama||'Listrik/MEP')+' · '+fmtTgl(r.tgl),desc:desc,row:{raw:r,pool:false,kind:'mep'},d:r.tgl||''});
   });
   finds.sort((a,b)=>b.d.localeCompare(a.d));
   $('#findList').innerHTML=finds.length?finds.slice(0,6).map((f,i)=>
@@ -1102,16 +1133,19 @@ function renderPanels(ac,pool){
 
   const counts={};
   ac.forEach(r=>(r.units||[]).forEach(u=>unitFindings(u).forEach(f=>counts[f.label]=(counts[f.label]||0)+1)));
+  pool.forEach(r=>poolKitBad(r).forEach(b=>counts['Pool: '+b.label]=(counts['Pool: '+b.label]||0)+1));
+  (mep||[]).filter(mepNeedsFollow).forEach(r=>{const l='MEP: '+(MEP_AKHIR[r.akhir]||r.akhir);counts[l]=(counts[l]||0)+1});
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const max=top.length?top[0][1]:1;
   $('#findTypes').innerHTML=top.length?top.map(([label,n])=>
-    '<div class="bar-row"><div class="bar-h"><span>'+esc(label)+'</span><b>'+n+' unit</b></div>'
+    '<div class="bar-row"><div class="bar-h"><span>'+esc(label)+'</span><b>'+n+'</b></div>'
     +'<div class="bar"><i style="width:'+Math.round(n/max*100)+'%"></i></div></div>').join('')
     :'<div class="empty">Semua kondisi sesudah baik.</div>';
 
   const staff={};
   ac.forEach(r=>(r.staff||[]).forEach(s=>{const n=(s.nama||'').trim();if(n)staff[n]=(staff[n]||0)+1}));
   pool.forEach(r=>{const n=(r.tekNama||'').trim();if(n)staff[n]=(staff[n]||0)+1});
+  (mep||[]).forEach(r=>{[r.tekNama,...(r.helperNama||[])].forEach(x=>{const n=String(x||'').trim();if(n)staff[n]=(staff[n]||0)+1})});
   const staffTop=Object.entries(staff).sort((a,b)=>b[1]-a[1]).slice(0,6);
   $('#staffList').innerHTML=staffTop.length?staffTop.map(([name,n])=>
     '<div class="staff-item"><div class="avatar">'+esc(name[0].toUpperCase())+'</div>'
@@ -1120,7 +1154,22 @@ function renderPanels(ac,pool){
 }
 function openDrawer(row){
   const r=row.raw,body=$('#drawerBody');
-  if(row.pool){
+  if(row.kind==='mep'){
+    const follow=mepNeedsFollow(r);
+    body.innerHTML='<h2>'+esc(r.propNama||'Listrik/MEP')+'</h2>'
+      +'<p class="meta">Laporan MEP · '+esc(MEP_TYPE[r.type]||r.type||'')+' · '+esc(fmtTgl(r.tgl))+' · '+esc(mepTek(r)||'—')+'</p>'
+      +'<span class="pill '+(follow?'follow':'done')+'">'+esc(MEP_AKHIR[r.akhir]||(follow?'Tindak lanjut':'Selesai'))+'</span>'
+      +'<h3>Rincian</h3>'
+      +(r.no?'<div class="kv"><span>Nomor laporan</span><b>'+esc(r.no)+'</b></div>':'')
+      +(mepLoc(r)?'<div class="kv"><span>Lokasi / panel</span><b>'+esc(mepLoc(r))+'</b></div>':'')
+      +(r.jenisWO?'<div class="kv"><span>Jenis pekerjaan (WO)</span><b>'+esc(r.jenisWO)+'</b></div>':'')
+      +'<div class="kv"><span>Pekerjaan</span><b>'+esc(mepJobNames(r).join(', ')||'—')+'</b></div>'
+      +'<div class="kv"><span>Foto</span><b>'+mepPhotoCountDash(r)+' foto (di HP teknisi)</b></div>'
+      +(r.material?'<div class="kv"><span>Material</span><b>'+esc(r.material)+'</b></div>':'')
+      +(r.catatan?'<div class="kv"><span>Catatan</span><b>'+esc(r.catatan)+'</b></div>':'')
+      +(follow?'<h3>Temuan</h3><div class="finding">Hasil akhir: <b>'+esc(MEP_AKHIR[r.akhir]||r.akhir)+'</b>. Perlu ditindaklanjuti.</div>'
+              :'<h3>Temuan</h3><div class="okbox">Hasil akhir '+(esc(MEP_AKHIR[r.akhir]||'Normal / Selesai'))+'. Tidak ada tindak lanjut.</div>');
+  }else if(row.pool||row.kind==='pool'){
     const bad=poolKitBad(r);
     body.innerHTML='<h2>'+esc(r.propNama||'Kolam')+'</h2>'
       +'<p class="meta">Laporan Pool · '+esc(fmtTgl(r.tgl))+' · '+esc(r.tekNama||r.pengawas||'—')+'</p>'
@@ -1193,6 +1242,7 @@ $('#prevBtn').addEventListener('click',()=>{if(state.page>1){state.page--;render
 $('#nextBtn').addEventListener('click',()=>{state.page++;renderTable()});
 $('#lgAc').addEventListener('click',e=>{state.lgAc=!state.lgAc;e.currentTarget.classList.toggle('off',!state.lgAc);render()});
 $('#lgPool').addEventListener('click',e=>{state.lgPool=!state.lgPool;e.currentTarget.classList.toggle('off',!state.lgPool);render()});
+$('#lgMep').addEventListener('click',e=>{state.lgMep=!state.lgMep;e.currentTarget.classList.toggle('off',!state.lgMep);render()});
 
 /* ---------- teknisi & chat ---------- */
 function teknisiUsers(){return USERS.filter(u=>u.role!=='admin'&&!u.deleted&&u.role!=='deleted')}
@@ -1220,7 +1270,7 @@ function renderTeknisi(){
       +((+c.unreadAdmin>0)?'<span class="unread">'+c.unreadAdmin+'</span>':'')
       +'</div>';
   }).join('')
-  :'<div class="empty">Belum ada teknisi terdaftar.<br>Teknisi daftar lewat halaman <b>login.html</b> (tab Daftar), lalu muncul di sini.</div>';
+  :'<div class="empty">Belum ada teknisi terdaftar.<br>Buat akun teknisi lewat menu <b>Setting</b> (form Buat User Baru), lalu muncul di sini.</div>';
   $('#tekList').querySelectorAll('[data-tek]').forEach(el=>
     el.addEventListener('click',()=>openChat(el.dataset.tek)));
 }
@@ -1303,7 +1353,8 @@ function authErrMsg(ex,siapa){
 }
 async function createAccount(o){
   const username=normUsername(o.username),email=String(o.email||'').trim().toLowerCase();
-  if(o.role==='admin'&&!String(o.nama||'').trim())throw new Error('Nama admin wajib diisi.');
+  if(!String(o.nama||'').trim())throw new Error('Nama user wajib diisi.');
+  if(o.role==='admin')o.bidang='semua';
   if(!validUsername(username))throw new Error('Username 3-30 karakter: huruf, angka, titik, atau underscore, tanpa spasi.');
   if(await usernameTaken(username,null))throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
   if(USERS.some(u=>String(u.email||'').trim().toLowerCase()===email))throw new Error('Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain.');
@@ -1326,27 +1377,35 @@ async function createAccount(o){
     if(secondary)secondary.delete().catch(()=>{});
   }
 }
-$('#newTekForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const username=normUsername($('#ntUser').value),bidang=($('#ntBidang')||{}).value||'semua';
-  const btn=$('#ntBtn');btn.disabled=true;btn.textContent='Membuat akun…';
-  try{
-    await createAccount({username:username,email:$('#ntEmail').value,pass:$('#ntPass').value,role:'teknisi',bidang:bidang});
-    e.target.reset();
-    toast('Akun teknisi "'+username+'" berhasil dibuat ('+({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]+'). Sampaikan username/Gmail + kata sandi awalnya ke teknisi.');
-  }catch(ex){toast('Gagal membuat akun: '+authErrMsg(ex,'teknisi'))}
-  finally{btn.disabled=false;btn.textContent='Buat Akun Teknisi'}
+/* OJ-SETTING-USER-v1: satu form Buat User Baru di Setting menggantikan
+   form Tambah Teknisi (Teknisi & Chat) + Tambah Admin (Setting lama).
+   Mekanisme sama: instance Firebase kedua + indeks usernames/emails. */
+const _nuLevel=$('#nuLevel'),_nuBidang=$('#nuBidang');
+function syncNuBidang(){
+  const admin=_nuLevel&&_nuLevel.value==='admin';
+  if(_nuBidang){_nuBidang.disabled=!!admin;if(admin)_nuBidang.value='semua'}
+}
+if(_nuLevel)_nuLevel.addEventListener('change',syncNuBidang);
+syncNuBidang();
+const _gotoSettingUser=$('#gotoSettingUser');
+if(_gotoSettingUser)_gotoSettingUser.addEventListener('click',()=>{
+  setView('setting');
+  const f=$('#nuNama');if(f)setTimeout(()=>f.focus(),60);
 });
-$('#newAdminForm').addEventListener('submit',async e=>{
+$('#newUserForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const nama=$('#naNama').value.trim(),username=normUsername($('#naUser').value);
-  const btn=$('#naBtn');btn.disabled=true;btn.textContent='Membuat akun…';
+  const nama=$('#nuNama').value.trim(),username=normUsername($('#nuUser').value);
+  const role=$('#nuLevel').value==='admin'?'admin':'teknisi';
+  const bidang=role==='admin'?'semua':($('#nuBidang')||{}).value||'semua';
+  const btn=$('#nuBtn');btn.disabled=true;btn.textContent='Membuat akun…';
   try{
-    await createAccount({nama:nama,username:username,email:$('#naEmail').value,pass:$('#naPass').value,role:'admin',bidang:'semua'});
-    e.target.reset();
-    toast('Akun admin "'+nama+'" (@'+username+') berhasil dibuat, level Admin bidang Semua. Sampaikan username/Gmail + kata sandi awalnya, lalu minta ganti kata sandi setelah masuk.');
-  }catch(ex){toast('Gagal membuat akun admin: '+authErrMsg(ex,'admin baru'))}
-  finally{btn.disabled=false;btn.textContent='Buat Akun Admin'}
+    await createAccount({nama:nama,username:username,email:$('#nuEmail').value,pass:$('#nuPass').value,role:role,bidang:bidang});
+    e.target.reset();syncNuBidang();
+    toast('Akun '+(role==='admin'?'admin':'teknisi')+' "'+nama+'" (@'+username+') berhasil dibuat, bidang '
+      +({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]
+      +'. Sampaikan username/Gmail + kata sandi awalnya'+(role==='admin'?', lalu minta ganti kata sandi setelah masuk.':'.'));
+  }catch(ex){toast('Gagal membuat akun: '+authErrMsg(ex,role==='admin'?'admin baru':'teknisi'))}
+  finally{btn.disabled=false;btn.textContent='Buat Akun User'}
 });
 
 /* ===== Format rekap disamakan dengan aplikasi teknisi (buildXlsx & buildMonthPdf
@@ -1974,19 +2033,6 @@ $('#dlPdf').addEventListener('click',async()=>{
 });
 
 /* ---------- setting ---------- */
-$('#saveSettings').addEventListener('click',async()=>{
-  const target=Math.max(1,parseInt($('#setTarget').value,10)||60);
-  const cycle=Math.min(24,Math.max(1,parseInt($('#setCycle').value,10)||3));
-  const btn=$('#saveSettings');btn.disabled=true;
-  try{
-    await db.collection('settings').doc('app').set(
-      {targetBulanan:target,cycleBulan:cycle,updatedAt:Date.now()},{merge:true});
-    SETTINGS={targetBulanan:target,cycleBulan:cycle};
-    render();
-    toast('Pengaturan tersimpan.');
-  }catch(ex){toast('Gagal menyimpan: '+(ex.message||ex))}
-  finally{btn.disabled=false}
-});
 $('#saveUsername').addEventListener('click',async()=>{
   const btn=$('#saveUsername');btn.disabled=true;
   try{
@@ -2283,6 +2329,7 @@ tbody tr.clickable:hover{background:rgba(255,255,255,.06)}
 .pill.follow,.pill.pool{background:rgba(245,166,35,.2);color:#FCD34D}
 .pill.ac,.pill.admin{background:rgba(124,92,241,.26);color:#C4B5FD}
 .pill.teknisi{background:rgba(62,139,253,.22);color:#93C5FD}
+.pill.mep{background:rgba(62,139,253,.22);color:#93C5FD}
 .pill.late{background:rgba(240,86,79,.22);color:#FCA5A5}
 .tek-item:hover{background:rgba(255,255,255,.08)}
 .tek-item.sel{background:rgba(124,92,241,.2);border-color:rgba(157,123,255,.5)}
