@@ -491,10 +491,10 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
     <div id="view-teknisi" class="hidden">
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Daftarkan Akun Teknisi Baru</h2>
-          <p class="card-sub">Akun teknisi hanya bisa dibuat oleh admin. Pilih bidang kerjanya: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya melihat laporan Pool, Teknisi Listrik/MEP hanya melihat laporan Listrik/MEP, Semua melihat ketiganya. Setelah dibuat, teknisi masuk lewat halaman login pakai Gmail + kata sandi ini.</p></div></div>
+          <p class="card-sub">Akun teknisi hanya bisa dibuat oleh admin. Pilih bidang kerjanya: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya melihat laporan Pool, Teknisi Listrik/MEP hanya melihat laporan Listrik/MEP, Semua melihat ketiganya. Setelah dibuat, teknisi masuk lewat halaman login pakai username atau Gmail + kata sandi ini. Username huruf kecil, boleh huruf/angka/titik/underscore, tanpa spasi.</p></div></div>
         <form id="newTekForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
           <div class="field" style="margin:0"><label for="ntUser">Username</label>
-            <input id="ntUser" type="text" required minlength="3" placeholder="mis. azis07" style="max-width:none"></div>
+            <input id="ntUser" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false" placeholder="mis. azis07" style="max-width:none"></div>
           <div class="field" style="margin:0"><label for="ntEmail">Gmail teknisi</label>
             <input id="ntEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
           <div class="field" style="margin:0"><label for="ntPass">Kata sandi awal</label>
@@ -604,7 +604,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
         <div class="card">
           <div class="card-head"><div><h2>Akun Saya</h2><p class="card-sub" id="myAccountInfo">—</p></div></div>
           <div class="field"><label for="myUsername">Username</label>
-            <input id="myUsername" type="text" minlength="3"></div>
+            <input id="myUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false"></div>
           <button class="btn soft" id="saveUsername" type="button">Simpan Username</button>
           <div class="field" style="margin-top:24px"><label>Kata sandi</label>
             <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
@@ -613,10 +613,10 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       </div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Kelola User &amp; Level</h2>
-          <p class="card-sub">Di sini admin bisa menaikkan/menurunkan level dan mengatur bidang kerja teknisi (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
+          <p class="card-sub">Di sini admin bisa menaikkan/menurunkan level, mengatur bidang kerja, dan mengatur username teknisi (dipakai login selain email) (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
         <div style="overflow-x:auto">
         <table id="userTable">
-          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th></tr></thead>
+          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th><th>Ubah Username</th></tr></thead>
           <tbody></tbody>
         </table>
         </div>
@@ -708,6 +708,45 @@ try{if(window.supabase&&window.supabase.createClient)
   sb=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey)}catch(e){sb=null}
 
 let ME=null,MY_PROFILE=null;
+/* OJ-LOGIN-USERNAME-v1 — username unik lowercase untuk login email/username.
+   Indeks usernames/{username} hanya berisi email+uid. */
+const normUsername=v=>String(v||'').trim().toLowerCase();
+const validUsername=v=>/^[a-z0-9._]{3,30}$/.test(normUsername(v));
+async function usernameTaken(uname,exceptUid){
+  const idx=await db.collection('usernames').doc(uname).get().catch(()=>null);
+  if(idx&&idx.exists&&idx.data()&&idx.data().uid&&idx.data().uid!==exceptUid)return true;
+  for(const field of ['usernameLower','username']){
+    const snap=await db.collection('users').where(field,'==',uname).limit(2).get().catch(()=>null);
+    if(snap){let taken=false;snap.forEach(d=>{if(d.id!==exceptUid)taken=true});if(taken)return true}
+  }
+  return false;
+}
+async function setUsernameFor(uid,rawName,email,oldName){
+  const uname=normUsername(rawName);
+  if(!validUsername(uname))throw new Error('Username 3-30 karakter: huruf, angka, titik, atau underscore, tanpa spasi.');
+  if(await usernameTaken(uname,uid))throw new Error('Username "'+uname+'" sudah dipakai. Pilih username lain.');
+  const batch=db.batch();
+  const old=normUsername(oldName);
+  if(old&&old!==uname)batch.delete(db.collection('usernames').doc(old));
+  batch.set(db.collection('usernames').doc(uname),{username:uname,email:email||'',uid:uid,updatedAt:Date.now()});
+  batch.set(db.collection('users').doc(uid),{username:uname,usernameLower:uname},{merge:true});
+  await batch.commit();
+  return uname;
+}
+const _backfilledUsernames=new Set();
+async function backfillUsernameIndex(users){
+  for(const u of users||[]){
+    const uname=normUsername(u.username);
+    if(!u.uid||!validUsername(uname)||_backfilledUsernames.has(u.uid+':'+uname))continue;
+    _backfilledUsernames.add(u.uid+':'+uname);
+    try{
+      const ref=db.collection('usernames').doc(uname);
+      const idx=await ref.get();
+      if(!idx.exists)await ref.set({username:uname,email:u.email||'',uid:u.uid,updatedAt:Date.now()});
+      if(u.usernameLower!==uname)await db.collection('users').doc(u.uid).set({usernameLower:uname},{merge:true}).catch(()=>{});
+    }catch(e){}
+  }
+}
 let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
 let SETTINGS={targetBulanan:60,cycleBulan:3};
 let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false};
@@ -808,6 +847,7 @@ async function loadData(){
 function listenUsersPresenceChats(){
   db.collection('users').onSnapshot(snap=>{
     USERS=[];snap.forEach(d=>USERS.push({uid:d.id,...d.data()}));
+    backfillUsernameIndex(USERS);
     renderTeknisi();renderUserTable();
   },()=>{});
   db.collection('presence').onSnapshot(snap=>{
@@ -1214,21 +1254,24 @@ $('#chatText').addEventListener('keydown',e=>{
    Pakai instance Firebase kedua supaya sesi admin tidak tertimpa akun baru. */
 $('#newTekForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const username=$('#ntUser').value.trim(),email=$('#ntEmail').value.trim(),pass=$('#ntPass').value,bidang=($('#ntBidang')||{}).value||'semua';
+  const username=normUsername($('#ntUser').value),email=$('#ntEmail').value.trim().toLowerCase(),pass=$('#ntPass').value,bidang=($('#ntBidang')||{}).value||'semua';
   const btn=$('#ntBtn');btn.disabled=true;btn.textContent='Membuat akun…';
   let secondary=null;
   try{
-    const dup=await db.collection('users').where('username','==',username).limit(1).get();
-    if(!dup.empty)throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
+    if(!validUsername(username))throw new Error('Username 3-30 karakter: huruf, angka, titik, atau underscore, tanpa spasi.');
+    if(await usernameTaken(username,null))throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
     secondary=firebase.initializeApp(FIREBASE_CONFIG,'pendaftaran-'+Date.now());
     const cred=await secondary.auth().createUserWithEmailAndPassword(email,pass);
     await cred.user.updateProfile({displayName:username}).catch(()=>{});
-    await db.collection('users').doc(cred.user.uid).set({
-      username:username,email:email,role:'teknisi',bidang:bidang,createdAt:Date.now(),
+    const batch=db.batch();
+    batch.set(db.collection('users').doc(cred.user.uid),{
+      username:username,usernameLower:username,email:email,role:'teknisi',bidang:bidang,createdAt:Date.now(),
       createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'});
+    batch.set(db.collection('usernames').doc(username),{username:username,email:email,uid:cred.user.uid,updatedAt:Date.now()});
+    await batch.commit();
     await secondary.auth().signOut().catch(()=>{});
     e.target.reset();
-    toast('Akun teknisi "'+username+'" berhasil dibuat ('+({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]+'). Sampaikan Gmail + kata sandi awalnya ke teknisi.');
+    toast('Akun teknisi "'+username+'" berhasil dibuat ('+({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]+'). Sampaikan username/Gmail + kata sandi awalnya ke teknisi.');
   }catch(ex){
     const msg={
       'auth/email-already-in-use':'Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain, atau teknisi tinggal masuk / reset kata sandi.',
@@ -1882,15 +1925,14 @@ $('#saveSettings').addEventListener('click',async()=>{
   finally{btn.disabled=false}
 });
 $('#saveUsername').addEventListener('click',async()=>{
-  const name=$('#myUsername').value.trim();
-  if(name.length<3){toast('Username minimal 3 karakter.');return}
   const btn=$('#saveUsername');btn.disabled=true;
   try{
-    await db.collection('users').doc(ME.uid).set({username:name},{merge:true});
+    const name=await setUsernameFor(ME.uid,$('#myUsername').value,ME.email,(MY_PROFILE&&MY_PROFILE.username)||'');
     await ME.updateProfile({displayName:name}).catch(()=>{});
-    if(MY_PROFILE)MY_PROFILE.username=name;
+    if(MY_PROFILE){MY_PROFILE.username=name;MY_PROFILE.usernameLower=name}
+    $('#myUsername').value=name;
     $('#userName').textContent=name;
-    toast('Username tersimpan.');
+    toast('Username tersimpan. Sekarang bisa login pakai username "'+name+'" atau email.');
   }catch(ex){toast('Gagal menyimpan username: '+(ex.message||ex))}
   finally{btn.disabled=false}
 });
@@ -1927,7 +1969,10 @@ function renderUserTable(){
         +'<option value="pool"'+(userBidang(u)==='pool'?' selected':'')+'>Teknisi Pool</option>'
         +'<option value="listrik"'+(userBidang(u)==='listrik'?' selected':'')+'>Teknisi Listrik/MEP</option>'
         +'<option value="semua"'+(userBidang(u)==='semua'?' selected':'')+'>Semua</option></select>')
-      +'</td></tr>';
+      +'</td>'
+      +'<td data-l="Ubah Username"><div style="display:flex;gap:6px;min-width:190px">'
+      +'<input class="search" data-uname-input="'+esc(u.uid)+'" value="'+esc(u.username||'')+'" placeholder="username" autocapitalize="none" spellcheck="false" style="min-height:38px;padding:6px 10px" aria-label="Username '+esc(name)+'">'
+      +'<button class="btn soft" type="button" data-uname-save="'+esc(u.uid)+'" style="min-height:38px;padding:6px 12px">Simpan</button></div></td></tr>';
   }).join('')
   :'<tr><td colspan="7"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
   tb.querySelectorAll('[data-role]').forEach(sel=>sel.addEventListener('change',async()=>{
@@ -1947,6 +1992,18 @@ function renderUserTable(){
       toast('Bidang kerja user diubah jadi '+BIDANG_LABEL[bidang]+'.');
     }catch(ex){toast('Gagal mengubah bidang kerja: '+(ex.message||ex))}
     finally{sel.disabled=false}
+  }));
+  tb.querySelectorAll('[data-uname-save]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const uid=btn.dataset.unameSave;
+    const input=tb.querySelector('[data-uname-input="'+uid+'"]');
+    const target=USERS.find(x=>x.uid===uid)||{};
+    btn.disabled=true;
+    try{
+      const name=await setUsernameFor(uid,input?input.value:'',target.email||'',target.username||'');
+      if(ME&&uid===ME.uid){if(MY_PROFILE)MY_PROFILE.username=name;$('#myUsername').value=name;$('#userName').textContent=name}
+      toast('Username diubah jadi "'+name+'". User itu sekarang bisa login pakai username atau email.');
+    }catch(ex){toast('Gagal mengubah username: '+(ex.message||ex))}
+    finally{btn.disabled=false}
   }));
 }
 const RULES_TEXT=[
@@ -1968,6 +2025,14 @@ const RULES_TEXT=[
 "                        && request.resource.data.role == resource.data.role",
 "                        && request.resource.data.get('bidang', 'semua') == resource.data.get('bidang', 'semua'));",
 "      allow delete: if isAdmin();",
+"    }",
+"    match /usernames/{username} {",
+"      allow get: if true;",
+"      allow list: if false;",
+"      allow create, update: if isAdmin()",
+"                    || (signedIn() && request.resource.data.uid == request.auth.uid);",
+"      allow delete: if isAdmin()",
+"                    || (signedIn() && resource.data.uid == request.auth.uid);",
 "    }",
 "    match /presence/{uid} {",
 "      allow read: if signedIn();",

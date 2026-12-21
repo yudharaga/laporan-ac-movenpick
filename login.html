@@ -125,8 +125,8 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
     <div id="authBox" class="hidden">
 
       <form id="loginForm">
-        <label for="liEmail">Gmail / Email</label>
-        <input id="liEmail" type="email" autocomplete="username" required placeholder="nama@gmail.com">
+        <label for="liEmail">Email atau Username</label>
+        <input id="liEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="nama@gmail.com atau username">
         <label for="liPass">Kata sandi</label>
         <input id="liPass" type="password" autocomplete="current-password" required placeholder="••••••••">
         <button class="btn" id="liBtn" type="submit">Masuk</button>
@@ -137,7 +137,7 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
         <label for="fpId">Username atau Gmail</label>
         <input id="fpId" type="text" autocomplete="username" required placeholder="username atau nama@gmail.com">
         <button class="btn" id="fpBtn" type="submit">Kirim Link Reset Kata Sandi</button>
-        <p class="note">Kalau username/Gmail benar, link reset otomatis dikirim ke Gmail akun itu. Buka linknya untuk membuat kata sandi baru.</p>
+        <p class="note">Kalau email/username terdaftar, link reset langsung dikirim ke email akun itu. Kalau tidak terdaftar, muncul notif email tidak terdaftar. Buka linknya untuk membuat kata sandi baru.</p>
         <div class="linkrow"><a id="backLogin">← Kembali masuk</a></div>
       </form>
 
@@ -161,6 +161,39 @@ let routing=false;
 function showErr(t){const e=$('#errBox');e.textContent=t;e.style.display='block';$('#okBox').style.display='none'}
 function showOk(t){const e=$('#okBox');e.textContent=t;e.style.display='block';$('#errBox').style.display='none'}
 function clearMsg(){$('#errBox').style.display='none';$('#okBox').style.display='none'}
+/* OJ-LOGIN-USERNAME-v1 — masuk pakai email ATAU username.
+   Username dicari di koleksi usernames/{username} yang hanya berisi email+uid,
+   supaya halaman login tidak perlu membaca koleksi users. */
+const normUsername=v=>String(v||'').trim().toLowerCase();
+async function emailForUsername(raw){
+  const uname=normUsername(raw);
+  if(!uname)return '';
+  try{
+    const idx=await db.collection('usernames').doc(uname).get();
+    if(idx.exists&&idx.data()&&idx.data().email)return idx.data().email;
+  }catch(e){ if(e&&e.code==='permission-denied')throw e; }
+  /* Cadangan user lama yang belum terindeks: usernameLower, lalu username persis. */
+  for(const field of ['usernameLower','username']){
+    try{
+      const snap=await db.collection('users').where(field,'==',field==='username'?String(raw).trim():uname).limit(1).get();
+      if(!snap.empty){let found=null;snap.forEach(d=>found=d.data());if(found&&found.email)return found.email}
+    }catch(e){}
+  }
+  return '';
+}
+
+/* Cek email terdaftar di data user aplikasi (Firebase Auth sendiri tidak
+   memberi tahu email terdaftar atau tidak — anti-enumeration). */
+async function registeredEmail(raw){
+  const id=String(raw||'').trim();
+  if(!id.includes('@'))return emailForUsername(id);
+  const email=id.toLowerCase();
+  try{
+    const snap=await db.collection('users').where('email','==',email).limit(1).get();
+    if(!snap.empty)return email;
+  }catch(e){}
+  return '';
+}
 
 /* Tentukan level user; akun lama (sebelum ada level) yang pertama masuk
    saat belum ada admin sama sekali otomatis jadi admin. */
@@ -177,7 +210,8 @@ async function resolveRole(user){
       if(admins.empty)role='admin';
     }catch(e){}
   }
-  await ref.set({username:(data&&data.username)||user.displayName||(user.email||'').split('@')[0],
+  const uname=(data&&data.username)||user.displayName||(user.email||'').split('@')[0];
+  await ref.set({username:uname,usernameLower:normUsername(uname),
     email:user.email||'',role:role,createdAt:(data&&data.createdAt)||Date.now()},{merge:true}).catch(()=>{});
   return role;
 }
@@ -239,12 +273,12 @@ $('#forgotLink').addEventListener('click',()=>{setTab('forgot');$('#fpId').value
 $('#backLogin').addEventListener('click',()=>setTab('login'));
 
 const ERR_ID={
-  'auth/invalid-credential':'Email atau kata sandi salah.',
-  'auth/user-not-found':'Akun dengan email itu belum terdaftar.',
-  'auth/wrong-password':'Kata sandi salah.',
+  'auth/invalid-credential':'Email/username atau kata sandi salah.',
+  'auth/user-not-found':'Email/username atau kata sandi salah.',
+  'auth/wrong-password':'Email/username atau kata sandi salah.',
   'auth/email-already-in-use':'Email itu sudah terdaftar. Silakan masuk.',
   'auth/weak-password':'Kata sandi terlalu lemah, minimal 6 karakter.',
-  'auth/invalid-email':'Format email tidak valid.',
+  'auth/invalid-email':'Email/username atau kata sandi salah.',
   'auth/too-many-requests':'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
   'auth/network-request-failed':'Koneksi bermasalah. Periksa internet lalu coba lagi.'
 };
@@ -254,8 +288,14 @@ $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();clearMsg();
   const btn=$('#liBtn');btn.disabled=true;btn.textContent='Masuk…';
   try{
+    const id=$('#liEmail').value.trim();
+    let email=id;
+    if(!id.includes('@')){
+      email=await emailForUsername(id);
+      if(!email)throw{code:'auth/invalid-credential'};
+    }
     justAuthenticated=true;
-    await auth.signInWithEmailAndPassword($('#liEmail').value.trim(),$('#liPass').value);
+    await auth.signInWithEmailAndPassword(email,$('#liPass').value);
     /* onAuthStateChanged mengarahkan sesuai level */
   }catch(ex){justAuthenticated=false;showErr(errText(ex));btn.disabled=false;btn.textContent='Masuk'}
 });
@@ -267,20 +307,21 @@ $('#forgotForm').addEventListener('submit',async e=>{
   const id=$('#fpId').value.trim();
   const btn=$('#fpBtn');btn.disabled=true;btn.textContent='Memeriksa…';
   try{
-    let email=id;
-    if(!id.includes('@')){
-      const snap=await db.collection('users').where('username','==',id).limit(1).get();
-      if(snap.empty){showErr('Username "'+id+'" tidak ditemukan. Periksa lagi, atau pakai Gmail akunmu.');return}
-      let found=null;snap.forEach(d=>found=d.data());
-      email=(found&&found.email)||'';
-      if(!email){showErr('Akun "'+id+'" tidak punya Gmail terdaftar. Hubungi admin.');return}
+    if(id.includes('@')&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)){
+      showErr('Format email tidak valid. Periksa lagi emailnya.');return;
     }
+    const email=await registeredEmail(id);
+    if(!email){showErr('Email tidak terdaftar.');return}
     await auth.sendPasswordResetEmail(email,{
       url:location.origin+location.pathname.replace(/login\.html$/,'reset-password.html'),
       handleCodeInApp:false
     });
-    showOk('Link reset kata sandi sudah dikirim ke '+email+'. Buka linknya, lalu buat kata sandi baru (diketik 2 kali). Periksa juga folder Spam.');
-  }catch(ex){showErr(errText(ex))}
+    showOk('Link reset password terkirim ke email '+email+'. Buka linknya, lalu buat kata sandi baru (diketik 2 kali). Periksa juga folder Spam.');
+  }catch(ex){
+    if(ex.code==='auth/user-not-found')showErr('Email tidak terdaftar.');
+    else if(ex.code==='auth/invalid-email')showErr('Format email tidak valid. Periksa lagi emailnya.');
+    else showErr(errText(ex));
+  }
   finally{btn.disabled=false;btn.textContent='Kirim Link Reset Kata Sandi'}
 });
 </script>
