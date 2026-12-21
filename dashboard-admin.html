@@ -613,7 +613,25 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       </div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Kelola User &amp; Level</h2>
-          <p class="card-sub">Di sini admin bisa menaikkan/menurunkan level, mengatur bidang kerja, dan mengatur username teknisi (dipakai login selain email) (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
+          <p class="card-sub">Di sini admin bisa menambah admin baru, menaikkan/menurunkan level, mengatur bidang kerja, dan mengatur username teknisi (dipakai login selain email) (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
+        <!-- OJ-TAMBAH-ADMIN-v1: tambah admin baru dari Setting -->
+        <h3 style="margin:4px 0 6px">Tambah Admin Baru</h3>
+        <p class="card-sub" style="margin-bottom:12px">Admin baru langsung bisa masuk lewat halaman login pakai username atau Gmail + kata sandi awal ini, level Admin, bidang Semua. Sesi admin yang sedang login tidak ikut terganti. Untuk menaikkan teknisi yang sudah ada jadi admin, ubah saja kolom Ubah Level di tabel bawah.</p>
+        <form id="newAdminForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin-bottom:20px">
+          <div class="field" style="margin:0"><label for="naNama">Nama</label>
+            <input id="naNama" type="text" required maxlength="60" placeholder="mis. Budi Santoso" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="naUser">Username</label>
+            <input id="naUser" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false" placeholder="mis. budi07" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="naEmail">Gmail admin</label>
+            <input id="naEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="naPass">Kata sandi awal</label>
+            <input id="naPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="naLevel">Level</label>
+            <select id="naLevel" class="select" style="max-width:none;width:100%" disabled><option value="admin" selected>Admin</option></select></div>
+          <div class="field" style="margin:0"><label for="naBidang">Bidang kerja</label>
+            <select id="naBidang" class="select" style="max-width:none;width:100%" disabled><option value="semua" selected>Semua</option></select></div>
+          <button class="btn" id="naBtn" type="submit">Buat Akun Admin</button>
+        </form>
         <div style="overflow-x:auto">
         <table id="userTable">
           <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th><th>Ubah Username</th></tr></thead>
@@ -1264,41 +1282,65 @@ $('#chatText').addEventListener('keydown',e=>{
 });
 
 
-/* ---------- admin mendaftarkan akun teknisi ----------
-   Pakai instance Firebase kedua supaya sesi admin tidak tertimpa akun baru. */
-$('#newTekForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const username=normUsername($('#ntUser').value),email=$('#ntEmail').value.trim().toLowerCase(),pass=$('#ntPass').value,bidang=($('#ntBidang')||{}).value||'semua';
-  const btn=$('#ntBtn');btn.disabled=true;btn.textContent='Membuat akun…';
+/* ---------- admin mendaftarkan akun teknisi / admin baru ----------
+   OJ-TAMBAH-ADMIN-v1: pakai instance Firebase kedua supaya sesi admin
+   yang sedang login tidak tertimpa akun baru. Dokumen users + indeks
+   usernames/emails ditulis dari sesi admin utama (rules: isAdmin boleh). */
+function authErrMsg(ex,siapa){
+  return {
+    'auth/email-already-in-use':'Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain, atau '+siapa+' tinggal masuk / reset kata sandi.',
+    'auth/weak-password':'Kata sandi terlalu lemah, minimal 6 karakter.',
+    'auth/invalid-email':'Format Gmail tidak valid.',
+    'auth/network-request-failed':'Koneksi bermasalah. Periksa internet lalu coba lagi.',
+    'auth/too-many-requests':'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.'
+  }[ex&&ex.code]||(ex&&ex.message)||String(ex);
+}
+async function createAccount(o){
+  const username=normUsername(o.username),email=String(o.email||'').trim().toLowerCase();
+  if(o.role==='admin'&&!String(o.nama||'').trim())throw new Error('Nama admin wajib diisi.');
+  if(!validUsername(username))throw new Error('Username 3-30 karakter: huruf, angka, titik, atau underscore, tanpa spasi.');
+  if(await usernameTaken(username,null))throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
+  if(USERS.some(u=>String(u.email||'').trim().toLowerCase()===email))throw new Error('Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain.');
   let secondary=null;
   try{
-    if(!validUsername(username))throw new Error('Username 3-30 karakter: huruf, angka, titik, atau underscore, tanpa spasi.');
-    if(await usernameTaken(username,null))throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
     secondary=firebase.initializeApp(FIREBASE_CONFIG,'pendaftaran-'+Date.now());
-    const cred=await secondary.auth().createUserWithEmailAndPassword(email,pass);
-    await cred.user.updateProfile({displayName:username}).catch(()=>{});
+    const cred=await secondary.auth().createUserWithEmailAndPassword(email,o.pass);
+    await cred.user.updateProfile({displayName:String(o.nama||'').trim()||username}).catch(()=>{});
     const batch=db.batch();
-    batch.set(db.collection('users').doc(cred.user.uid),{
-      username:username,usernameLower:username,email:email,role:'teknisi',bidang:bidang,createdAt:Date.now(),
-      createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'});
+    const doc={username:username,usernameLower:username,email:email,role:o.role,bidang:o.bidang,createdAt:Date.now(),
+      createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'};
+    if(String(o.nama||'').trim())doc.nama=String(o.nama).trim();
+    batch.set(db.collection('users').doc(cred.user.uid),doc);
     batch.set(db.collection('usernames').doc(username),{username:username,email:email,uid:cred.user.uid,updatedAt:Date.now()});
     batch.set(db.collection('emails').doc(email),{uid:cred.user.uid,updatedAt:Date.now()});
     await batch.commit();
     await secondary.auth().signOut().catch(()=>{});
-    e.target.reset();
-    toast('Akun teknisi "'+username+'" berhasil dibuat ('+({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]+'). Sampaikan username/Gmail + kata sandi awalnya ke teknisi.');
-  }catch(ex){
-    const msg={
-      'auth/email-already-in-use':'Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain, atau teknisi tinggal masuk / reset kata sandi.',
-      'auth/weak-password':'Kata sandi terlalu lemah, minimal 6 karakter.',
-      'auth/invalid-email':'Format Gmail tidak valid.',
-      'auth/network-request-failed':'Koneksi bermasalah. Periksa internet lalu coba lagi.'
-    }[ex.code]||ex.message||String(ex);
-    toast('Gagal membuat akun: '+msg);
+    return cred.user.uid;
   }finally{
     if(secondary)secondary.delete().catch(()=>{});
-    btn.disabled=false;btn.textContent='Buat Akun Teknisi';
   }
+}
+$('#newTekForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const username=normUsername($('#ntUser').value),bidang=($('#ntBidang')||{}).value||'semua';
+  const btn=$('#ntBtn');btn.disabled=true;btn.textContent='Membuat akun…';
+  try{
+    await createAccount({username:username,email:$('#ntEmail').value,pass:$('#ntPass').value,role:'teknisi',bidang:bidang});
+    e.target.reset();
+    toast('Akun teknisi "'+username+'" berhasil dibuat ('+({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]+'). Sampaikan username/Gmail + kata sandi awalnya ke teknisi.');
+  }catch(ex){toast('Gagal membuat akun: '+authErrMsg(ex,'teknisi'))}
+  finally{btn.disabled=false;btn.textContent='Buat Akun Teknisi'}
+});
+$('#newAdminForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const nama=$('#naNama').value.trim(),username=normUsername($('#naUser').value);
+  const btn=$('#naBtn');btn.disabled=true;btn.textContent='Membuat akun…';
+  try{
+    await createAccount({nama:nama,username:username,email:$('#naEmail').value,pass:$('#naPass').value,role:'admin',bidang:'semua'});
+    e.target.reset();
+    toast('Akun admin "'+nama+'" (@'+username+') berhasil dibuat, level Admin bidang Semua. Sampaikan username/Gmail + kata sandi awalnya, lalu minta ganti kata sandi setelah masuk.');
+  }catch(ex){toast('Gagal membuat akun admin: '+authErrMsg(ex,'admin baru'))}
+  finally{btn.disabled=false;btn.textContent='Buat Akun Admin'}
 });
 
 /* ===== Format rekap disamakan dengan aplikasi teknisi (buildXlsx & buildMonthPdf
@@ -1968,7 +2010,7 @@ function renderUserTable(){
     const name=u.username||(u.email||'').split('@')[0]||'—';
     const on=isOnline(u.uid),p=PRESENCE[u.uid]||{};
     const self=ME&&u.uid===ME.uid;
-    return '<tr><td data-l="Username"><b>'+esc(name)+'</b>'+(self?' (saya)':'')+'</td>'
+    return '<tr><td data-l="Username"><b>'+esc(name)+'</b>'+(self?' (saya)':'')+((u.nama&&u.nama!==name)?'<br><span style="color:var(--muted);font-size:.85em">'+esc(u.nama)+'</span>':'')+'</td>'
       +'<td data-l="Email">'+esc(u.email||'—')+'</td>'
       +'<td data-l="Level"><span class="pill '+(u.role==='admin'?'admin':'teknisi')+'">'+(u.role==='admin'?'Admin':'Teknisi')+'</span></td>'
       +'<td data-l="Bidang Kerja"><span class="pill teknisi">'+(u.role==='admin'?'Semua (Admin)':BIDANG_LABEL[userBidang(u)])+'</span></td>'
@@ -1992,11 +2034,18 @@ function renderUserTable(){
   :'<tr><td colspan="7"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
   tb.querySelectorAll('[data-role]').forEach(sel=>sel.addEventListener('change',async()=>{
     const uid=sel.dataset.role,role=sel.value;
+    const target=USERS.find(x=>x.uid===uid)||{};
+    const revert=()=>{sel.value=target.role==='admin'?'admin':'teknisi'};
+    if(role!=='admin'&&target.role==='admin'){
+      if(ME&&uid===ME.uid){revert();toast('Akun sendiri tidak bisa diturunkan levelnya.');return}
+      if(USERS.filter(x=>x.role==='admin').length<=1){revert();toast('Ini admin terakhir — levelnya tidak bisa diturunkan. Tambah admin lain dulu.');return}
+    }
     sel.disabled=true;
     try{
-      await db.collection('users').doc(uid).set({role:role},{merge:true});
-      toast('Level user diubah jadi '+(role==='admin'?'Admin':'Teknisi')+'.');
-    }catch(ex){toast('Gagal mengubah level: '+(ex.message||ex))}
+      const patch={role:role};if(role==='admin')patch.bidang='semua';
+      await db.collection('users').doc(uid).set(patch,{merge:true});
+      toast('Level user diubah jadi '+(role==='admin'?'Admin (bidang Semua)':'Teknisi')+'.');
+    }catch(ex){revert();toast('Gagal mengubah level: '+(ex.message||ex))}
     finally{sel.disabled=false}
   }));
   tb.querySelectorAll('[data-bidang]').forEach(sel=>sel.addEventListener('change',async()=>{
