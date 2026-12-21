@@ -3951,5 +3951,35 @@ body.oj-sb-noanim .oj-side-rail,body.oj-sb-noanim .oj-side-toggle,body.oj-sb-noa
   setTimeout(fallback,8000);
 })();
 </script>
+
+<script>
+/* OJ-HAPUS-USER-v1 — user yang dihapus admin tidak boleh nyangkut masuk
+   lewat halaman teknisi: pantau dokumen users sendiri, kalau ditandai
+   deleted langsung sign-out dan kembali ke login dengan pesan jelas. */
+(function(){
+  var tries=0,unsub=null;
+  var iv=setInterval(function(){
+    tries++;
+    if(window.firebase&&firebase.apps&&firebase.apps.length){
+      clearInterval(iv);
+      try{
+        firebase.auth().onAuthStateChanged(function(user){
+          if(unsub){unsub();unsub=null}
+          if(!user)return;
+          unsub=firebase.firestore().collection('users').doc(user.uid).onSnapshot(function(snap){
+            var d=snap.exists?snap.data():null;
+            if(d&&(d.deleted||d.role==='deleted')){
+              try{sessionStorage.setItem('ojDeletedMsg','1')}catch(e){}
+              firebase.auth().signOut().catch(function(){}).then(function(){
+                location.replace('login.html');
+              });
+            }
+          },function(){});
+        });
+      }catch(e){}
+    }else if(tries>60)clearInterval(iv);
+  },100);
+})();
+</script>
 </body>
 </html>

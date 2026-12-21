@@ -883,6 +883,11 @@ function openDb(name){return new Promise(res=>{const r=indexedDB.open(name);r.on
         if(!u)return;
         db.collection('users').doc(u.uid).get().then(function(d){
           var data=d.exists?d.data():null;
+          if(data&&(data.deleted||data.role==='deleted')){
+            try{sessionStorage.setItem('ojDeletedMsg','1')}catch(e){}
+            firebase.auth().signOut().catch(function(){}).then(function(){location.replace('login.html')});
+            return;
+          }
           if(data&&data.role!=='admin'&&(data.bidang==='ac'||data.bidang==='pool')){
             if(window.top===window.self){location.replace('teknisi.html')}
             else{document.body.innerHTML='<p style="font-family:sans-serif;padding:24px">Halaman Listrik/MEP tidak tersedia untuk bidang kerja ini.</p>'}

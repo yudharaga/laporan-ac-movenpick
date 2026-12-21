@@ -613,7 +613,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       </div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Kelola User &amp; Level</h2>
-          <p class="card-sub">Di sini admin bisa menambah admin baru, menaikkan/menurunkan level, mengatur bidang kerja, dan mengatur username teknisi (dipakai login selain email) (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
+          <p class="card-sub">Di sini admin bisa menambah admin baru, menaikkan/menurunkan level, mengatur bidang kerja, dan mengatur username teknisi (dipakai login selain email), dan menghapus user (akses dicabut, tidak bisa login lagi) (Maintenance AC / Teknisi Pool / Teknisi Listrik/MEP / Semua). Teknisi lama yang belum diatur bidangnya dianggap Semua. Admin selalu melihat semua bidang.</p></div></div>
         <!-- OJ-TAMBAH-ADMIN-v1: tambah admin baru dari Setting -->
         <h3 style="margin:4px 0 6px">Tambah Admin Baru</h3>
         <p class="card-sub" style="margin-bottom:12px">Admin baru langsung bisa masuk lewat halaman login pakai username atau Gmail + kata sandi awal ini, level Admin, bidang Semua. Sesi admin yang sedang login tidak ikut terganti. Untuk menaikkan teknisi yang sudah ada jadi admin, ubah saja kolom Ubah Level di tabel bawah.</p>
@@ -634,7 +634,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
         </form>
         <div style="overflow-x:auto">
         <table id="userTable">
-          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th><th>Ubah Username</th></tr></thead>
+          <thead><tr><th>Username</th><th>Email</th><th>Level</th><th>Bidang Kerja</th><th>Status</th><th>Ubah Level</th><th>Ubah Bidang</th><th>Ubah Username</th><th>Hapus User</th></tr></thead>
           <tbody></tbody>
         </table>
         </div>
@@ -736,8 +736,8 @@ async function usernameTaken(uname,exceptUid){
   const idx=await db.collection('usernames').doc(uname).get().catch(()=>null);
   if(idx&&idx.exists&&idx.data()&&idx.data().uid&&idx.data().uid!==exceptUid)return true;
   for(const field of ['usernameLower','username']){
-    const snap=await db.collection('users').where(field,'==',uname).limit(2).get().catch(()=>null);
-    if(snap){let taken=false;snap.forEach(d=>{if(d.id!==exceptUid)taken=true});if(taken)return true}
+    const snap=await db.collection('users').where(field,'==',uname).limit(5).get().catch(()=>null);
+    if(snap){let taken=false;snap.forEach(d=>{const x=d.data()||{};if(d.id!==exceptUid&&!x.deleted&&x.role!=='deleted')taken=true});if(taken)return true}
   }
   return false;
 }
@@ -758,7 +758,7 @@ async function setUsernameFor(uid,rawName,email,oldName){
 const _backfilledUsernames=new Set();
 async function backfillUsernameIndex(users){
   for(const u of users||[]){
-    if(!u.uid)continue;
+    if(!u.uid||u.deleted||u.role==='deleted')continue;
     const uname=normUsername(u.username);
     const emailLower=String(u.email||'').trim().toLowerCase();
     const key=u.uid+':'+uname+':'+emailLower;
@@ -789,6 +789,7 @@ async function resolveRole(user){
   const ref=db.collection('users').doc(user.uid);
   const snap=await ref.get().catch(()=>null);
   const data=snap&&snap.exists?snap.data():null;
+  if(data&&(data.deleted||data.role==='deleted'))return 'deleted';
   if(data&&data.role){MY_PROFILE=data;return data.role}
   let role='teknisi';
   if(ADMIN_EMAILS.includes((user.email||'').toLowerCase()))role='admin';
@@ -809,6 +810,11 @@ auth.onAuthStateChanged(async user=>{
   $('#checkingText').textContent='Memeriksa level akun…';
   let role='teknisi';
   try{role=await resolveRole(user)}catch(e){}
+  if(role==='deleted'){
+    try{sessionStorage.setItem('ojDeletedMsg','1')}catch(e){}
+    await auth.signOut().catch(()=>{});
+    location.replace('login.html');return;
+  }
   if(role!=='admin'){
     $('#checkingText').textContent='Akun teknisi — mengarahkan ke dashboard teknisi…';
     location.replace('teknisi.html');
@@ -1190,11 +1196,12 @@ $('#lgAc').addEventListener('click',e=>{state.lgAc=!state.lgAc;e.currentTarget.c
 $('#lgPool').addEventListener('click',e=>{state.lgPool=!state.lgPool;e.currentTarget.classList.toggle('off',!state.lgPool);render()});
 
 /* ---------- teknisi & chat ---------- */
-function teknisiUsers(){return USERS.filter(u=>u.role!=='admin')}
+function teknisiUsers(){return USERS.filter(u=>u.role!=='admin'&&!u.deleted&&u.role!=='deleted')}
 const BIDANG_LABEL={ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'};
 function userBidang(u){if(!u||u.role==='admin')return 'semua';return BIDANG_LABEL[u.bidang]?u.bidang:'semua'}
 function updateChatBadge(){
-  const n=Object.values(CHATS).reduce((s,c)=>s+(+c.unreadAdmin||0),0);
+  const alive=new Set(USERS.filter(u=>!u.deleted&&u.role!=='deleted').map(u=>u.uid));
+  const n=Object.entries(CHATS).reduce((s,[uid,c])=>s+(alive.has(uid)?(+c.unreadAdmin||0):0),0);
   const b=$('#chatBadge');
   b.textContent=n;b.classList.toggle('hidden',n===0);
 }
@@ -2003,7 +2010,7 @@ $('#resetPass').addEventListener('click',async()=>{
 });
 function renderUserTable(){
   const tb=$('#userTable tbody');if(!tb)return;
-  const list=[...USERS].sort((a,b)=>
+  const list=USERS.filter(u=>!u.deleted&&u.role!=='deleted').sort((a,b)=>
     String(a.role||'').localeCompare(String(b.role||''))||
     String(a.username||'').localeCompare(String(b.username||'')));
   tb.innerHTML=list.length?list.map(u=>{
@@ -2029,16 +2036,17 @@ function renderUserTable(){
       +'</td>'
       +'<td data-l="Ubah Username"><div style="display:flex;gap:6px;min-width:190px">'
       +'<input class="search" data-uname-input="'+esc(u.uid)+'" value="'+esc(u.username||'')+'" placeholder="username" autocapitalize="none" spellcheck="false" style="min-height:38px;padding:6px 10px" aria-label="Username '+esc(name)+'">'
-      +'<button class="btn soft" type="button" data-uname-save="'+esc(u.uid)+'" style="min-height:38px;padding:6px 12px">Simpan</button></div></td></tr>';
+      +'<button class="btn soft" type="button" data-uname-save="'+esc(u.uid)+'" style="min-height:38px;padding:6px 12px">Simpan</button></div></td>'
+      +'<td data-l="Hapus User">'+deleteUserCell(u,self)+'</td></tr>';
   }).join('')
-  :'<tr><td colspan="7"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
+  :'<tr><td colspan="9"><div class="empty">Belum ada user terdaftar.</div></td></tr>';
   tb.querySelectorAll('[data-role]').forEach(sel=>sel.addEventListener('change',async()=>{
     const uid=sel.dataset.role,role=sel.value;
     const target=USERS.find(x=>x.uid===uid)||{};
     const revert=()=>{sel.value=target.role==='admin'?'admin':'teknisi'};
     if(role!=='admin'&&target.role==='admin'){
       if(ME&&uid===ME.uid){revert();toast('Akun sendiri tidak bisa diturunkan levelnya.');return}
-      if(USERS.filter(x=>x.role==='admin').length<=1){revert();toast('Ini admin terakhir — levelnya tidak bisa diturunkan. Tambah admin lain dulu.');return}
+      if(USERS.filter(x=>x.role==='admin'&&!x.deleted).length<=1){revert();toast('Ini admin terakhir — levelnya tidak bisa diturunkan. Tambah admin lain dulu.');return}
     }
     sel.disabled=true;
     try{
@@ -2069,6 +2077,96 @@ function renderUserTable(){
     }catch(ex){toast('Gagal mengubah username: '+(ex.message||ex))}
     finally{btn.disabled=false}
   }));
+  tb.querySelectorAll('[data-del-user]').forEach(btn=>btn.addEventListener('click',()=>{
+    const target=USERS.find(x=>x.uid===btn.dataset.delUser);
+    if(target)confirmDeleteUser(target);
+  }));
+}
+
+/* ---------- OJ-HAPUS-USER-v1 ----------
+   Admin dari browser tidak bisa menghapus akun Firebase Auth orang lain,
+   jadi hapus user = cabut akses total: dokumen users ditandai deleted
+   (BUKAN dihapus, supaya alur login tidak memperlakukannya sebagai user
+   baru), indeks usernames+emails dihapus (username bebas dipakai lagi),
+   dan login/routing semua halaman menolaknya. Laporan & chat lama tetap. */
+function deleteBlockReason(u,self){
+  if(self)return 'Akun sendiri tidak bisa dihapus.';
+  if(ADMIN_EMAILS.includes(String(u.email||'').toLowerCase()))
+    return 'Akun utama perusahaan tidak bisa dihapus.';
+  if(u.role==='admin'&&USERS.filter(x=>x.role==='admin'&&!x.deleted&&x.role!=='deleted').length<=1)
+    return 'Ini admin terakhir — tidak bisa dihapus.';
+  return '';
+}
+function deleteUserCell(u,self){
+  const reason=deleteBlockReason(u,self);
+  if(reason)return '<button class="btn" type="button" disabled title="'+esc(reason)+'" '
+    +'style="min-height:38px;padding:6px 14px;background:linear-gradient(135deg,#8A93A6,#6B7280);box-shadow:none">Hapus</button>'
+    +'<div style="color:var(--muted);font-size:.8em;margin-top:4px;max-width:170px">'+esc(reason)+'</div>';
+  return '<button class="btn" type="button" data-del-user="'+esc(u.uid)+'" '
+    +'style="min-height:38px;padding:6px 14px;background:linear-gradient(135deg,#E5484D,#C62F3B);box-shadow:0 8px 18px rgba(229,72,77,.3)">Hapus</button>';
+}
+function confirmDeleteUser(u){
+  const name=u.nama||u.username||(u.email||'').split('@')[0]||'User';
+  const old=document.getElementById('delUserModal');if(old)old.remove();
+  const wrap=document.createElement('div');
+  wrap.id='delUserModal';
+  wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');
+  wrap.style.cssText='position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,20,.62);backdrop-filter:blur(6px)';
+  wrap.innerHTML='<div style="width:min(480px,100%);max-height:92dvh;overflow:auto;border-radius:22px;padding:26px;'
+    +'background:linear-gradient(160deg,rgba(38,58,102,.92),rgba(10,20,44,.96));border:1px solid rgba(255,255,255,.18);'
+    +'box-shadow:0 28px 70px rgba(0,0,0,.5);color:#F2F6FF">'
+    +'<h2 style="margin:0 0 6px;font-size:1.25rem">Hapus user ini?</h2>'
+    +'<p style="margin:0 0 14px;color:#B9C6DE;line-height:1.55"><b style="color:#fff">'+esc(name)+'</b>'
+    +(u.username?' · username <b style="color:#fff">'+esc(u.username)+'</b>':'')
+    +'<br>'+esc(u.email||'—')+' · '+(u.role==='admin'?'Admin':'Teknisi')+'</p>'
+    +'<ul style="margin:0 0 18px;padding-left:20px;color:#B9C6DE;line-height:1.65">'
+    +'<li>Aksesnya dicabut total — <b style="color:#fff">tidak bisa login lagi</b> ke aplikasi ini.</li>'
+    +'<li>Username-nya bebas dipakai user lain.</li>'
+    +'<li>Laporan dan chat yang pernah dibuat <b style="color:#fff">tidak ikut terhapus</b> (riwayat kerja perusahaan).</li>'
+    +'<li>Akun emailnya di Firebase tidak terhapus dari sini, jadi email yang sama belum bisa didaftarkan ulang sampai dihapus di Firebase Console.</li></ul>'
+    +'<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">'
+    +'<button class="btn soft" type="button" id="delUserCancel" style="min-height:44px">Batal</button>'
+    +'<button class="btn" type="button" id="delUserGo" style="min-height:44px;background:linear-gradient(135deg,#E5484D,#C62F3B);box-shadow:0 8px 18px rgba(229,72,77,.35)">Ya, Hapus User</button>'
+    +'</div></div>';
+  document.body.appendChild(wrap);
+  const close=()=>wrap.remove();
+  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
+  wrap.querySelector('#delUserCancel').addEventListener('click',close);
+  wrap.querySelector('#delUserGo').addEventListener('click',async ev=>{
+    const btn=ev.currentTarget;btn.disabled=true;btn.textContent='Menghapus…';
+    try{
+      await deleteUserAccess(u);
+      close();
+      toast('User '+name+' dihapus. Aksesnya dicabut dan tidak bisa login lagi.');
+    }catch(ex){
+      btn.disabled=false;btn.textContent='Ya, Hapus User';
+      toast('Gagal menghapus user: '+((ex&&ex.message)||ex));
+    }
+  });
+}
+async function deleteUserAccess(u){
+  const reason=deleteBlockReason(u,ME&&u.uid===ME.uid);
+  if(reason)throw new Error(reason);
+  const batch=db.batch();
+  batch.set(db.collection('users').doc(u.uid),{
+    deleted:true,deletedAt:Date.now(),deletedBy:(ME&&ME.email)||'',
+    deletedRole:u.role||'teknisi',role:'deleted'},{merge:true});
+  const uname=normUsername(u.usernameLower||u.username);
+  if(uname){
+    const idx=await db.collection('usernames').doc(uname).get().catch(()=>null);
+    if(idx&&idx.exists&&idx.data()&&idx.data().uid===u.uid)
+      batch.delete(db.collection('usernames').doc(uname));
+  }
+  const emailLower=String(u.email||'').trim().toLowerCase();
+  if(emailLower){
+    const eidx=await db.collection('emails').doc(emailLower).get().catch(()=>null);
+    if(eidx&&eidx.exists&&eidx.data()&&eidx.data().uid===u.uid)
+      batch.delete(db.collection('emails').doc(emailLower));
+  }
+  await batch.commit();
+  /* Presence: rules lama hanya mengizinkan pemiliknya menulis, jadi ini
+     best-effort — user terhapus tetap disembunyikan dari daftar teknisi. */
+  db.collection('presence').doc(u.uid).delete().catch(()=>{});
 }
 const RULES_TEXT=[
 "rules_version = '2';",
@@ -2079,6 +2177,10 @@ const RULES_TEXT=[
 "      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;",
 "    }",
 "    function isAdmin() { return signedIn() && myRole() == 'admin'; }",
+"    function notDeleted() {",
+"      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))",
+"        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('deleted', false) == false;",
+"    }",
 "",
 "    match /users/{uid} {",
 "      allow read: if signedIn();",
@@ -2086,6 +2188,8 @@ const RULES_TEXT=[
 "                    && request.resource.data.role == 'teknisi');",
 "      allow update: if isAdmin()",
 "                    || (signedIn() && request.auth.uid == uid",
+"                        && resource.data.get('deleted', false) == false",
+"                        && request.resource.data.get('deleted', false) == false",
 "                        && request.resource.data.role == resource.data.role",
 "                        && request.resource.data.get('bidang', 'semua') == resource.data.get('bidang', 'semua'));",
 "      allow delete: if isAdmin();",
@@ -2108,22 +2212,23 @@ const RULES_TEXT=[
 "    }",
 "    match /presence/{uid} {",
 "      allow read: if signedIn();",
-"      allow write: if signedIn() && request.auth.uid == uid;",
+"      allow write: if signedIn() && request.auth.uid == uid && notDeleted();",
+"      allow delete: if isAdmin();",
 "    }",
 "    match /chats/{uid} {",
-"      allow read, write: if isAdmin() || (signedIn() && request.auth.uid == uid);",
+"      allow read, write: if isAdmin() || (signedIn() && request.auth.uid == uid && notDeleted());",
 "      match /messages/{msg} {",
-"        allow read, write: if isAdmin() || (signedIn() && request.auth.uid == uid);",
+"        allow read, write: if isAdmin() || (signedIn() && request.auth.uid == uid && notDeleted());",
 "      }",
 "    }",
 "    match /settings/{doc} {",
 "      allow read: if signedIn();",
 "      allow write: if isAdmin();",
 "    }",
-"    match /reports/{doc} { allow read, write: if signedIn(); }",
-"    match /pool_reports/{doc} { allow read, write: if signedIn(); }",
-"    match /mep_reports/{doc} { allow read, write: if signedIn(); }",
-"    match /mep_master/{doc} { allow read, write: if signedIn(); }",
+"    match /reports/{doc} { allow read, write: if signedIn() && notDeleted(); }",
+"    match /pool_reports/{doc} { allow read, write: if signedIn() && notDeleted(); }",
+"    match /mep_reports/{doc} { allow read, write: if signedIn() && notDeleted(); }",
+"    match /mep_master/{doc} { allow read, write: if signedIn() && notDeleted(); }",
 "  }",
 "}"
 ].join('\n');
