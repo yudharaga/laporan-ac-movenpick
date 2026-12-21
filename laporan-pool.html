@@ -457,6 +457,7 @@ function poolInitCloud(){
 }
 function poolCloudDoc(r){
   const c=JSON.parse(JSON.stringify(r));
+  if(!c.ownerUid&&typeof POOL!=='undefined'&&POOL.user&&POOL.user.uid)c.ownerUid=POOL.user.uid; /* OJ-NOTIF-v1 stempel uid pembuat */
   Object.values(c.photos||{}).forEach(p=>{if(p&&p.data&&/^data:/.test(p.data))delete p.data});
   return c;
 }

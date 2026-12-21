@@ -1320,6 +1320,9 @@ async function cloudSignOut(){try{if(CLOUD.sb){try{await CLOUD.sb.auth.signOut()
 /* ---------- laporan lokal -> dokumen Firestore (foto base64 dibuang; foto hanya di HP & di dalam PDF) ---------- */
 function cloudDocFromReport(r){
   const c=JSON.parse(JSON.stringify(r));
+  /* OJ-NOTIF-v1: stempel uid pembuat (metadata saja, isi form tidak berubah)
+     supaya laporan sendiri tidak menotifikasi diri sendiri. */
+  if(!c.ownerUid&&typeof CLOUD!=='undefined'&&CLOUD.user&&CLOUD.user.uid)c.ownerUid=CLOUD.user.uid;
   (c.units||[]).forEach(u=>{['before','after'].forEach(k=>{const p=u[k];if(!p)return;
     [['photos'],['catPhotos']].forEach(([key])=>{
       p[key]=(p[key]||[]).map(ph=>{
