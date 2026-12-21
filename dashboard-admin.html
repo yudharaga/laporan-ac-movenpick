@@ -2034,7 +2034,7 @@ const RULES_TEXT=[
 "    match /users/{uid} {",
 "      allow read: if signedIn();",
 "      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid",
-"                    && request.resource.data.role == 'teknisi';",
+"                    && request.resource.data.role == 'teknisi');",
 "      allow update: if isAdmin()",
 "                    || (signedIn() && request.auth.uid == uid",
 "                        && request.resource.data.role == resource.data.role",
