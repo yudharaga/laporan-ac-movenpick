@@ -1561,7 +1561,21 @@ $('#authForgot').addEventListener('click',async()=>{
   const em=(($('#authEmail').value)||'').trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){showAuthErr('Masukkan email dulu di kolom Email, lalu ketuk "Lupa password".');return}
   if(!CLOUD.auth){showAuthErr('Cloud belum siap. Periksa koneksi lalu coba lagi.');return}
-  try{await CLOUD.auth.sendPasswordResetEmail(em);const ai=$('#authInfo');if(ai)ai.textContent='Email reset kata sandi dikirim ke '+em+'. Cek inbox (dan folder spam), buka tautannya, lalu buat kata sandi baru.';toast('Email reset dikirim ke '+em)}
+  /* Coba continue URL ke halaman reset custom; kalau domain belum ada di
+     Authorized domains Firebase (auth/unauthorized-continue-uri), ulangi
+     tanpa actionCodeSettings supaya email reset tetap terkirim. */
+  try{
+    try{
+      await CLOUD.auth.sendPasswordResetEmail(em,{
+        url:location.origin+location.pathname.replace(/teknisi\.html$/,'reset-password.html'),
+        handleCodeInApp:false
+      });
+    }catch(ex){
+      if(ex&&ex.code==='auth/unauthorized-continue-uri')
+        await CLOUD.auth.sendPasswordResetEmail(em);
+      else throw ex;
+    }
+    const ai=$('#authInfo');if(ai)ai.textContent='Email reset kata sandi dikirim ke '+em+'. Cek inbox (dan folder spam), buka tautannya, lalu buat kata sandi baru.';toast('Email reset dikirim ke '+em)}
   catch(e){showAuthErr(authErrMsg(e))}
 });
 $('#cloudLogoutBtn').addEventListener('click',()=>cloudSignOut());

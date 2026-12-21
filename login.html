@@ -137,7 +137,6 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
         <label for="fpId">Username atau Gmail</label>
         <input id="fpId" type="text" autocomplete="username" required placeholder="username atau nama@gmail.com">
         <button class="btn" id="fpBtn" type="submit">Kirim Link Reset Kata Sandi</button>
-        <p class="note">Kalau email/username terdaftar, link reset langsung dikirim ke email akun itu. Kalau tidak terdaftar, muncul notif email tidak terdaftar. Buka linknya untuk membuat kata sandi baru.</p>
         <div class="linkrow"><a id="backLogin">← Kembali masuk</a></div>
       </form>
 
@@ -333,10 +332,21 @@ $('#forgotForm').addEventListener('submit',async e=>{
     }
     const email=await registeredEmail(id);
     if(!email){showErr('Email tidak terdaftar.');return}
-    await auth.sendPasswordResetEmail(email,{
-      url:location.origin+location.pathname.replace(/login\.html$/,'reset-password.html'),
-      handleCodeInApp:false
-    });
+    /* Kirim link reset: coba dengan continue URL ke halaman reset custom.
+       Kalau domain situs belum ada di Authorized domains Firebase Auth,
+       Firebase menolak dengan auth/unauthorized-continue-uri — ulangi
+       otomatis TANPA actionCodeSettings supaya email tetap terkirim
+       (link membuka halaman reset bawaan Firebase). */
+    try{
+      await auth.sendPasswordResetEmail(email,{
+        url:location.origin+location.pathname.replace(/login\.html$/,'reset-password.html'),
+        handleCodeInApp:false
+      });
+    }catch(ex){
+      if(ex&&ex.code==='auth/unauthorized-continue-uri')
+        await auth.sendPasswordResetEmail(email);
+      else throw ex;
+    }
     showOk('Link reset password terkirim ke email '+email+'. Buka linknya, lalu buat kata sandi baru (diketik 2 kali). Periksa juga folder Spam.');
   }catch(ex){
     if(ex.code==='auth/user-not-found')showErr('Email tidak terdaftar.');

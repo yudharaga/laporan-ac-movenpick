@@ -2003,7 +2003,19 @@ $('#saveUsername').addEventListener('click',async()=>{
 $('#resetPass').addEventListener('click',async()=>{
   const btn=$('#resetPass');btn.disabled=true;
   try{
-    await auth.sendPasswordResetEmail(ME.email);
+    /* Coba continue URL ke halaman reset custom; kalau domain belum ada di
+       Authorized domains Firebase (auth/unauthorized-continue-uri), ulangi
+       tanpa actionCodeSettings supaya email reset tetap terkirim. */
+    try{
+      await auth.sendPasswordResetEmail(ME.email,{
+        url:location.origin+location.pathname.replace(/dashboard-admin\.html$/,'reset-password.html'),
+        handleCodeInApp:false
+      });
+    }catch(ex){
+      if(ex&&ex.code==='auth/unauthorized-continue-uri')
+        await auth.sendPasswordResetEmail(ME.email);
+      else throw ex;
+    }
     toast('Link reset kata sandi dikirim ke '+ME.email);
   }catch(ex){toast('Gagal mengirim: '+(ex.message||ex))}
   finally{btn.disabled=false}
