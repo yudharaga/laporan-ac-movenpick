@@ -131,6 +131,29 @@ tbody tr.clickable:hover{background:#FAFAFF}
 .jenis-item b{font-size:1.05rem;display:block}
 .jenis-item span{color:var(--muted);font-size:.84rem;font-weight:600;display:block}
 .jenis-item .cntj{margin-left:auto;font-size:1.5rem;font-weight:800}
+/* panel laporan per site (Pool & MEP terpisah) */
+.site-row{border:1px solid var(--line);border-radius:14px;margin-top:10px;overflow:hidden;background:rgba(127,140,180,.05)}
+.site-head{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:0;background:transparent;padding:13px 14px;color:inherit}
+.site-head:hover{background:rgba(127,140,180,.09)}
+.site-head .sdot{width:11px;height:11px;border-radius:4px;flex:none}
+.site-head .sname{font-weight:800;font-size:.96rem;display:block}
+.site-head .ssub{color:var(--muted);font-size:.82rem;font-weight:600;display:block;margin-top:1px}
+.site-head .scnt{margin-left:auto;font-size:1.35rem;font-weight:800;line-height:1}
+.site-head .scnt small{display:block;font-size:.68rem;font-weight:700;color:var(--faint);text-align:right;margin-top:2px}
+.site-head .schev{flex:none;color:var(--faint);transition:transform .18s}
+.site-row.open .schev{transform:rotate(180deg)}
+.site-bar{height:7px;border-radius:99px;background:var(--soft);overflow:hidden;margin:0 14px 12px}
+.site-bar i{display:block;height:100%;border-radius:99px}
+.site-reps{display:none;border-top:1px solid var(--line);padding:4px 14px 10px}
+.site-row.open .site-reps{display:block}
+.site-rep{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.site-rep:last-child{border-bottom:0}
+.site-rep:hover{background:rgba(127,140,180,.07)}
+.site-rep b{font-size:.9rem;display:block}
+.site-rep span{color:var(--muted);font-size:.82rem;font-weight:600;display:block;margin-top:1px}
+.site-rep .pill{margin-left:auto;flex:none}
+.site-empty{padding:12px 2px;color:var(--muted);font-weight:600;font-size:.88rem}
+
 .pill.admin{background:#EFE9FF;color:var(--accent)}
 .pill.teknisi{background:#E4EEFE;color:#2563C9}
 .pill.late{background:#FDECEA;color:#B3261E}
@@ -410,6 +433,21 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
       </section>
 
       <section class="jenis-strip" id="jenisStrip" aria-label="Rincian laporan per jenis"></section>
+
+      <!-- Laporan per site: Pool dan MEP dipisah per kategori.
+           Nama site = kolom Proyek / Lokasi (propNama) yang diisi teknisi. -->
+      <section class="grid2eq" aria-label="Laporan per site">
+        <div class="card">
+          <div class="card-head"><div><h2>Laporan Pool per Site</h2>
+          <p class="card-sub" id="poolSiteSub">Jumlah laporan tiap site, bulan terpilih</p></div></div>
+          <div id="poolSiteList"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Laporan MEP per Site</h2>
+          <p class="card-sub" id="mepSiteSub">Jumlah laporan tiap site, bulan terpilih</p></div></div>
+          <div id="mepSiteList"></div>
+        </div>
+      </section>
 
       <section class="grid2">
         <div class="card">
@@ -795,7 +833,7 @@ async function backfillUsernameIndex(users){
 }
 let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',POOL_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
 let SETTINGS={targetBulanan:60,cycleBulan:3};
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false};
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false,siteOpen:{pool:null,mep:null}};
 let unsubMsgs=null,presenceTimer=null;
 
 /* ---------- gerbang level ---------- */
@@ -1055,11 +1093,96 @@ function render(){
   $('#donutLegend').innerHTML=
     '<div><i style="background:#1DB6A4"></i>Selesai <span>· '+done+' laporan</span><b>'+(total?Math.round(done/total*100):0)+'%</b></div>'
     +'<div><i style="background:#F5A623"></i>Tindak lanjut <span>· '+follow+' laporan</span><b>'+(total?Math.round(follow/total*100):0)+'%</b></div>';
+  renderSitePanels(pool,mep);
   renderTrend();
   renderSchedule();
   renderTable();
   renderPanels(ac,pool,mep);
   renderRekapInfo();
+}
+/* ---------- laporan per site (Pool & MEP terpisah) ----------
+   Nama site diambil dari kolom Proyek / Lokasi (propNama) yang sudah
+   diisi teknisi di form Pool/MEP. Pengelompokan tidak peka huruf
+   besar/kecil dan spasi berlebih ("Site A" = "site a" = " Site  A ");
+   nama tampil = ejaan yang paling sering dipakai. Site yang pernah
+   ada tetap ditampilkan walau bulan terpilih kosong (0 laporan),
+   supaya admin melihat semua site perusahaan. Laporan tanpa nama
+   site masuk kelompok "Tanpa nama site" agar tidak hilang. */
+const siteKey=r=>String((r&&r.propNama)||'').trim().replace(/\s+/g,' ').toLowerCase();
+function siteGroups(all,month){
+  const map=new Map();
+  const ensure=k=>{if(!map.has(k))map.set(k,{key:k,names:{},month:[],total:0});return map.get(k)};
+  (all||[]).forEach(r=>{
+    const g=ensure(siteKey(r));g.total++;
+    const nm=String(r.propNama||'').trim().replace(/\s+/g,' ');
+    if(nm)g.names[nm]=(g.names[nm]||0)+1;
+  });
+  (month||[]).forEach(r=>ensure(siteKey(r)).month.push(r));
+  const out=[...map.values()].map(g=>({
+    key:g.key,
+    name:g.key?(Object.entries(g.names).sort((a,b)=>b[1]-a[1])[0]||[g.key])[0]:'Tanpa nama site',
+    reps:g.month.slice().sort((a,b)=>String(b.tgl||'').localeCompare(String(a.tgl||''))),
+    total:g.total
+  }));
+  out.sort((a,b)=>(a.key==='' )-(b.key==='')||b.reps.length-a.reps.length||b.total-a.total||a.name.localeCompare(b.name,'id'));
+  return out;
+}
+function renderSitePanel(elId,subId,kind,all,month,color,needsFollow,summary){
+  const el=$(elId);if(!el)return;
+  const groups=siteGroups(all,month);
+  const sub=$(subId);
+  if(sub)sub.textContent=groups.filter(g=>g.key).length+' site · '+month.length+' laporan di '+monthName(state.month)+' · ketuk site untuk melihat laporannya';
+  if(!groups.length){
+    el.innerHTML='<div class="empty">Belum ada laporan '+(kind==='pool'?'Pool':'MEP')+' sama sekali. Site akan muncul di sini begitu teknisi membuat laporan.</div>';
+    return;
+  }
+  const max=Math.max(1,...groups.map(g=>g.reps.length));
+  el.innerHTML=groups.map(g=>{
+    const follow=g.reps.filter(needsFollow).length;
+    const open=state.siteOpen[kind]===g.key;
+    const reps=g.reps.map((r,i)=>{
+      const f=needsFollow(r);
+      return '<button type="button" class="site-rep" data-siterep="'+i+'">'
+        +'<span style="min-width:0"><b>'+esc(fmtTgl(r.tgl))+' · '+esc(summary(r).title)+'</b>'
+        +'<span>'+esc(summary(r).sub)+'</span></span>'
+        +'<span class="pill '+(f?'follow':'done')+'">'+(f?'Tindak lanjut':'Selesai')+'</span></button>';
+    }).join('');
+    return '<div class="site-row'+(open?' open':'')+'" data-sitekey="'+esc(g.key)+'">'
+      +'<button type="button" class="site-head" data-sitehead aria-expanded="'+open+'">'
+      +'<i class="sdot" style="background:'+color+'"></i>'
+      +'<span style="min-width:0"><span class="sname">'+esc(g.name)+'</span>'
+      +'<span class="ssub">'+(g.reps.length-follow)+' selesai'+(follow?' · '+follow+' tindak lanjut':'')
+      +' · total '+g.total+' laporan semua bulan</span></span>'
+      +'<span class="scnt">'+g.reps.length+'<small>laporan</small></span>'
+      +'<svg class="schev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>'
+      +'</button>'
+      +'<div class="site-bar"><i style="width:'+Math.round(g.reps.length/max*100)+'%;background:'+color+'"></i></div>'
+      +'<div class="site-reps">'+(g.reps.length?reps:'<div class="site-empty">Tidak ada laporan site ini di '+esc(monthName(state.month))+'.</div>')+'</div>'
+      +'</div>';
+  }).join('');
+  el.querySelectorAll('[data-sitehead]').forEach(btn=>btn.addEventListener('click',()=>{
+    const key=btn.closest('.site-row').dataset.sitekey;
+    state.siteOpen[kind]=state.siteOpen[kind]===key?null:key;
+    render();
+  }));
+  el.querySelectorAll('.site-row').forEach(rowEl=>{
+    const g=groups.find(x=>x.key===rowEl.dataset.sitekey);
+    if(!g)return;
+    rowEl.querySelectorAll('[data-siterep]').forEach(btn=>btn.addEventListener('click',()=>{
+      const r=g.reps[Number(btn.dataset.siterep)];
+      if(r)openDrawer(kind==='pool'?{raw:r,pool:true,kind:'pool'}:{raw:r,pool:false,kind:'mep'});
+    }));
+  });
+}
+function renderSitePanels(pool,mep){
+  renderSitePanel('#poolSiteList','#poolSiteSub','pool',ALL_POOL,pool,'#F5A623',poolNeedsFollow,
+    r=>({title:poolWork(r),sub:'Teknisi '+(r.tekNama||r.pengawas||'—')
+      +(r.air?' · air '+r.air:'')
+      +(poolKitBad(r).length?' · '+poolKitBad(r).map(b=>b.label+' '+b.val).join(', '):' · test kit dalam standar')}));
+  renderSitePanel('#mepSiteList','#mepSiteSub','mep',ALL_MEP,mep,'#3E8BFD',mepNeedsFollow,
+    r=>({title:(MEP_TYPE[r.type]||r.type||'MEP')+(mepLoc(r)?' · '+mepLoc(r):''),
+      sub:'Teknisi '+(mepTek(r)||'—')+' · '+(MEP_AKHIR[r.akhir]||r.akhir||'—')
+      +(mepJobNames(r).length?' · '+mepJobNames(r).join(', '):'')}));
 }
 function renderTrend(){
   const months=[];
