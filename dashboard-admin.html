@@ -161,6 +161,22 @@ tbody tr.clickable:hover{background:#FAFAFF}
 .pager button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 15px;font-weight:800}
 .pager button:disabled{opacity:.4;cursor:default}
 .pager .sp{flex:1}
+
+.pool-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.pool-ctl select,.pool-ctl input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;font-weight:600}
+.pool-ctl label{font-size:.82rem;font-weight:700;color:var(--muted)}
+.kit-charts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:900px){.kit-charts{grid-template-columns:1fr}}
+.kit-chart{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(127,140,180,.05)}
+.kit-chart h3{margin:0 0 2px;font-size:.95rem}.kit-chart .ref{font-size:.78rem;color:var(--muted);font-weight:600}
+.att-row,.rem-row,.hist-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:rgba(127,140,180,.05);color:var(--ink);font:inherit}
+button.att-row{cursor:pointer}.att-row b,.rem-row b,.hist-row b{display:block}
+.att-row span,.rem-row span,.hist-row span{font-size:.84rem;color:var(--muted);font-weight:600}
+.badge-warn{margin-left:auto;flex:none;background:#F5A623;color:#231600;font-weight:800;font-size:.75rem;padding:4px 9px;border-radius:99px}
+.badge-ok{margin-left:auto;flex:none;background:#1DB6A4;color:#04231e;font-weight:800;font-size:.75rem;padding:4px 9px;border-radius:99px}
+.badge-late{margin-left:auto;flex:none;background:#E5484D;color:#fff;font-weight:800;font-size:.75rem;padding:4px 9px;border-radius:99px}
+.hist-btn{margin-left:auto;flex:none;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.pool-note{font-size:.84rem;color:var(--muted);font-weight:600;margin-top:8px}
 .empty{padding:30px 16px;text-align:center;color:var(--muted);font-weight:600}
 
 .find-item{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
@@ -447,6 +463,43 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
           <p class="card-sub" id="mepSiteSub">Jumlah laporan tiap site, bulan terpilih</p></div></div>
           <div id="mepSiteList"></div>
         </div>
+      </section>
+
+      <!-- Pool A1: tren test kit + perlu perhatian -->
+      <section class="card" aria-label="Tren kualitas air Pool" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Tren Kualitas Air Pool</h2>
+        <p class="card-sub">pH, Free Chlorine, Total Alkalinity sebelum (putus-putus) &amp; sesudah, pita hijau = standar form Pool</p></div></div>
+        <div class="pool-ctl">
+          <label for="poolTrendSite">Site</label><select id="poolTrendSite"></select>
+          <label for="poolTrendRange">Rentang</label>
+          <select id="poolTrendRange"><option value="1">1 bulan</option><option value="2">2 bulan</option><option value="3">3 bulan</option></select>
+        </div>
+        <div class="kit-charts" id="poolKitCharts"></div>
+        <h3 style="margin:16px 0 0">⚠️ Perlu Perhatian — Pool</h3>
+        <p class="pool-note">Nilai sesudah masih di luar standar, air keruh, atau perlu tindak lanjut. Ketuk untuk membuka laporan.</p>
+        <div id="poolAttention"></div>
+      </section>
+
+      <!-- Pool A4: pengingat rutin + tekanan filter -->
+      <section class="card" aria-label="Pengingat pekerjaan rutin Pool" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Pengingat Rutin Pool</h2>
+        <p class="card-sub">Backwash, vacuum, dan dosing/penyesuaian kimia terakhir per site</p></div></div>
+        <div class="pool-ctl">
+          <label>Target backwash (hari) <input id="intBackwash" type="number" min="1" max="90" style="width:64px"></label>
+          <label>Vacuum <input id="intVacuum" type="number" min="1" max="90" style="width:64px"></label>
+          <label>Dosing/kimia <input id="intDosing" type="number" min="1" max="90" style="width:64px"></label>
+          <button type="button" class="hist-btn" id="savePoolIntervals">Simpan target</button>
+        </div>
+        <div id="poolReminders"></div>
+        <h3 style="margin:16px 0 0">Tekanan filter terakhir</h3>
+        <div id="poolPressure"></div>
+      </section>
+
+      <!-- Pool A6: riwayat kerusakan peralatan -->
+      <section class="card" aria-label="Riwayat kerusakan peralatan Pool" style="margin-bottom:16px">
+        <div class="card-head"><div><h2>Riwayat Kerusakan Peralatan Pool</h2>
+        <p class="card-sub">Kendala peralatan + catatan/rekomendasi per site; yang terbuka tetap tampil sampai ditandai selesai</p></div></div>
+        <div id="poolHistory"></div>
       </section>
 
       <section class="grid2">
@@ -832,8 +885,8 @@ async function backfillUsernameIndex(users){
   }
 }
 let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',POOL_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
-let SETTINGS={targetBulanan:60,cycleBulan:3};
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false,siteOpen:{pool:null,mep:null}};
+let SETTINGS={targetBulanan:60,cycleBulan:3,poolIntervals:{backwash:7,vacuum:7,dosing:7}};let POOL_FOLLOW={},POOL_FOLLOW_ERR='';
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false,siteOpen:{pool:null,mep:null},poolSite:'',poolRange:3};
 let unsubMsgs=null,presenceTimer=null;
 
 /* ---------- gerbang level ---------- */
@@ -912,7 +965,9 @@ async function loadSettings(){
     const snap=await db.collection('settings').doc('app').get();
     if(snap.exists){const d=snap.data()||{};
       if(+d.targetBulanan>0)SETTINGS.targetBulanan=+d.targetBulanan;
-      if(+d.cycleBulan>0)SETTINGS.cycleBulan=+d.cycleBulan;}
+      if(+d.cycleBulan>0)SETTINGS.cycleBulan=+d.cycleBulan;
+      if(d.poolIntervals)for(const k of['backwash','vacuum','dosing'])
+        if(+d.poolIntervals[k]>0)SETTINGS.poolIntervals[k]=+d.poolIntervals[k];}
   }catch(e){}
   /* UI Pengaturan Laporan sudah dihapus dari Setting (permintaan Yudha);
      nilai lama settings/app tetap dipakai catatan target + jadwal,
@@ -920,14 +975,16 @@ async function loadSettings(){
 }
 async function loadData(){
   try{
-    const [acSnap,poolSnap,mepSnap]=await Promise.all([
+    const [acSnap,poolSnap,mepSnap,fuSnap]=await Promise.all([
       db.collection('reports').get(),
       db.collection('pool_reports').get().catch(e=>{POOL_LOAD_ERR=(e&&e.message)||String(e);return null}),
-      db.collection('mep_reports').get().catch(e=>{MEP_LOAD_ERR=(e&&e.message)||String(e);return null})
+      db.collection('mep_reports').get().catch(e=>{MEP_LOAD_ERR=(e&&e.message)||String(e);return null}),
+      db.collection('pool_followups').get().catch(e=>{POOL_FOLLOW_ERR=(e&&e.message)||String(e);return null})
     ]);
     ALL_AC=[];acSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted&&Array.isArray(r.units))ALL_AC.push(r)});
     ALL_POOL=[];if(poolSnap){POOL_LOAD_ERR='';poolSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_POOL.push(r)})}
     ALL_MEP=[];if(mepSnap){MEP_LOAD_ERR='';mepSnap.forEach(d=>{const r=d.data();if(r&&!r.deleted)ALL_MEP.push(r)})}
+    POOL_FOLLOW={};if(fuSnap){POOL_FOLLOW_ERR='';fuSnap.forEach(d=>{POOL_FOLLOW[d.id]=d.data()||{}})}
     render();
   }catch(ex){
     const e=$('#loadErr');
@@ -1094,6 +1151,7 @@ function render(){
     '<div><i style="background:#1DB6A4"></i>Selesai <span>· '+done+' laporan</span><b>'+(total?Math.round(done/total*100):0)+'%</b></div>'
     +'<div><i style="background:#F5A623"></i>Tindak lanjut <span>· '+follow+' laporan</span><b>'+(total?Math.round(follow/total*100):0)+'%</b></div>';
   renderSitePanels(pool,mep);
+  renderPoolExtras();
   renderTrend();
   renderSchedule();
   renderTable();
@@ -1184,6 +1242,145 @@ function renderSitePanels(pool,mep){
       sub:'Teknisi '+(mepTek(r)||'—')+' · '+(MEP_AKHIR[r.akhir]||r.akhir||'—')
       +(mepJobNames(r).length?' · '+mepJobNames(r).join(', '):'')}));
 }
+
+/* ---------- Pool A1/A4/A6 ---------- */
+const poolDate=r=>{const t=Date.parse((r.tgl||'')+'T00:00:00');return isNaN(t)?null:t};
+const daysAgo=t=>t==null?null:Math.max(0,Math.floor((Date.now()-t)/864e5));
+function poolRangeReps(){
+  const cut=Date.now()-state.poolRange*30.44*864e5;
+  return ALL_POOL.filter(r=>{const t=poolDate(r);return t!=null&&t>=cut
+    &&(!state.poolSite||siteKey(r)===state.poolSite)})
+    .sort((a,b)=>poolDate(a)-poolDate(b));
+}
+function kitChart(p,reps){
+  const pts=reps.map(r=>({t:poolDate(r),b:parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].b),
+    a:parseFloat(r.kit&&r.kit[p.k]&&r.kit[p.k].a)})).filter(x=>!isNaN(x.a)||!isNaN(x.b));
+  const head='<div class="kit-chart"><h3>'+p.label+'</h3><div class="ref">Standar '+p.min+'–'+p.max+(p.k==='ph'?'':' ppm')+'</div>';
+  if(!pts.length)return head+'<div class="pool-note">Belum ada data test kit pada rentang ini.</div></div>';
+  const vals=[p.min,p.max,...pts.flatMap(x=>[x.b,x.a]).filter(v=>!isNaN(v))];
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.15||1;lo-=pad;hi+=pad;
+  const W=320,H=130,L=8,R=8,T=10,B=18,t0=pts[0].t,t1=pts[pts.length-1].t||t0+1;
+  const X=t=>L+(t1===t0?0.5:(t-t0)/(t1-t0))*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const line=(key,color,dash)=>{const pp=pts.filter(x=>!isNaN(x[key]));
+    if(!pp.length)return'';
+    return '<polyline fill="none" stroke="'+color+'" stroke-width="2.4" '+(dash?'stroke-dasharray="5 4"':'')
+      +' points="'+pp.map(x=>X(x.t).toFixed(1)+','+Y(x[key]).toFixed(1)).join(' ')+'"/>'
+      +pp.map(x=>'<circle cx="'+X(x.t).toFixed(1)+'" cy="'+Y(x[key]).toFixed(1)+'" r="3" fill="'+color+'"><title>'
+        +new Date(x.t).toLocaleDateString('id-ID')+': '+x[key]+'</title></circle>').join('')};
+  return head+'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Grafik '+p.label+'">'
+    +'<rect x="'+L+'" y="'+Y(p.max).toFixed(1)+'" width="'+(W-L-R)+'" height="'+Math.max(0,Y(p.min)-Y(p.max)).toFixed(1)+'" fill="rgba(29,182,164,.22)"/>'
+    +line('b','#8FA3C4',true)+line('a','#F5A623',false)
+    +'<text x="'+L+'" y="'+(H-4)+'" font-size="10" fill="currentColor" opacity=".65">'+new Date(t0).toLocaleDateString('id-ID',{day:'numeric',month:'short'})+'</text>'
+    +'<text x="'+(W-R)+'" y="'+(H-4)+'" font-size="10" text-anchor="end" fill="currentColor" opacity=".65">'+new Date(t1).toLocaleDateString('id-ID',{day:'numeric',month:'short'})+'</text>'
+    +'</svg><div class="ref">Terakhir sesudah: <b>'+(pts.filter(x=>!isNaN(x.a)).slice(-1)[0]?.a??'—')+'</b></div></div>';
+}
+const POOL_JOBS=[
+ {k:'backwash',label:'Backwash',done:r=>r.alat&&r.alat.backwash&&r.alat.backwash.v==='sudah'},
+ {k:'vacuum',label:'Vacuum',done:r=>r.cek&&r.cek[2]&&r.cek[2].done==='ya'},
+ {k:'dosing',label:'Dosing / kimia',done:r=>r.cek&&r.cek[4]&&r.cek[4].done==='ya'}];
+const POOL_BAD=['kendala','bocor','rusak','mati','sumbat','kurang','lebih'];
+function poolHistItems(){
+  const items=[];
+  ALL_POOL.forEach(r=>{
+    POOL_ALAT.forEach(a=>{if(a.num||a.k==='backwash')return;
+      const st=(r.alat&&r.alat[a.k])||{};
+      if(POOL_BAD.includes(st.v))items.push({id:String(r.id||'')+'__'+a.k,r,key:a.k,
+        title:a.t+': '+poolAlatText(r,a),note:st.note||''})});
+    if(r.catatan&&String(r.catatan).trim())items.push({id:String(r.id||'')+'__catatan',r,key:'catatan',
+      title:'Catatan / rekomendasi',note:String(r.catatan).trim()});
+  });
+  return items.sort((a,b)=>(poolDate(b.r)||0)-(poolDate(a.r)||0));
+}
+function renderPoolExtras(){
+  const charts=$('#poolKitCharts');if(!charts)return;
+  const groups=siteGroups(ALL_POOL,[]);
+  const sel=$('#poolTrendSite');
+  sel.innerHTML='<option value="">Semua site</option>'+groups.filter(g=>g.key)
+    .map(g=>'<option value="'+esc(g.key)+'"'+(state.poolSite===g.key?' selected':'')+'>'+esc(g.name)+'</option>').join('');
+  $('#poolTrendRange').value=String(state.poolRange);
+  const reps=poolRangeReps();
+  charts.innerHTML=POOL_KIT_REF.map(p=>kitChart(p,reps)).join('');
+  const att=reps.filter(r=>poolKitBad(r).length||r.air==='keruh'||r.air==='tindak').slice().reverse();
+  $('#poolAttention').innerHTML=att.length?att.slice(0,20).map((r,i)=>{
+    const why=[...poolKitBad(r).map(b=>b.label+' '+b.val+' (standar '+b.ref+')'),
+      r.air&&r.air!=='jernih'?'Air '+(POOL_AIR[r.air]||r.air):''].filter(Boolean).join(' · ');
+    return '<button type="button" class="att-row" data-att="'+i+'"><span style="min-width:0"><b>'
+      +esc(r.propNama||'Tanpa nama site')+' · '+esc(fmtTgl(r.tgl))+'</b><span>'+esc(why)
+      +' · Teknisi '+esc(r.tekNama||'—')+'</span></span><span class="badge-warn">Perlu perhatian</span></button>'}).join('')
+    :'<div class="pool-note">Tidak ada laporan Pool yang perlu perhatian pada rentang ini. 🎉</div>';
+  $('#poolAttention').querySelectorAll('[data-att]').forEach(b=>b.addEventListener('click',()=>{
+    const r=att[Number(b.dataset.att)];if(r)openDrawer({raw:r,pool:true,kind:'pool'})}));
+  /* A4 */
+  for(const j of POOL_JOBS){const el=$('#int'+j.k[0].toUpperCase()+j.k.slice(1));
+    if(el&&document.activeElement!==el)el.value=SETTINGS.poolIntervals[j.k]}
+  const remRows=[];
+  groups.filter(g=>g.key).forEach(g=>{
+    const siteReps=ALL_POOL.filter(r=>siteKey(r)===g.key);
+    POOL_JOBS.forEach(j=>{
+      const last=siteReps.filter(j.done).sort((a,b)=>(poolDate(b)||0)-(poolDate(a)||0))[0];
+      const d=last?daysAgo(poolDate(last)):null,iv=SETTINGS.poolIntervals[j.k];
+      remRows.push({site:g.name,job:j.label,d,iv,late:d==null||d>iv,
+        txt:d==null?'belum pernah tercatat':j.label+' terakhir '+d+' hari lalu ('+fmtTgl(last.tgl)+')'});
+    })});
+  remRows.sort((a,b)=>(b.late-a.late)||((b.d??9999)-(a.d??9999)));
+  $('#poolReminders').innerHTML=remRows.length?remRows.map(x=>
+    '<div class="rem-row"><span style="min-width:0"><b>'+esc(x.site)+' — '+esc(x.job)+'</b><span>'
+    +esc(x.txt)+' · target tiap '+x.iv+' hari</span></span>'
+    +(x.late?'<span class="badge-late">Lewat target</span>':'<span class="badge-ok">Aman</span>')+'</div>').join('')
+    :'<div class="pool-note">Belum ada laporan Pool, pengingat akan muncul begitu ada data.</div>';
+  const press=groups.filter(g=>g.key).map(g=>{
+    const list=ALL_POOL.filter(r=>siteKey(r)===g.key&&r.alat&&r.alat.tekanan&&(r.alat.tekanan.v||r.alat.tekanan.note))
+      .sort((a,b)=>(poolDate(a)||0)-(poolDate(b)||0)).slice(-5);
+    if(!list.length)return'';
+    return '<div class="rem-row"><span style="min-width:0"><b>'+esc(g.name)+'</b><span>'
+      +list.map(r=>esc(fmtTgl(r.tgl))+': '+esc(r.alat.tekanan.v||'—')+' → '+esc(r.alat.tekanan.note||'—')).join(' · ')
+      +'</span></span></div>'}).join('');
+  $('#poolPressure').innerHTML=press||'<div class="pool-note">Tekanan filter belum tercatat di laporan Pool.</div>';
+  /* A6 */
+  const items=poolHistItems();
+  const open=items.filter(it=>!(POOL_FOLLOW[it.id]&&POOL_FOLLOW[it.id].closed));
+  const closed=items.filter(it=>POOL_FOLLOW[it.id]&&POOL_FOLLOW[it.id].closed);
+  const row=(it,isClosed)=>'<div class="hist-row"><span style="min-width:0"><b>'
+    +esc(it.r.propNama||'Tanpa nama site')+' — '+esc(it.title)+'</b><span>'
+    +esc(fmtTgl(it.r.tgl))+' · Teknisi '+esc(it.r.tekNama||'—')+(it.note?' · '+esc(it.note):'')
+    +(isClosed&&POOL_FOLLOW[it.id].closedAt?' · ditutup '+esc(fmtTgl(new Date(POOL_FOLLOW[it.id].closedAt).toISOString().slice(0,10))):'')
+    +'</span></span><button type="button" class="hist-btn" data-hist="'+esc(it.id)+'" data-closed="'+(isClosed?1:0)+'">'
+    +(isClosed?'Buka lagi':'Tandai selesai')+'</button></div>';
+  $('#poolHistory').innerHTML=(POOL_FOLLOW_ERR
+    ?'<div class="pool-note">⚠️ Status tutup belum terbaca ('+esc(POOL_FOLLOW_ERR)+'). Tempel rules terbaru dari menu Setting → Keamanan Database lalu Publish, sesudah itu penandaan selesai bisa disimpan.</div>':'')
+    +(items.length
+      ?'<div class="pool-note"><b>'+open.length+' masih terbuka</b> · '+closed.length+' sudah ditutup</div>'
+        +open.map(it=>row(it,false)).join('')
+        +(closed.length?'<h3 style="margin:16px 0 0">Sudah ditutup</h3>'+closed.map(it=>row(it,true)).join(''):'')
+      :'<div class="pool-note">Belum ada kendala peralatan atau catatan rekomendasi di laporan Pool.</div>');
+  $('#poolHistory').querySelectorAll('[data-hist]').forEach(b=>b.addEventListener('click',async()=>{
+    const id=b.dataset.hist,closing=b.dataset.closed!=='1';
+    const it=items.find(x=>x.id===id);b.disabled=true;
+    try{
+      await db.collection('pool_followups').doc(id).set({reportId:String(it.r.id||''),item:it.key,
+        site:it.r.propNama||'',title:it.title,closed:closing,
+        closedAt:closing?Date.now():null,closedBy:(ME&&ME.email)||''},{merge:true});
+      POOL_FOLLOW[id]={...(POOL_FOLLOW[id]||{}),closed:closing,closedAt:closing?Date.now():null};
+      toast(closing?'Ditandai selesai.':'Dibuka lagi.');renderPoolExtras();
+    }catch(e){b.disabled=false;
+      toast('Gagal menyimpan: '+(e.message||e)+' — pastikan rules terbaru sudah di-Publish dari menu Setting.')}
+  }));
+}
+document.addEventListener('change',e=>{
+  if(e.target.id==='poolTrendSite'){state.poolSite=e.target.value;renderPoolExtras()}
+  if(e.target.id==='poolTrendRange'){state.poolRange=+e.target.value||3;renderPoolExtras()}
+});
+document.addEventListener('click',async e=>{
+  if(e.target.id!=='savePoolIntervals')return;
+  const vals={};for(const j of POOL_JOBS){
+    const v=+($('#int'+j.k[0].toUpperCase()+j.k.slice(1))||{}).value;
+    if(!(v>=1&&v<=90)){toast('Target '+j.label+' harus 1–90 hari.');return}vals[j.k]=v}
+  e.target.disabled=true;
+  try{await db.collection('settings').doc('app').set({poolIntervals:vals},{merge:true});
+    SETTINGS.poolIntervals=vals;toast('Target pengingat Pool tersimpan.');renderPoolExtras();
+  }catch(err){toast('Gagal menyimpan target: '+(err.message||err))}
+  e.target.disabled=false;
+});
 function renderTrend(){
   const months=[];
   const base=new Date();base.setDate(1);
@@ -2421,6 +2618,7 @@ const RULES_TEXT=[
 "    match /pool_reports/{doc} { allow read, write: if signedIn() && notDeleted(); }",
 "    match /mep_reports/{doc} { allow read, write: if signedIn() && notDeleted(); }",
 "    match /mep_master/{doc} { allow read, write: if signedIn() && notDeleted(); }",
+"    match /pool_followups/{doc} { allow read, write: if signedIn() && notDeleted(); }",
 "  }",
 "}"
 ].join('\n');
