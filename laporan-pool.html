@@ -2261,7 +2261,7 @@ body.glass-ready #ojOffPill{background:rgba(20,26,45,.88);color:#F2F6FF;border-c
 })();
 </script>
 
-<!-- OJ-TEK-v1: dashboard teknisi Pool/MEP + menu sidebar teknisi (21 Des 2026). Form laporan tidak diubah. -->
+<!-- OJ-TEK-v1 + OJ-ONE-DASH-v1: data Pool/MEP satu dashboard (22 Des 2026). Form laporan tidak diubah. -->
 <style id="oj-tek-css">
 #view-tek{display:none}
 body[data-view="tek"] #view-tek{display:block}
@@ -2349,6 +2349,29 @@ body[data-bidang="pending"] .ojtek-navsep,body[data-bidang="ac"] .ojtek-navsep{d
 #ojtekView{display:none;max-width:1080px;margin:0 auto;padding:18px 14px 90px}
 body.ojtek-open #ojtekView{display:block}
 body.ojtek-open .app{display:none}
+.ojtek-embed{margin:2px 0 4px;min-width:0}
+.ojtek-embed-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;justify-content:space-between;margin:6px 0 10px}
+.ojtek-embed-head h3{margin:0;font-size:1.12rem}
+.ojtek-embed-head p{margin:0;color:var(--tk-mut);font-size:.88rem}
+.ojtek-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.ojtek-tabs::-webkit-scrollbar{display:none}
+.ojtek-tabs button{flex:none;min-height:44px}
+.ojtek-grid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.ojtek-kv{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.ojtek-charts{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.ojtek-row{flex-wrap:wrap;min-height:48px}
+.ojtek-row>span:first-child{min-width:min(220px,100%)!important;flex:1 1 220px;overflow-wrap:anywhere}
+.ojtek-btn{min-height:44px}
+.ojtek-head h2{font-size:1.15rem}
+@media(max-width:640px){
+ .ojtek-grid{grid-template-columns:1fr 1fr;gap:10px}
+ .ojtek-stat{padding:12px}.ojtek-stat b{font-size:1.35rem}
+ .ojtek-card{padding:14px;border-radius:14px}
+ .ojtek-head{flex-direction:column;align-items:stretch}
+ .ojtek-head h2{font-size:1.05rem}
+ .ojtek-row{gap:6px}
+ #ojtekFab{bottom:96px;min-height:48px}
+}
 @media print{#ojtekFab,#ojtekDrawer{display:none!important}}
 </style>
 <script id="oj-tek-js">
@@ -2517,7 +2540,7 @@ function kitChart(p,list){
 function headHtml(title,sub){
  return '<div class="ojtek-head"><div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div>'
   +'<span style="display:flex;gap:8px;flex-wrap:wrap">'
-  +(PAGE==='teknisi'?'<button type="button" class="ojtek-btn" data-tekback>← Dashboard</button>'
+  +(PAGE==='teknisi'?''
     :'<button type="button" class="ojtek-btn" data-tekback>← Form Laporan</button>')
   +'<button type="button" class="ojtek-btn" data-tekrefresh>↻ Muat ulang</button></span></div>'
   +(S.err?'<div class="ojtek-card"><b>Gagal memuat data:</b> '+esc(S.err)+'</div>':'')
@@ -2541,7 +2564,7 @@ function viewDashPool(){
  var lastSite=mine[0]?siteKey(mine[0]):(all[0]?siteKey(all[0]):'');
  var siteReps=all.filter(function(r){return siteKey(r)===lastSite});
  var lastRep=siteReps[0];
- var html=headHtml('Dashboard Teknisi Pool','Ringkasan kerja Pool — site, kualitas air, pengingat rutin, kerusakan terbuka');
+ var html=headHtml('Ringkasan Pool','Ringkasan kerja Pool — site, kualitas air, pengingat rutin, kerusakan terbuka');
  html+='<div class="ojtek-grid">'
   +stat('Laporan saya hari ini',mineToday.length,'dari '+all.filter(function(r){return String(r.tgl||'').slice(0,10)===t}).length+' laporan Pool hari ini')
   +stat('Laporan saya bulan ini',mineMonth.length,'total Pool bulan ini '+all.filter(function(r){return String(r.tgl||'').slice(0,7)===m}).length)
@@ -2583,7 +2606,7 @@ function viewDashPool(){
 function viewDashMep(){
  var all=S.mep||[],mine=all.filter(isMine),m=monthStr(),t=todayStr();
  var openFollow=all.filter(mepFollow);
- var html=headHtml('Dashboard Teknisi Listrik/MEP','Ringkasan kerja MEP — laporan saya, tindak lanjut per site, temuan belum selesai');
+ var html=headHtml('Ringkasan Listrik/MEP','Ringkasan kerja MEP — laporan saya, tindak lanjut per site, temuan belum selesai');
  html+='<div class="ojtek-grid">'
   +stat('Laporan saya hari ini',mine.filter(function(r){return String(r.tgl||'').slice(0,10)===t}).length,'')
   +stat('Laporan saya bulan ini',mine.filter(function(r){return String(r.tgl||'').slice(0,7)===m}).length,
@@ -2701,31 +2724,34 @@ function fillQueue(){
 }
 var VIEWS={'dash-pool':viewDashPool,'dash-mep':viewDashMep,mine:viewMine,sites:viewSites,
  remind:viewRemind,hist:viewHist,queue:viewQueue};
+function validViews(){var ks=kinds(),out=[];
+ if(ks.indexOf('pool')>=0)out.push('dash-pool');
+ if(ks.indexOf('mep')>=0)out.push('dash-mep');
+ out.push('mine','sites','remind');
+ if(ks.indexOf('pool')>=0)out.push('hist');
+ out.push('queue');return out}
 function renderView(){
  var host=document.getElementById('ojtekBody');if(!host)return;
+ if(PAGE==='teknisi'&&!kinds().length){host.innerHTML='';return}
+ if(validViews().indexOf(S.view)<0)S.view=kinds().indexOf('pool')>=0?'dash-pool':'dash-mep';
  var fn=VIEWS[S.view]||viewDashPool;
  host.innerHTML=fn();
  if(S.view==='queue')fillQueue();
 }
 function renderDashStrip(){
- var host=document.getElementById('ojtekStrip');if(!host)return;
- var ks=kinds();if(!ks.length||!S.loaded){host.innerHTML='';return}
- var cards=[];
- if(ks.indexOf('pool')>=0){
-  var late=reminders().filter(function(x){return x.late}).length;
-  var att=(S.pool||[]).filter(poolFollow).length;
-  cards.push('<div class="ojtek-card" style="margin:0"><h3>🏊 Panel Teknisi Pool</h3>'
-   +'<p class="sub">'+att+' perlu perhatian · '+late+' pengingat lewat target</p>'
-   +'<button type="button" class="ojtek-btn primary" data-tek="dash-pool">Buka dashboard Pool</button></div>');
- }
- if(ks.indexOf('mep')>=0){
-  var open=(S.mep||[]).filter(mepFollow).length;
-  cards.push('<div class="ojtek-card" style="margin:0"><h3>⚡ Panel Teknisi Listrik/MEP</h3>'
-   +'<p class="sub">'+open+' tindak lanjut terbuka</p>'
-   +'<button type="button" class="ojtek-btn primary" data-tek="dash-mep">Buka dashboard MEP</button></div>');
- }
- host.innerHTML=cards.length?'<div class="ojtek" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px">'
-  +cards.join('')+'</div>':'';
+ var emb=document.getElementById('ojtekEmbed');
+ if(!emb)return; /* standalone: tidak ada embed */
+ var ks=kinds();
+ emb.style.display=ks.length?'':'none';
+ if(!ks.length)return;
+ var head=document.getElementById('ojtekEmbedHead');if(!head)return;
+ var title=ks.length>1?'Data Pool & Listrik/MEP':(ks[0]==='pool'?'Data Pool':'Data Listrik/MEP');
+ var tabs=MENU.filter(function(m){return !m[1]||ks.indexOf(m[1])>=0});
+ head.innerHTML='<div class="ojtek-embed-head"><h3>'+esc(title)+'</h3>'
+  +'<p>Per site, kualitas air, pengingat, kerusakan, antrean offline — semua di dashboard ini</p></div>'
+  +'<div class="ojtek-tabs" role="tablist">'+tabs.map(function(m){
+     return '<button type="button" role="tab" data-tek="'+m[0]+'" class="'
+      +(S.view===m[0]?'on':'')+'">'+m[2]+'</button>'}).join('')+'</div>';
 }
 function renderAll(){renderView();renderDashStrip()}
 
@@ -2767,18 +2793,27 @@ function detailModal(kind,r){
 /* ---------- navigasi & pemasangan menu ---------- */
 function openView(v){
  S.view=v;
- if(PAGE==='teknisi'){document.body.dataset.view='tek'}
- else{document.body.classList.add('ojtek-open');window.scrollTo(0,0)}
- var dr=document.getElementById('ojtekDrawer');if(dr)dr.classList.remove('open');
+ if(PAGE==='teknisi'){
+  if(document.body.dataset.view!=='dashboard'){
+   var b=document.querySelector('.oj-side [data-ojnav="dashboard"]');
+   if(b)b.click();else document.body.dataset.view='dashboard';
+  }
+  load(false);renderAll();
+  var emb=document.getElementById('ojtekEmbed');
+  if(emb)setTimeout(function(){emb.scrollIntoView({behavior:'smooth',block:'start'})},60);
+ }else{
+  document.body.classList.add('ojtek-open');window.scrollTo(0,0);
+  var dr=document.getElementById('ojtekDrawer');if(dr)dr.classList.remove('open');
+  load(false);renderView();
+ }
  var dm=document.getElementById('dropMenu');if(dm)dm.classList.remove('open');
- load(false);renderView();
 }
 function closeView(){
- if(PAGE==='teknisi'){var b=document.querySelector('[data-ojnav="dashboard"],[data-snav="dashboard"]');
+ if(PAGE==='teknisi'){var b=document.querySelector('.oj-side [data-ojnav="dashboard"]');
   if(b)b.click();else document.body.dataset.view='dashboard'}
  else document.body.classList.remove('ojtek-open');
 }
-var MENU=[['dash-pool','pool','🏊 Dashboard Pool'],['dash-mep','mep','⚡ Dashboard Listrik/MEP'],
+var MENU=[['dash-pool','pool','🏊 Ringkasan Pool'],['dash-mep','mep','⚡ Ringkasan Listrik/MEP'],
  ['mine',null,'📋 Laporan Saya'],['sites',null,'📍 Per Site'],['remind',null,'⏰ Pengingat'],
  ['hist','pool','🔧 Riwayat Kerusakan Pool'],['queue',null,'📤 Antrean Offline']];
 function menuButtons(cls){
@@ -2787,36 +2822,27 @@ function menuButtons(cls){
    +(m[1]?' data-tek-kind="'+m[1]+'"':'')+'>'+m[2]+'</button>'}).join('');
 }
 function mountTeknisi(){
- var wrap=document.querySelector('body>.wrap');if(!wrap||document.getElementById('view-tek'))return;
- var sec=document.createElement('section');
- sec.className='panel ojtek';sec.id='view-tek';sec.setAttribute('aria-label','Panel teknisi Pool dan MEP');
- sec.innerHTML='<div id="ojtekBody"></div>';
- var dash=document.getElementById('view-dashboard');
- if(dash&&dash.parentNode===wrap)wrap.insertBefore(sec,dash.nextSibling);else wrap.appendChild(sec);
- ['.oj-side .saas-nav','.saas-side .saas-nav'].forEach(function(sel){
-  var nav=document.querySelector(sel);if(!nav)return;
-  var sep=document.createElement('div');sep.className='ojtek-navsep';sep.textContent='Panel Teknisi';
-  nav.appendChild(sep);
-  var tmp=document.createElement('div');tmp.innerHTML=menuButtons('');
-  while(tmp.firstChild)nav.appendChild(tmp.firstChild);
- });
- var dm=document.getElementById('dropMenu');
- if(dm){var t2=document.createElement('div');t2.innerHTML=menuButtons('');
-  while(t2.firstChild)dm.appendChild(t2.firstChild)}
+ /* OJ-ONE-DASH-v1: data Pool/MEP masuk KE dashboard lama sebagai satu
+    bagian bertab; tidak ada menu Panel Teknisi / dashboard kedua. */
  var main=document.querySelector('.saas-main');
- if(main){var strip=document.createElement('div');strip.id='ojtekStrip';
-  var stats=main.querySelector('.saas-stats');
-  if(stats&&stats.nextSibling)main.insertBefore(strip,stats.nextSibling);else main.appendChild(strip)}
+ if(!main||document.getElementById('ojtekEmbed'))return;
+ var sec=document.createElement('section');
+ sec.className='ojtek ojtek-embed';sec.id='ojtekEmbed';
+ sec.setAttribute('aria-label','Data Pool dan Listrik MEP');
+ sec.innerHTML='<div id="ojtekEmbedHead"></div><div id="ojtekBody"></div>';
+ var stats=main.querySelector('.saas-stats');
+ if(stats&&stats.nextSibling)main.insertBefore(sec,stats.nextSibling);
+ else main.appendChild(sec);
 }
 function mountStandalone(){
- if(inIframe)return; /* di dalam teknisi.html menu sudah ada di sidebar induk */
+ if(inIframe)return; /* di dalam teknisi.html dashboard sudah satu di induk */
  if(document.getElementById('ojtekView'))return;
  var fab=document.createElement('button');fab.id='ojtekFab';fab.type='button';
- fab.textContent='☰ Panel Teknisi';document.body.appendChild(fab);
+ fab.textContent='☰ Menu';document.body.appendChild(fab);
  var dr=document.createElement('div');dr.id='ojtekDrawer';dr.className='ojtek';
- dr.innerHTML='<div class="scrim" data-tekdrawerclose></div><aside><h3>'
-  +(PAGE==='pool'?'Panel Teknisi Pool':'Panel Teknisi Listrik/MEP')+'</h3>'
+ dr.innerHTML='<div class="scrim" data-tekdrawerclose></div><aside><h3>Menu</h3>'
   +'<button type="button" class="m" data-tekback>📝 Form Laporan</button>'
+  +'<a class="m" href="teknisi.html" style="display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:13px 12px;border-radius:12px;font-weight:600;color:inherit;text-decoration:none">🏠 Dashboard</a>'
   +menuButtons('m')+'</aside>';
  document.body.appendChild(dr);
  var view=document.createElement('section');view.id='ojtekView';view.className='ojtek';

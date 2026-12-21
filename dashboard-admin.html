@@ -415,6 +415,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
 
   <main class="main">
     <div class="topbar">
+      <button type="button" id="ojMenuBtn" aria-label="Buka menu">☰</button>
       <div>
         <h1 id="viewTitle">Dashboard Admin</h1>
         <p id="dashSub">Ringkasan Laporan Maintenance</p>
@@ -3403,5 +3404,71 @@ body.glass-ready #ojNotifPanel{background:linear-gradient(180deg,rgba(23,42,78,.
 })();
 </script>
 
+
+<style id="oj-admin-responsive">
+/* OJ-ONE-DASH-v1 admin (22 Des 2026): sidebar satu, di HP jadi drawer
+   dibuka tombol menu; kartu menumpuk, tanpa scroll horizontal. */
+html,body{overflow-x:hidden}
+img,svg,video,iframe{max-width:100%}
+#ojMenuBtn{display:none}
+#ojSideScrim{display:none}
+@media(max-width:860px){
+  .layout{display:block}
+  .sidebar{position:fixed!important;left:0;top:0;bottom:0;height:100dvh!important;width:min(300px,86vw)!important;
+    flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important;
+    padding:20px 16px 84px!important;gap:6px;overflow-y:auto;z-index:60;
+    transform:translateX(-105%);transition:transform .28s cubic-bezier(.32,.72,.24,1);
+    border-radius:0 22px 22px 0!important}
+  body.oj-side-open .sidebar{transform:none}
+  #ojSideScrim{display:block;position:fixed;inset:0;background:rgba(6,24,40,.5);z-index:55;
+    opacity:0;pointer-events:none;transition:opacity .25s}
+  body.oj-side-open #ojSideScrim{opacity:1;pointer-events:auto}
+  .brand{text-align:center!important;padding:4px 6px 14px!important;border-bottom:1px solid rgba(255,255,255,.16)!important;margin-bottom:10px!important}
+  .brand img{width:150px!important}
+  .brand span{display:block!important}
+  .nav-sec{display:block!important}
+  .nav-item{width:100%!important;padding:12px 13px!important;font-size:.95rem!important;min-height:48px}
+  .nav-item svg{display:block!important}
+  .side-foot{margin-top:auto!important;border-top:1px solid rgba(255,255,255,.16)!important;padding-top:14px!important;display:block!important}
+  .user-chip{display:flex!important}
+  .btn-ghost{width:100%!important;margin-top:10px!important;min-height:46px}
+  .main{padding:16px 12px 40px!important}
+  .topbar{gap:10px;margin-bottom:16px}
+  .topbar h1{font-size:1.3rem}
+  #ojMenuBtn{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;flex:none;
+    border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);
+    font-size:1.25rem;cursor:pointer;box-shadow:var(--shadow)}
+  .top-actions{margin-left:0;width:100%}
+  .month-pick{flex:1;justify-content:space-between;min-height:48px}
+  .live-pill{min-height:48px}
+  .kpis{grid-template-columns:1fr 1fr;gap:10px}
+  .card{padding:15px;border-radius:15px;min-width:0}
+  .kpi b{font-size:1.5rem}
+  .jenis-strip{grid-template-columns:1fr;gap:10px}
+  .search{min-width:0;flex:1 1 100%}
+  .select{flex:1;min-height:48px}
+  .legend{margin-left:0;flex-wrap:wrap}
+  .legend button{min-height:42px}
+  .pool-ctl select,.pool-ctl input{min-height:44px;max-width:100%}
+  .att-row,.rem-row,.hist-row,.site-head,.site-rep{flex-wrap:wrap;min-height:48px}
+  .donut{width:min(186px,62vw);height:auto;aspect-ratio:1}
+  .drawer{width:min(440px,100vw)}
+}
+@media(max-width:430px){.kpis{grid-template-columns:1fr 1fr}.topbar h1{font-size:1.18rem}}
+@media(min-width:641px) and (max-width:860px){.kpis{grid-template-columns:repeat(4,1fr)}.jenis-strip{grid-template-columns:1fr 1fr}}
+</style>
+<script id="oj-admin-responsive-js">
+(function(){
+ var scrim=document.createElement('div');scrim.id='ojSideScrim';scrim.setAttribute('aria-hidden','true');
+ document.body.appendChild(scrim);
+ function close(){document.body.classList.remove('oj-side-open')}
+ scrim.addEventListener('click',close);
+ document.addEventListener('click',function(e){
+  if(e.target.closest('#ojMenuBtn')){document.body.classList.toggle('oj-side-open');return}
+  if(e.target.closest('.sidebar .nav-item'))close();
+ });
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+})();
+</script>
 </body>
 </html>
