@@ -371,7 +371,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
     <div class="topbar">
       <div>
         <h1 id="viewTitle">Dashboard Admin</h1>
-        <p id="dashSub">Ringkasan laporan maintenance Ocean Jaya.</p>
+        <p id="dashSub">Ringkasan Laporan Maintenance</p>
       </div>
       <div class="top-actions">
         <span class="live-pill"><i></i>Data langsung dari database</span>
@@ -924,8 +924,7 @@ document.querySelectorAll('[data-view]').forEach(b=>
 function renderSub(){
   const ac=monthAC();
   const hotels=[...new Set(ac.map(r=>(r.hotel||'').trim()).filter(Boolean))];
-  $('#dashSub').textContent='Ringkasan laporan maintenance — '+
-    (hotels.length===1?hotels[0]:'Ocean Jaya')+', '+monthName(state.month)+'.';
+  $('#dashSub').textContent='Ringkasan Laporan Maintenance';
 }
 
 /* ---------- dashboard ---------- */

@@ -954,7 +954,7 @@ if(b==='ac'||b==='pool'||b==='listrik')document.body.dataset.view='dashboard';
     </aside>
     <div class="saas-main">
       <div class="saas-head">
-        <div><h2>Dashboard</h2><p id="saasSub">Ringkasan laporan maintenance — Mövenpick.</p></div>
+        <div><h2>Dashboard</h2><p id="saasSub">Ringkasan Laporan Maintenance</p></div>
         <div class="saas-head-btns">
           <button type="button" class="btn" data-snav="new-pool">Laporan Pool</button>
           <button type="button" class="btn" data-snav="new-listrik">Laporan Listrik/MEP</button>
@@ -2532,7 +2532,7 @@ async function renderDash(){
   const doneN=total-followN;
   const pct=v=>total?Math.round(v/total*100):0;
   const hotels=[...new Set(month.map(r=>(r.hotel||'').trim()).filter(Boolean))];
-  saasText('#saasSub','Ringkasan laporan maintenance — '+(hotels.length===1?hotels[0]:'Mövenpick')+', '+monthName(m)+'.');
+  saasText('#saasSub','Ringkasan Laporan Maintenance');
   saasText('#saasPillAc',acN);
   saasText('#saasPillPool',poolKnown?poolN:'—');
   saasText('#saasPillMep',mepN);
