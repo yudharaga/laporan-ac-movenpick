@@ -5671,5 +5671,88 @@ img,svg,video,iframe{max-width:100%}
   .saas-charts,.saas-bottom{grid-template-columns:1fr 1fr}
 }
 </style>
+
+<!-- OJ-PILL-FIX-v1: pill Online/Keluar/chat tidak menimpa konten (22 Des 2026).
+     Online jadi indikator statis di topbar / kepala dashboard,
+     Keluar HP pindah ke menu burger, chat terangkat di atas nav bawah.
+     Form, data, offline, notifikasi tidak diubah. -->
+<style id="oj-pill-fix-css">
+body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top,0px));z-index:9989}
+#ojOffPill{position:static;flex:none;box-shadow:none;padding:7px 11px;font-size:12.5px}
+@media(max-width:899px){
+  #ojlogoutBtn{display:none!important}
+  #ojLogoutMenu{color:#D92D20;font-weight:700}
+  #ojchatBtn{width:54px;height:54px;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  body[data-view="laporan"] #ojchatBtn{bottom:calc(152px + env(safe-area-inset-bottom,0px))}
+  #ojchatPanel{right:12px;bottom:calc(152px + env(safe-area-inset-bottom,0px));height:min(540px,calc(100dvh - 176px))}
+  body[data-view="laporan"] #ojchatPanel{bottom:calc(218px + env(safe-area-inset-bottom,0px));height:min(540px,calc(100dvh - 242px))}
+  #ojOffPanel{left:auto;right:10px;top:calc(66px + env(safe-area-inset-top,0px));width:min(380px,calc(100vw - 20px))}
+  .topbar{flex-wrap:nowrap;gap:6px}
+  .tb-logoimg{max-width:68px}
+  .tb-search{flex:1 1 0;min-width:0}
+  .topbar #ojOffPill{padding:6px 8px}
+  body[data-view="dashboard"]>.wrap,body[data-view="setting"]>.wrap{padding-bottom:124px}
+  .saas-main{padding-bottom:112px}
+}
+@media(min-width:900px){
+  .saas-head-btns #ojOffPill{align-self:center}
+  #ojOffPanel{left:auto;right:16px;top:76px}
+  body[data-view="subapp"] #ojchatBtn{bottom:88px}
+  body[data-view="subapp"] #ojchatPanel{bottom:158px;height:min(540px,calc(100dvh - 182px))}
+}
+@media print{#ojOffPill,#ojOffPanel{display:none!important}}
+</style>
+<script id="oj-pill-fix-js">
+(function(){
+'use strict';
+
+  function normalize(pill){
+    var spans=pill.querySelectorAll('span');
+    for(var i=0;i<spans.length;i++){
+      var s=spans[i],t=s.textContent;
+      if(s.className==='dot')continue;
+      if(s.classList.contains('cnt')){
+        var m=t.match(/(\d+)/);
+        if(m&&t.length>6){s.title=t;s.textContent='\u23F3 '+m[1];}
+      }else if(/^Offline/.test(t)&&t.length>7){s.title=t;s.textContent='Offline';}
+    }
+  }
+
+  function place(){
+    var pill=document.getElementById('ojOffPill');if(!pill)return;
+    var desktop=window.innerWidth>=900,target;
+    if(desktop&&document.body.dataset.view==='dashboard')
+      target=document.querySelector('.saas-head-btns');
+    else target=document.querySelector('.topbar');
+    if(target&&pill.parentNode!==target){
+      if(target.classList.contains('saas-head-btns'))target.insertBefore(pill,target.firstChild);
+      else{
+        var bell=target.querySelector('.oj-notif-bell'),av=document.getElementById('avatar');
+        target.insertBefore(pill,bell||av||null);
+      }
+    }
+    normalize(pill);
+  }
+  /* Keluar di menu burger HP: proxy ke tombol lama supaya handler,
+     konfirmasi, dan signOut persis sama. Tampil hanya bila tombol
+     lama ditampilkan modul chat (sudah login, bukan admin). */
+  function mountLogoutMenu(){
+    var menu=document.getElementById('dropMenu'),old=document.getElementById('ojlogoutBtn');
+    if(!menu||!old||document.getElementById('ojLogoutMenu'))return;
+    var b=document.createElement('button');
+    b.type='button';b.id='ojLogoutMenu';b.textContent='Keluar';b.hidden=true;
+    b.addEventListener('click',function(){old.click();});
+    menu.appendChild(b);
+    function sync(){b.hidden=old.style.display!=='flex';}
+    new MutationObserver(sync).observe(old,{attributes:true,attributeFilter:['style']});
+    sync();
+  }
+  function tick(){place();mountLogoutMenu();}
+  tick();
+  setInterval(tick,600);
+  window.addEventListener('resize',place);
+  new MutationObserver(place).observe(document.body,{attributes:true,attributeFilter:['data-view']});
+})();
+</script>
 </body>
 </html>
