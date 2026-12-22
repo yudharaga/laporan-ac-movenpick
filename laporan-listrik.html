@@ -136,12 +136,60 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,s
 :root[data-theme="dark"] .in,:root[data-theme="dark"] .btn.gh,:root[data-theme="dark"] .yn button,:root[data-theme="dark"] .tog{background:rgba(255,255,255,.06);color:var(--txt)}
 :root[data-theme="dark"] .wzbox,:root[data-theme="dark"] .modal .box{background:#221d32;color:var(--txt)}
 </style>
+<style>
+/* OJ-MEP-THEME-v1 — background + ikon MEP disamakan tema glass Ocean Jaya
+   (gradasi navy/cyan/violet teknisi.html; di iframe transparan seperti Pool
+   supaya background induk yang tampil). Isi form tidak diubah. */
+:root{color-scheme:light;--navy:#16324F;--acc:#7C5CF1;--line:rgba(21,26,45,.14);--txt:#151A2D;--mute:#5F6880}
+body{min-height:100dvh;background:radial-gradient(900px 560px at 88% -8%,rgba(0,229,255,.30),transparent 62%),radial-gradient(820px 620px at -12% 108%,rgba(124,92,241,.32),transparent 62%),radial-gradient(620px 420px at 55% 112%,rgba(29,182,164,.20),transparent 65%),linear-gradient(160deg,#EEF7FF 0%,#F6F3FF 48%,#EAFBF7 100%);background-attachment:fixed}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stats>div:nth-child(3){color:#7DD3FC!important}:root:not([data-theme="light"]) .stats>div:nth-child(4){color:#5EEAD4!important}}
+:root[data-theme="dark"] .stats>div:nth-child(3){color:#7DD3FC!important}:root[data-theme="dark"] .stats>div:nth-child(4){color:#5EEAD4!important}
+html.oj-embedded{background:transparent}html.oj-embedded body{background:transparent!important;background-image:none!important}
+.top,#tabbar,#fnav,#steps{background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.84));border-color:rgba(255,255,255,.85);backdrop-filter:blur(20px) saturate(165%);-webkit-backdrop-filter:blur(20px) saturate(165%)}
+.card{background:linear-gradient(155deg,rgba(255,255,255,.72),rgba(255,255,255,.38));border:1px solid rgba(255,255,255,.72);box-shadow:0 18px 45px rgba(21,26,45,.11),inset 0 1px 0 rgba(255,255,255,.85);backdrop-filter:blur(20px) saturate(165%);-webkit-backdrop-filter:blur(20px) saturate(165%)}
+.tile{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.45);box-shadow:0 14px 30px rgba(21,26,45,.22),inset 0 1px 0 rgba(255,255,255,.5)}
+.tile::after{content:"";position:absolute;inset:0;background:radial-gradient(220px 140px at 85% -20%,rgba(255,255,255,.45),transparent 65%),linear-gradient(155deg,rgba(255,255,255,.22),transparent 55%);pointer-events:none}
+.tile>*{position:relative;z-index:1}
+.tile .ic{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.tile .ic svg{display:block}
+.stats>div{background:linear-gradient(155deg,rgba(255,255,255,.55),rgba(255,255,255,.28));border:1px solid rgba(255,255,255,.65)}
+.stats .st-ic{display:grid;place-items:center;height:22px;color:var(--acc)}
+.stats .st-ic svg{width:18px;height:18px}
+#tabbar button i{display:grid;place-items:center;height:24px}
+#tabbar button i svg{display:block}
+.mic{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:rgba(124,92,241,.12);border:1px solid rgba(124,92,241,.22);color:#6847E0}
+.mic svg{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--line:rgba(255,255,255,.14);--txt:#F2F6FF;--mute:#B9C6DE}}
+:root[data-theme="dark"]{color-scheme:dark;--line:rgba(255,255,255,.14);--txt:#F2F6FF;--mute:#B9C6DE}
+@media (prefers-color-scheme:dark){
+ :root:not([data-theme="light"]) body{background:radial-gradient(900px 620px at 12% -6%,rgba(96,150,214,.5),transparent 62%),radial-gradient(820px 560px at 88% 108%,rgba(124,92,241,.34),transparent 60%),radial-gradient(640px 480px at 62% 18%,rgba(29,182,164,.16),transparent 60%),linear-gradient(160deg,#0D1B36 0%,#081226 52%,#040A18 100%);background-attachment:fixed}
+ :root:not([data-theme="light"]) .top,:root:not([data-theme="light"]) #tabbar,:root:not([data-theme="light"]) #fnav,:root:not([data-theme="light"]) #steps{background:linear-gradient(180deg,rgba(23,42,78,.72),rgba(5,10,22,.86));border-color:rgba(255,255,255,.16)}
+ :root:not([data-theme="light"]) .card{background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border-color:rgba(255,255,255,.15);box-shadow:0 18px 44px rgba(2,6,18,.42),inset 0 1px 0 rgba(255,255,255,.12)}
+ :root:not([data-theme="light"]) .stats>div{background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.04));border-color:rgba(255,255,255,.14)}
+ :root:not([data-theme="light"]) .mic{background:rgba(124,92,241,.20);border-color:rgba(165,243,252,.24);color:#C4B5FD}
+ :root:not([data-theme="light"]) .li,:root:not([data-theme="light"]) .mrow,:root:not([data-theme="light"]) .cr,:root:not([data-theme="light"]) .ck-row,:root:not([data-theme="light"]) .tb th,:root:not([data-theme="light"]) .tb td{border-color:rgba(255,255,255,.10)}
+ :root:not([data-theme="light"]) .expl{background:rgba(255,255,255,.06);color:#B9C6DE}
+ :root:not([data-theme="light"]) .tag{background:rgba(255,255,255,.10);color:#F2F6FF}
+ :root:not([data-theme="light"]) .wzbox,:root:not([data-theme="light"]) .modal .box{background:linear-gradient(180deg,rgba(23,42,78,.97),rgba(5,10,22,.98));color:#F2F6FF}
+}
+:root[data-theme="dark"] body{background:radial-gradient(900px 620px at 12% -6%,rgba(96,150,214,.5),transparent 62%),radial-gradient(820px 560px at 88% 108%,rgba(124,92,241,.34),transparent 60%),radial-gradient(640px 480px at 62% 18%,rgba(29,182,164,.16),transparent 60%),linear-gradient(160deg,#0D1B36 0%,#081226 52%,#040A18 100%);background-attachment:fixed}
+:root[data-theme="dark"] .top,:root[data-theme="dark"] #tabbar,:root[data-theme="dark"] #fnav,:root[data-theme="dark"] #steps{background:linear-gradient(180deg,rgba(23,42,78,.72),rgba(5,10,22,.86));border-color:rgba(255,255,255,.16)}
+:root[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border-color:rgba(255,255,255,.15);box-shadow:0 18px 44px rgba(2,6,18,.42),inset 0 1px 0 rgba(255,255,255,.12)}
+:root[data-theme="dark"] .stats>div{background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.04));border-color:rgba(255,255,255,.14)}
+:root[data-theme="dark"] .mic{background:rgba(124,92,241,.20);border-color:rgba(165,243,252,.24);color:#C4B5FD}
+:root[data-theme="dark"] .li,:root[data-theme="dark"] .mrow,:root[data-theme="dark"] .cr,:root[data-theme="dark"] .ck-row,:root[data-theme="dark"] .tb th,:root[data-theme="dark"] .tb td{border-color:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .expl{background:rgba(255,255,255,.06);color:#B9C6DE}
+:root[data-theme="dark"] .tag{background:rgba(255,255,255,.10);color:#F2F6FF}
+:root[data-theme="dark"] .wzbox,:root[data-theme="dark"] .modal .box{background:linear-gradient(180deg,rgba(23,42,78,.97),rgba(5,10,22,.98));color:#F2F6FF}
+html.oj-embedded{background:transparent}html.oj-embedded body{background:transparent!important;background-image:none!important}
+</style>
+<script>try{if(window.top!==window.self)document.documentElement.classList.add('oj-embedded')}catch(e){document.documentElement.classList.add('oj-embedded')}</script>
 </head>
 <body>
 <div class="top"><button id="tBack" class="hide">←</button><div class="sp"><b id="tT">Laporan Maintenance MEP</b><small id="tS"></small></div></div>
 <div id="steps" class="hide"></div>
 <main id="view"></main>
-<nav id="tabbar"><button data-v="home"><i>🏠</i>Laporan</button><button data-v="list"><i>📋</i>Riwayat</button><button data-v="master"><i>👷</i>Master</button></nav>
+<nav id="tabbar"><button data-v="home"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>Laporan</button><button data-v="list"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></i>Riwayat</button><button data-v="master"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 6"/></svg></i>Master</button></nav>
 <div id="fnav" class="hide"><button class="btn gh" id="fPrev">← Kembali</button><button class="btn pri" id="fNext">Lanjut →</button></div>
 <div class="wz" id="wz"><div class="wzbox"><div class="wzh"><div class="note" id="wzK"></div><h2 id="wzT"></h2><div id="wzSteps"><i></i><i></i><i></i><i></i><i></i></div></div><div id="wzB"></div><div class="wzf"><button class="btn gh" id="wzBack">Batal</button><button class="btn pri" id="wzNext">Lanjut →</button></div></div></div>
 <div class="toast" id="toast"></div>
@@ -156,7 +204,7 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,s
    ========================================================= */
 const TYPES={
 elektrikal:{
-  name:'Elektrikal',code:'ELK',color:'#d97706',icon:'⚡',
+  name:'Elektrikal',code:'ELK',color:'#d97706',icon:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>',
   desc:'Sambungan instalasi, konsleting, lampu, saklar & stop kontak, grounding',
   ident:[{k:'lokasi',l:'Lokasi / Area / No. Kamar',req:1,ph:'mis. Koridor Lt. 2, Kamar 205'}],
   k3:[
@@ -220,7 +268,7 @@ elektrikal:{
     ['lux','Pencahayaan','lux','sesuai area']]
 },
 panel:{
-  name:'Panel',code:'PNL',color:'#2563eb',icon:'🗄️',
+  name:'Panel',code:'PNL',color:'#2563eb',icon:'<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/><path d=\"M8 7h8M8 12h8M8 17h8\"/><circle cx=\"10\" cy=\"7\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"15\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"11\" cy=\"17\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/></svg>',
   desc:'Cek ampere, pengencangan baut, thermal, pembersihan, komponen panel',
   ident:[
     {k:'panel',l:'Nama / Kode Panel',req:1,ph:'mis. SDP-LT3, LVMDP-01'},
@@ -289,7 +337,7 @@ panel:{
   outgoing:true
 },
 plumbing:{
-  name:'Plumbing',code:'PLB',color:'#0d9488',icon:'🚰',
+  name:'Plumbing',code:'PLB',color:'#0d9488',icon:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>',
   desc:'Pompa, instalasi pemipaan, kebocoran, sanitary, saluran tersumbat',
   ident:[
     {k:'lokasi',l:'Lokasi / Area / No. Kamar',req:1,ph:'mis. Ruang Pompa, Kamar 205'},
@@ -513,8 +561,8 @@ async function renderHome(){
   <div class="sec-t" style="margin:4px 2px 8px">Buat Laporan Baru</div>
   <div class="tiles">${Object.entries(TYPES).map(([k,t])=>`<button class="tile" style="background:${t.color}" onclick="startForm('${k}')"><div class="ic">${t.icon}</div><div><b>${t.name}</b><span>${t.desc}</span></div></button>`).join('')}</div>
   ${drafts.length?`<div class="card"><div class="sec-t">Draft Belum Disimpan</div>${drafts.map(d=>`<div class="li" onclick="startForm('${d.type}')"><span class="badge" style="background:${TYPES[d.type].color}">${TYPES[d.type].code}</span><div class="sp"><b>${esc(propById(d.propId)?.nama||'Draft '+TYPES[d.type].name)}</b><div class="note">${fmtTgl(d.tgl)} · ${(d.jobs||[]).length} pekerjaan · lanjutkan</div></div><span>›</span></div>`).join('')}</div>`:''}
-  ${await (async()=>{const lb=await kvGet('lastBackup');return S.reports.length&&(!lb||Date.now()-lb>7*864e5)?`<div class="card warnc" onclick="show('list')" style="cursor:pointer"><b>💾 Saatnya backup data</b><div class="note">${lb?'Backup terakhir lebih dari 7 hari lalu.':'Data laporan belum pernah dibackup.'} Ketuk untuk backup di Riwayat.</div></div>`:''})()}
-  <div class="card"><div class="sec-t">Bulan Ini</div><div class="stats"><div><b>${thisM.length}</b>Laporan</div>${Object.entries(TYPES).map(([k,t])=>`<div style="color:${t.color}"><b>${thisM.filter(r=>r.type===k).length}</b>${t.name}</div>`).join('')}</div></div>
+  ${await (async()=>{const lb=await kvGet('lastBackup');return S.reports.length&&(!lb||Date.now()-lb>7*864e5)?`<div class="card warnc" onclick="show('list')" style="cursor:pointer"><b>Saatnya backup data</b><div class="note">${lb?'Backup terakhir lebih dari 7 hari lalu.':'Data laporan belum pernah dibackup.'} Ketuk untuk backup di Riwayat.</div></div>`:''})()}
+  <div class="card"><div class="sec-t">Bulan Ini</div><div class="stats"><div><span class="st-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg></span><b>${thisM.length}</b>Laporan</div>${Object.entries(TYPES).map(([k,t])=>`<div style="color:${t.color}"><span class="st-ic">${t.icon}</span><b>${thisM.filter(r=>r.type===k).length}</b>${t.name}</div>`).join('')}</div></div>
   <div class="card"><div class="sec-t">Laporan Terakhir</div>${S.reports.slice(0,6).map(liReport).join('')||'<div class="note">Belum ada laporan.</div>'}</div>`;
 }
 function liReport(r){const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];
@@ -531,11 +579,11 @@ function renderMaster(){
   const noAsg=m.teknisi.filter(t=>!(t.propertyIds||[]).length).length;
   $('#view').innerHTML=`
   <div class="card"><div class="sec-t">Wizard Master Data</div><div class="note mb">Isi atau ubah data master per bagian, atau jalankan wizard lengkap langkah demi langkah.</div>
-   ${sec(0,'🏢','Perusahaan & Kop',esc(m.company||'Belum diisi'))}
-   ${sec(1,'🏨','Property',m.properties.length+' property')}
-   ${sec(2,'👷','Teknisi',m.teknisi.length+' teknisi')}
-   ${sec(3,'🔗','Penugasan Teknisi',noAsg?noAsg+' teknisi belum ditugaskan':'Semua teknisi sudah ditugaskan')}
-   <button class="btn pri" style="width:100%;margin-top:10px" onclick="openWizard(0)">🧙 Jalankan Wizard Lengkap</button></div>
+   ${sec(0,'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/></svg>','Perusahaan & Kop',esc(m.company||'Belum diisi'))}
+   ${sec(1,'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M10 21v-6h4v6"/></svg>','Property',m.properties.length+' property')}
+   ${sec(2,'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 6"/></svg>','Teknisi',m.teknisi.length+' teknisi')}
+   ${sec(3,'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>','Penugasan Teknisi',noAsg?noAsg+' teknisi belum ditugaskan':'Semua teknisi sudah ditugaskan')}
+   <button class="btn pri" style="width:100%;margin-top:10px" onclick="openWizard(0)">Jalankan Wizard Lengkap</button></div>
   <div class="card"><div class="row"><div class="sp">${m.logo?`<img src="${m.logo.d}" style="height:40px;max-width:90px;object-fit:contain;float:left;margin-right:10px">`:''}<div class="note">Perusahaan (kop PDF)</div><b>${esc(m.company||'—')}</b><div class="note">${esc(m.alamat||'')}</div></div></div>
 </div>
   <div class="card"><div class="sec-t">Teknisi & Penugasan (${m.teknisi.length})</div>
@@ -765,7 +813,7 @@ const monthName=ym=>{const[y,m]=ym.split('-');return BLN[+m-1]+' '+y};
 async function renderList(){setTop('Riwayat Laporan','Seluruh laporan',false);const d=filtered();const lb=await kvGet('lastBackup');
   const months=[...new Set(d.map(r=>r.tgl.slice(0,7)))].sort().reverse();const nf=S.reports.reduce((s,r)=>s+(r.jobs||[]).reduce((a,J)=>a+(J.pb?1:0)+(J.pa?1:0)+(J.px||[]).length,0),0);
   const old=!lb||Date.now()-lb>7*864e5;
-  $('#view').innerHTML=`<div class="card ${old&&S.reports.length?'warnc':''}"><div class="sec-t">💾 Backup Data</div>
+  $('#view').innerHTML=`<div class="card ${old&&S.reports.length?'warnc':''}"><div class="sec-t">Backup Data</div>
    <div class="stats"><div><b>${S.reports.length}</b>Laporan</div><div><b>${nf}</b>Foto</div><div><b style="font-size:14px;line-height:25px">${lb?fmtTgl(new Date(lb).toISOString().slice(0,10)):'Belum'}</b>Backup terakhir</div></div>
    <div class="note" style="margin:8px 0">${old?'Backup belum dilakukan dalam 7 hari terakhir. ':''}Backup menyimpan <b>seluruh laporan, foto & master data</b> dalam satu file. Simpan ke Google Drive / WhatsApp agar aman bila HP hilang atau cache terhapus.</div>
    <div class="row"><button class="btn pri sp" onclick="backup()">⬇ Backup Semua Data</button><button class="btn gh" onclick="$('#resIn').click()">⬆ Restore</button></div></div>
