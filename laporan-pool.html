@@ -630,7 +630,7 @@ function renderTekChips(){
   const inCharge=form.propId?all.filter(t=>(t.propertyIds||[]).includes(form.propId)):all;
   const others=form.propId?all.filter(t=>!inCharge.includes(t)):[];
   const shown=showAllTek?inCharge.concat(others):inCharge.concat(others.filter(t=>form.tekIds.includes(t.id)));
-  const chip=t=>{const on=form.tekIds.includes(t.id);return`<span class="tog ${on?'on':''}" data-tek="${esc(t.id)}"><span class="ck">${on?'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4"><path d="M4 12l5 5L20 6"/></svg>':''}</span>${esc(t.nama)}</span>`};
+  const chip=t=>{const on=form.tekIds.includes(t.id);return`<span class="tog ${on?'on':''}" data-tekchip="${esc(t.id)}"><span class="ck">${on?'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4"><path d="M4 12l5 5L20 6"/></svg>':''}</span>${esc(t.nama)}</span>`};
   $('#tekChips').innerHTML=!all.length?'<div class="note">Belum ada teknisi.</div>':(shown.length?shown.map(chip).join(''):'<div class="note">Belum ada teknisi in-charge di property ini.</div>');
   const mb=$('#tekMore');const hiddenOthers=others.filter(t=>!form.tekIds.includes(t.id)).length;
   if(others.length&&(showAllTek||hiddenOthers)){mb.classList.remove('hide');mb.textContent=showAllTek?'Sembunyikan teknisi dari property lain':`+ Teknisi bantuan dari property lain (${hiddenOthers})`}else mb.classList.add('hide');
@@ -675,7 +675,7 @@ function bindForm(){
     // otomatis pilih teknisi in-charge bila belum ada pilihan
     if(!form.tekIds.length){const ic=S.master.teknisi.filter(t=>(t.propertyIds||[]).includes(form.propId));if(ic.length===1)form.tekIds=[ic[0].id]}
     renderTekChips()};
-  $('#tekChips').onclick=e=>{const c=e.target.closest('[data-tek]');if(!c)return;const id=c.dataset.tek;const i=form.tekIds.indexOf(id);if(i>=0)form.tekIds.splice(i,1);else form.tekIds.push(id);renderTekChips()};
+  $('#tekChips').onclick=e=>{const c=e.target.closest('[data-tekchip]');if(!c)return;const id=c.dataset.tekchip;const i=form.tekIds.indexOf(id);if(i>=0)form.tekIds.splice(i,1);else form.tekIds.push(id);renderTekChips()};
   $('#tekMore').onclick=()=>{showAllTek=!showAllTek;renderTekChips()};
   $('#fTgl').onchange=e=>form.tgl=e.target.value;
   $('#fJam').onchange=e=>form.jam=e.target.value;
@@ -1121,6 +1121,7 @@ $('#wzBack').onclick=()=>{if(wz.step===0)closeWizard();else{wz.step--;renderWz()
 /* ================= NAVIGASI ================= */
 let cur='form';
 function show(v){
+  document.body.classList.remove('ojtek-open'); /* OJ-TEK-BANTUAN-FIX-v1 */
   cur=v;['form','list','detail','rekap','master'].forEach(k=>$('#v-'+k).classList.toggle('hide',k!==v));
   $$('nav.bot button').forEach(b=>b.classList.toggle('on',b.dataset.v===v||(v==='detail'&&b.dataset.v==='list')));
   if(v==='form')renderForm();if(v==='list')renderList();if(v==='detail')renderDetail();if(v==='rekap')renderRekap();if(v==='master')renderMaster();
@@ -2851,7 +2852,10 @@ function mountStandalone(){
 }
 document.addEventListener('click',function(e){
  var t=e.target.closest('[data-tek]');
- if(t){e.preventDefault();openView(t.getAttribute('data-tek'));return}
+ /* OJ-TEK-BANTUAN-FIX-v1: hanya menu tek valid; chip teknisi form
+    (data-tekchip) dan atribut lain tidak boleh membuka view kosong */
+ if(t&&MENU.some(function(m){return m[0]===t.getAttribute('data-tek')})){
+  e.preventDefault();openView(t.getAttribute('data-tek'));return}
  if(e.target.closest('[data-tekback]')){closeView();
   var dr=document.getElementById('ojtekDrawer');if(dr)dr.classList.remove('open');return}
  if(e.target.closest('[data-tekdrawerclose]')){

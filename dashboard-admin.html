@@ -3470,5 +3470,71 @@ img,svg,video,iframe{max-width:100%}
  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
 })();
 </script>
+
+<!-- OJ-SIDEBAR-SCROLL-v1 (23 Des 2026): sidebar admin bisa scroll bila
+     layar mentok/pendek. Daftar menu masuk area scroll sendiri; logo,
+     akun, dan Keluar tetap diam dan terjangkau. Berlaku expand +
+     collapse dan drawer HP. Form tidak diubah. -->
+<style id="oj-sidebar-scroll-css">
+.sidebar>.brand,.sidebar>.side-foot{flex:none}
+.oj-side-scroll{
+  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.38) transparent;
+  padding:2px 6px 6px 2px;margin:-2px -6px -6px -2px;position:relative;z-index:2;
+}
+.oj-side-scroll::-webkit-scrollbar{width:5px}
+.oj-side-scroll::-webkit-scrollbar-track{background:transparent}
+.oj-side-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.38);border-radius:99px}
+.oj-side-scroll::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.6)}
+.oj-side-scroll .nav-item,.oj-side-scroll .nav-sec{flex:none}
+@media (min-width:861px){
+  /* collapse: ruang kiri untuk titik aktif agar tidak terpotong scroll */
+  body.sb-collapsed .oj-side-scroll{padding-left:12px;margin-left:-12px;padding-right:2px;margin-right:-2px}
+}
+@media (max-width:860px){
+  /* drawer HP: menu scroll di dalam, akun + Keluar tetap di bawah */
+  .sidebar{overflow:hidden!important}
+  .oj-side-scroll{gap:6px}
+}
+@media print{.oj-side-scroll{overflow:visible}}
+</style>
+<script id="oj-sidebar-scroll-js">
+(function(){
+'use strict';
+  var sidebar=document.querySelector('.sidebar');
+  if(!sidebar||sidebar.querySelector('.oj-side-scroll'))return;
+  var foot=sidebar.querySelector('.side-foot');
+  var items=Array.prototype.slice.call(
+    sidebar.querySelectorAll(':scope > .nav-item, :scope > .nav-sec'));
+  if(!items.length)return;
+  var box=document.createElement('div');
+  box.className='oj-side-scroll';
+  sidebar.insertBefore(box,items[0]);
+  items.forEach(function(it){box.appendChild(it)});
+  if(foot&&foot.parentNode!==sidebar)sidebar.appendChild(foot);
+  /* indikator pill aktif mengikuti scroll menu; sembunyi bila menu
+     aktif sedang di luar area scroll */
+  function sync(){
+    var ind=sidebar.querySelector('.nav-indicator');
+    var item=sidebar.querySelector('.nav-item.active[data-view]');
+    if(!ind||!item||window.innerWidth<=860)return;
+    var br=item.getBoundingClientRect(),sr=sidebar.getBoundingClientRect(),
+        xr=box.getBoundingClientRect();
+    if(br.bottom<xr.top+2||br.top>xr.bottom-2){ind.style.opacity='0';return}
+    ind.style.top=(br.top-sr.top)+'px';
+    ind.style.height=item.offsetHeight+'px';
+    ind.style.opacity='1';
+  }
+  var raf=0;
+  box.addEventListener('scroll',function(){
+    if(raf)return;raf=requestAnimationFrame(function(){raf=0;sync()});
+  },{passive:true});
+  window.addEventListener('resize',sync);
+  document.addEventListener('click',function(){setTimeout(sync,60);setTimeout(sync,520)});
+  new MutationObserver(function(){requestAnimationFrame(sync)})
+    .observe(sidebar,{attributes:true,attributeFilter:['class'],subtree:true});
+})();
+</script>
 </body>
 </html>

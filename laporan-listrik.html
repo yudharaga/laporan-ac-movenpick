@@ -541,7 +541,7 @@ function unbalance(a){const v=a.map(Number).filter(x=>!isNaN(x)&&x>0);if(v.lengt
    ========================================================= */
 let view='home',F=null,step=0,detailId=null;
 function setTop(t,sub,back){$('#tT').textContent=t;$('#tS').textContent=sub||S.master.company;$('#tBack').classList.toggle('hide',!back)}
-function show(v){view=v;window.scrollTo(0,0);
+function show(v){document.body.classList.remove('ojtek-open');view=v;window.scrollTo(0,0); /* OJ-TEK-BANTUAN-FIX-v1 */
   const inForm=v==='form';$('#tabbar').classList.toggle('hide',inForm);$('#fnav').classList.toggle('hide',!inForm);$('#steps').classList.toggle('hide',!inForm);
   $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v||(v==='detail'&&b.dataset.v==='list')));
   document.documentElement.style.setProperty('--acc',inForm?TYPES[F.type].color:'#0f2a44');
@@ -2526,7 +2526,10 @@ function mountStandalone(){
 }
 document.addEventListener('click',function(e){
  var t=e.target.closest('[data-tek]');
- if(t){e.preventDefault();openView(t.getAttribute('data-tek'));return}
+ /* OJ-TEK-BANTUAN-FIX-v1: hanya menu tek valid; chip teknisi form
+    (data-tekchip) dan atribut lain tidak boleh membuka view kosong */
+ if(t&&MENU.some(function(m){return m[0]===t.getAttribute('data-tek')})){
+  e.preventDefault();openView(t.getAttribute('data-tek'));return}
  if(e.target.closest('[data-tekback]')){closeView();
   var dr=document.getElementById('ojtekDrawer');if(dr)dr.classList.remove('open');return}
  if(e.target.closest('[data-tekdrawerclose]')){
