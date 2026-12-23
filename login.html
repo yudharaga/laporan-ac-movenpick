@@ -125,7 +125,7 @@ input:focus{border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18),0 0 1
     <div id="authBox" class="hidden">
 
       <form id="loginForm">
-        <label for="liEmail">Email atau Username</label>
+        <label for="liEmail">Username atau Email</label>
         <input id="liEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="nama@gmail.com atau username">
         <label for="liPass">Kata sandi</label>
         <input id="liPass" type="password" autocomplete="current-password" required placeholder="••••••••">
@@ -259,7 +259,7 @@ auth.onAuthStateChanged(async user=>{
     const prof=snap&&snap.exists?snap.data():{};
     const name=prof.username||user.displayName||(user.email||'').split('@')[0]||'User';
     $('#sessName').textContent=name;
-    $('#sessEmail').textContent=user.email||'';
+    $('#sessEmail').textContent=/@users\.ocean-jaya\.local$/i.test(user.email||'')?'Tanpa Gmail':(user.email||'');
     $('#sessAvatar').textContent=(name[0]||'U').toUpperCase();
     $('#sessRole').textContent=sessionRole==='admin'?'Level Admin':'Level Teknisi';
     $('#checking').style.display='none';
@@ -332,6 +332,7 @@ $('#forgotForm').addEventListener('submit',async e=>{
     }
     const email=await registeredEmail(id);
     if(!email){showErr('Email tidak terdaftar.');return}
+    if(/@users\.ocean-jaya\.local$/i.test(email)){showErr('Akun ini dibuat tanpa Gmail, jadi link reset tidak bisa dikirim. Hubungi admin untuk kata sandi baru, atau ganti kata sandi sendiri di Setting bila masih bisa masuk.');return}
     /* Kirim link reset: continue URL ke halaman login — link email membuka
        handler bawaan Firebase, sesudah password diganti tombol Continue
        kembali ke login (halaman reset custom belum bisa jadi action URL,
@@ -359,5 +360,6 @@ $('#forgotForm').addEventListener('submit',async e=>{
   finally{btn.disabled=false;btn.textContent='Kirim Link Reset Kata Sandi'}
 });
 </script>
+<!-- OJ-USER-TANPA-GMAIL-v1 login username tanpa Gmail -->
 </body>
 </html>

@@ -1034,6 +1034,14 @@ if(b==='ac'||b==='pool'||b==='listrik')document.body.dataset.view='dashboard';
       <div><b>Akun cloud</b><span id="setEmail">Belum masuk</span></div>
       <button class="btn" id="setLogout" type="button">Keluar Akun</button>
     </div>
+    <div class="setrow" id="ojGantiSandiRow">
+      <div><b>Ganti kata sandi</b><span>Akun tanpa Gmail juga bisa. Isi kata sandi sekarang, lalu kata sandi baru.</span>
+        <div style="display:grid;gap:8px;margin-top:10px;max-width:340px">
+          <input id="ojPassNow" type="password" placeholder="Kata sandi sekarang" autocomplete="current-password" style="padding:11px 12px;border-radius:12px;border:1.5px solid rgba(127,150,170,.45);background:transparent;color:inherit">
+          <input id="ojPassNew" type="password" placeholder="Kata sandi baru (minimal 6 karakter)" autocomplete="new-password" style="padding:11px 12px;border-radius:12px;border:1.5px solid rgba(127,150,170,.45);background:transparent;color:inherit">
+        </div></div>
+      <button class="btn" id="ojChangePass" type="button">Ganti Kata Sandi</button>
+    </div>
     <div class="setrow">
       <div><b>Auto-save</b><span>Simpan otomatis 1,5 detik setelah ada perubahan. Kalau mati, ketuk "Simpan laporan".</span></div>
       <label class="switch"><input type="checkbox" id="setAutosave" checked><i></i></label>
@@ -5852,5 +5860,32 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
  try{if(window.firebase&&firebase.apps&&firebase.apps.length)firebase.auth().onAuthStateChanged(function(u){loggedIn=!!u;tick();});}catch(e){}
 })();
 </script>
+
+<script id="oj-ganti-sandi-teknisi-v1">
+(function(){'use strict';
+ var btn=document.getElementById('ojChangePass');if(!btn)return;
+ function cleanEmail(){
+  var el=document.getElementById('setEmail');if(!el)return;
+  var t=(el.textContent||'').trim();
+  if(/@users\.ocean-jaya\.local$/i.test(t))el.textContent=t.replace(/@users\.ocean-jaya\.local$/i,'')+' (tanpa Gmail)';
+ }
+ cleanEmail();setInterval(cleanEmail,1200);
+ btn.addEventListener('click',async function(){
+  var now=document.getElementById('ojPassNow').value,nw=document.getElementById('ojPassNew').value;
+  if(!now||nw.length<6){alert('Isi kata sandi sekarang dan kata sandi baru minimal 6 karakter.');return}
+  btn.disabled=true;btn.textContent='Mengganti…';
+  try{
+   var user=firebase.auth().currentUser;if(!user)throw new Error('Belum login.');
+   var cred=firebase.auth.EmailAuthProvider.credential(user.email,now);
+   await user.reauthenticateWithCredential(cred);
+   await user.updatePassword(nw);
+   document.getElementById('ojPassNow').value='';document.getElementById('ojPassNew').value='';
+   alert('Kata sandi berhasil diganti. Login berikutnya pakai kata sandi baru.');
+  }catch(e){alert('Gagal ganti kata sandi: '+((e&&e.code)==='auth/wrong-password'||(e&&e.code)==='auth/invalid-credential'?'kata sandi sekarang salah.':(e.message||e)))}
+  finally{btn.disabled=false;btn.textContent='Ganti Kata Sandi'}
+ });
+})();
+</script>
+<!-- OJ-REVISI-23DES-v1 user tanpa Gmail + ganti kata sandi sendiri -->
 </body>
 </html>

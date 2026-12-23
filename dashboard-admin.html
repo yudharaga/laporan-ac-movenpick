@@ -594,7 +594,7 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
     <div id="view-teknisi" class="hidden">
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Tambah User Baru</h2>
-          <p class="card-sub">Pembuatan akun admin &amp; teknisi sekarang satu pintu di menu <b>Setting</b> (form Buat User Baru: nama, username, email, kata sandi, level, dan bidang kerja).</p></div>
+          <p class="card-sub">Pembuatan akun admin &amp; teknisi sekarang satu pintu di menu <b>Setting</b> (form Buat User Baru: nama, username, kata sandi awal, level, dan bidang kerja — <b>tidak perlu Gmail</b>).</p></div>
           <button class="btn" id="gotoSettingUser" type="button" style="margin-left:auto">Buka Form di Setting</button></div>
       </div>
 
@@ -685,14 +685,14 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
            (catatan target grafik + jadwal maintenance), default 60 unit / 3 bulan. -->
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><div><h2>Buat User Baru</h2>
-          <p class="card-sub">Satu form untuk admin dan teknisi. User baru langsung bisa masuk lewat halaman login pakai username atau Gmail + kata sandi awal ini. Sesi admin yang sedang login tidak ikut terganti. Username huruf kecil, boleh huruf/angka/titik/underscore, tanpa spasi. Bidang kerja: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya Pool, Teknisi Listrik/MEP hanya Listrik/MEP, Semua melihat ketiganya. Admin selalu bidang Semua.</p></div></div>
+          <p class="card-sub">Satu form untuk admin dan teknisi, <b>tidak perlu Gmail</b>: cukup nama, username, dan kata sandi awal. User baru langsung bisa masuk lewat halaman login pakai <b>username + kata sandi awal</b> ini, lalu bisa ganti kata sandi sendiri di Setting. Gmail boleh dikosongkan (hanya untuk link reset bila diisi). Sesi admin yang sedang login tidak ikut terganti. Username huruf kecil, boleh huruf/angka/titik/underscore, tanpa spasi. Bidang kerja: Maintenance AC hanya melihat laporan AC, Teknisi Pool hanya Pool, Teknisi Listrik/MEP hanya Listrik/MEP, Semua melihat ketiganya. Admin selalu bidang Semua.</p></div></div>
         <form id="newUserForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
           <div class="field" style="margin:0"><label for="nuNama">Nama</label>
             <input id="nuNama" type="text" required maxlength="60" placeholder="mis. Budi Santoso" style="max-width:none"></div>
           <div class="field" style="margin:0"><label for="nuUser">Username</label>
             <input id="nuUser" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false" placeholder="mis. budi07" style="max-width:none"></div>
-          <div class="field" style="margin:0"><label for="nuEmail">Gmail</label>
-            <input id="nuEmail" type="email" required placeholder="nama@gmail.com" style="max-width:none"></div>
+          <div class="field" style="margin:0"><label for="nuEmail">Gmail (opsional)</label>
+            <input id="nuEmail" type="email" placeholder="Boleh dikosongkan" style="max-width:none"></div>
           <div class="field" style="margin:0"><label for="nuPass">Kata sandi awal</label>
             <input id="nuPass" type="text" required minlength="6" placeholder="Minimal 6 karakter" style="max-width:none"></div>
           <div class="field" style="margin:0"><label for="nuLevel">Level</label>
@@ -725,8 +725,13 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
         <div class="field"><label for="myUsername">Username</label>
           <input id="myUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9._]+" autocapitalize="none" spellcheck="false"></div>
         <button class="btn soft" id="saveUsername" type="button">Simpan Username</button>
-        <div class="field" style="margin-top:24px"><label>Kata sandi</label>
-          <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
+        <div class="field" style="margin-top:24px"><label>Ganti kata sandi sendiri</label>
+          <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Untuk akun tanpa Gmail juga bisa. Isi kata sandi sekarang, lalu kata sandi baru.</p>
+          <input id="myPassNow" type="password" placeholder="Kata sandi sekarang" autocomplete="current-password" style="margin-bottom:8px">
+          <input id="myPassNew" type="password" placeholder="Kata sandi baru (minimal 6 karakter)" autocomplete="new-password" style="margin-bottom:8px">
+          <button class="btn soft" id="changeMyPass" type="button">Ganti Kata Sandi</button></div>
+        <div class="field" style="margin-top:24px"><label>Kata sandi via email</label>
+          <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini (hanya bila akun punya Gmail asli).</p>
           <button class="btn soft" id="resetPass" type="button">Kirim Link Reset Kata Sandi</button></div>
         <div class="field" style="margin-top:24px"><label>Keluar akun</label>
           <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Keluar dari akun admin ini. Nanti masuk lagi lewat halaman login.</p>
@@ -1686,20 +1691,27 @@ function authErrMsg(ex,siapa){
     'auth/too-many-requests':'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.'
   }[ex&&ex.code]||(ex&&ex.message)||String(ex);
 }
+const SYNTH_DOMAIN='@users.ocean-jaya.local';
+const isSynthEmail=e=>String(e||'').trim().toLowerCase().endsWith(SYNTH_DOMAIN);
 async function createAccount(o){
-  const username=normUsername(o.username),email=String(o.email||'').trim().toLowerCase();
+  const username=normUsername(o.username);
+  const realEmail=String(o.email||'').trim().toLowerCase();
+  /* OJ-USER-TANPA-GMAIL-v1: Gmail opsional. Tanpa Gmail, akun Firebase
+     memakai email internal sintetis dari username; user login username. */
+  const email=realEmail||(username+SYNTH_DOMAIN);
   if(!String(o.nama||'').trim())throw new Error('Nama user wajib diisi.');
   if(o.role==='admin')o.bidang='semua';
   if(!validUsername(username))throw new Error('Username 3-30 karakter: huruf, angka, titik, atau underscore, tanpa spasi.');
+  if(realEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(realEmail))throw new Error('Format Gmail tidak valid, atau kosongkan saja.');
   if(await usernameTaken(username,null))throw new Error('Username "'+username+'" sudah dipakai. Pilih username lain.');
-  if(USERS.some(u=>String(u.email||'').trim().toLowerCase()===email))throw new Error('Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain.');
+  if(USERS.some(u=>String(u.email||'').trim().toLowerCase()===email))throw new Error(realEmail?'Gmail itu sudah terdaftar sebagai akun. Pakai Gmail lain, atau kosongkan.':'Username itu sudah terdaftar sebagai akun.');
   let secondary=null;
   try{
     secondary=firebase.initializeApp(FIREBASE_CONFIG,'pendaftaran-'+Date.now());
     const cred=await secondary.auth().createUserWithEmailAndPassword(email,o.pass);
     await cred.user.updateProfile({displayName:String(o.nama||'').trim()||username}).catch(()=>{});
     const batch=db.batch();
-    const doc={username:username,usernameLower:username,email:email,role:o.role,bidang:o.bidang,createdAt:Date.now(),
+    const doc={username:username,usernameLower:username,email:email,emailSynthetic:!realEmail,role:o.role,bidang:o.bidang,createdAt:Date.now(),
       createdBy:(MY_PROFILE&&MY_PROFILE.username)||ME.email||'admin'};
     if(String(o.nama||'').trim())doc.nama=String(o.nama).trim();
     batch.set(db.collection('users').doc(cred.user.uid),doc);
@@ -1738,7 +1750,7 @@ $('#newUserForm').addEventListener('submit',async e=>{
     e.target.reset();syncNuBidang();
     toast('Akun '+(role==='admin'?'admin':'teknisi')+' "'+nama+'" (@'+username+') berhasil dibuat, bidang '
       +({ac:'Maintenance AC',pool:'Teknisi Pool',listrik:'Teknisi Listrik/MEP',semua:'Semua Bidang'})[bidang]
-      +'. Sampaikan username/Gmail + kata sandi awalnya'+(role==='admin'?', lalu minta ganti kata sandi setelah masuk.':'.'));
+      +'. Sampaikan username "'+username+'" + kata sandi awalnya, lalu minta ganti kata sandi sendiri di Setting setelah masuk.');
   }catch(ex){toast('Gagal membuat akun: '+authErrMsg(ex,role==='admin'?'admin baru':'teknisi'))}
   finally{btn.disabled=false;btn.textContent='Buat Akun User'}
 });
@@ -1952,6 +1964,13 @@ const REKAP_META={
     note:'Catatan: foto MEP tersimpan di HP teknisi (cloud hanya menyimpan data laporan), jadi rekap Listrik dari dashboard admin tidak menyertakan lampiran foto.'}
 };
 const rekapList=jenis=>jenis==='pool'?monthPool():jenis==='listrik'?monthMep():monthAC();
+/* OJ-REKAP-PER-SITE-v1: kategori Pool Main/Swimming + MEP Warmadewa Pusat/Kedokteran */
+const POOL_KATEGORI={'main-pool':'Main Pool','swimming-pool':'Swimming Pool'};
+const poolKatLabel=r=>POOL_KATEGORI[r&&r.poolKategori]||'Belum berkategori';
+const WARMADEWA_KATEGORI={'warmadewa-pusat':'Warmadewa Pusat','kedokteran':'Kedokteran','bukan-warmadewa':'Bukan Warmadewa (site lain)'};
+const warmadewaKatLabel=r=>WARMADEWA_KATEGORI[r&&r.kategoriWarmadewa]||'Belum berkategori';
+const siteKatGroups=(list,labelFn)=>{const m=new Map();list.forEach(r=>{const site=String(r.propNama||'Tanpa nama site').trim()||'Tanpa nama site';const kat=labelFn(r);const k=site+'\u0001'+kat;if(!m.has(k))m.set(k,{site:site,kat:kat,n:0});m.get(k).n++});return[...m.values()].sort((a,b)=>a.site.localeCompare(b.site)||a.kat.localeCompare(b.kat))};
+const siteKatSort=(list,labelFn)=>list.slice().sort((a,b)=>String(a.propNama||'').localeCompare(String(b.propNama||''))||labelFn(a).localeCompare(labelFn(b))||String(a.tgl||'').localeCompare(String(b.tgl||'')));
 const POOL_AIR={jernih:'Jernih',keruh:'Keruh',tindak:'Perlu tindak lanjut'};
 const POOL_CEK=['Skimming / bersihkan permukaan','Sikat dinding & lantai kolam','Vacuum kolam','Bersihkan basket skimmer & pompa','Penyesuaian kimia air (jika perlu)'];
 const POOL_ALAT=[
@@ -2010,7 +2029,7 @@ function xlsxBlob(sheets){
   return new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function buildPoolXlsx(list){
-  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||(a.jam||'').localeCompare(b.jam||''));
+  const sorted=siteKatSort(list,poolKatLabel);
   const follow=sorted.filter(poolNeedsFollow).length;
   const jernih=sorted.filter(r=>r.air==='jernih').length;
   const avg=k=>{const v=sorted.map(r=>parseFloat(r.kit&&r.kit[k]&&r.kit[k].a)).filter(x=>!isNaN(x));
@@ -2019,28 +2038,34 @@ function buildPoolXlsx(list){
     ['Total laporan pool',sorted.length],['Selesai',sorted.length-follow],['Tindak lanjut',follow],
     ['Air jernih',jernih],['Rata-rata pH sesudah',avg('ph')],
     ['Rata-rata Free Chlorine sesudah (ppm)',avg('fc')],
-    ['Rata-rata Total Alkalinity sesudah (ppm)',avg('ta')]];
-  const head=['No','Tanggal','Jam','Property','Alamat','Teknisi','Pengawas / Owner','Pekerjaan',
+    ['Rata-rata Total Alkalinity sesudah (ppm)',avg('ta')],
+    [],['Rekap per site & jenis kolam','Jumlah laporan'],
+    ...siteKatGroups(sorted,poolKatLabel).map(g=>[g.site+' — '+g.kat,g.n])];
+  const head=['No','Tanggal','Jam','Property','Jenis Kolam','Alamat','Teknisi','Pengawas / Owner','Pekerjaan',
     'pH sebelum','pH sesudah','Free Chlorine sebelum (ppm)','Free Chlorine sesudah (ppm)',
     'Total Alkalinity sebelum (ppm)','Total Alkalinity sesudah (ppm)','Kondisi air','Bahan kimia',
     ...POOL_CEK,...POOL_ALAT.flatMap(a=>[a.t,a.t+' catatan']),'Temuan','Catatan','Status'];
   const rows=[head];
   sorted.forEach((r,i)=>{
     const kit=(k,ph)=>(r.kit&&r.kit[k]&&r.kit[k][ph])||'';
-    rows.push([i+1,r.tgl||'',r.jam||'',r.propNama||'',r.propAlamat||'',r.tekNama||'',r.pengawas||'',
+    rows.push([i+1,r.tgl||'',r.jam||'',r.propNama||'',poolKatLabel(r),r.propAlamat||'',r.tekNama||'',r.pengawas||'',
       poolWork(r),kit('ph','b'),kit('ph','a'),kit('fc','b'),kit('fc','a'),kit('ta','b'),kit('ta','a'),
       POOL_AIR[r.air]||r.air||'',r.kimia||'',
       ...POOL_CEK.map((_,ci)=>{const v=((r.cek||[])[ci]||{}).done;return v==='ya'?'Sudah':v==='tidak'?'Tidak':v||''}),
       ...POOL_ALAT.flatMap(a=>[poolAlatText(r,a),((r.alat&&r.alat[a.k])||{}).note||'']),
       poolFindText(r),r.catatan||'',poolNeedsFollow(r)?'Tindak lanjut':'Selesai']);
   });
-  return xlsxBlob([['Ringkasan Pool',ring,[34,22]],
-    ['Detail Pool',rows,[6,12,8,24,24,20,18,34,11,11,16,16,18,18,16,20,
-      ...POOL_CEK.map(()=>18),...POOL_ALAT.flatMap(()=>[20,20]),36,36,16]]]);
+  const widths=[6,12,8,24,18,24,20,18,34,11,11,16,16,18,18,16,20,
+      ...POOL_CEK.map(()=>18),...POOL_ALAT.flatMap(()=>[20,20]),36,36,16];
+  const perKat=kat=>[head,...rows.slice(1).filter((_,i)=>poolKatLabel(sorted[i])===kat)];
+  return xlsxBlob([['Ringkasan Pool',ring,[44,22]],
+    ['Detail Pool',rows,widths],
+    ['Main Pool',perKat('Main Pool'),widths],
+    ['Swimming Pool',perKat('Swimming Pool'),widths],
+    ['Belum Berkategori',perKat('Belum berkategori'),widths]]);
 }
 function buildMepXlsx(list){
-  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||
-    String(a.no||'').localeCompare(String(b.no||'')));
+  const sorted=siteKatSort(list,warmadewaKatLabel);
   const byType=t=>sorted.filter(r=>r.type===t).length;
   const byAkhir=a=>sorted.filter(r=>(r.akhir||'normal')===a).length;
   const ring=[['Rekap Laporan Maintenance Listrik',monthName(state.month)],
@@ -2049,13 +2074,15 @@ function buildMepXlsx(list){
     ['Total pekerjaan',sorted.reduce((n,r)=>n+(r.jobs||[]).length,0)],
     ...Object.entries(MEP_AKHIR).map(([k,l])=>[l,byAkhir(k)]),
     ['Foto (tersimpan di HP teknisi)',sorted.reduce((n,r)=>n+mepPhotoCount(r),0)],
-    ['Catatan foto','Foto MEP tidak tersimpan di cloud; rekap ini berisi data laporan saja.']];
-  const head=['No','Tanggal','Jam mulai','Jam selesai','No. laporan','Jenis','Property','Alamat',
+    ['Catatan foto','Foto MEP tidak tersimpan di cloud; rekap ini berisi data laporan saja.'],
+    [],['Rekap per site & kategori Warmadewa','Jumlah laporan'],
+    ...siteKatGroups(sorted,warmadewaKatLabel).map(g=>[g.site+' — '+g.kat,g.n])];
+  const head=['No','Tanggal','Jam mulai','Jam selesai','No. laporan','Jenis','Property','Kategori Warmadewa','Alamat',
     'Panel / Tipe / Lokasi','Teknisi','Jenis pekerjaan (WO)','Pekerjaan','Hasil akhir',
     'Material dipakai','Catatan / rekomendasi','PIC property','Jumlah foto di HP teknisi'];
   const rows=[head];
-  sorted.forEach((r,i)=>rows.push([i+1,r.tgl||'',r.jam1||'',r.jam2||'',r.no||'',
-    MEP_TYPE[r.type]||r.type||'',r.propNama||'',r.propAlamat||'',mepLoc(r),mepTek(r),
+    sorted.forEach((r,i)=>rows.push([i+1,r.tgl||'',r.jam1||'',r.jam2||'',r.no||'',
+    MEP_TYPE[r.type]||r.type||'',r.propNama||'',warmadewaKatLabel(r),r.propAlamat||'',mepLoc(r),mepTek(r),
     r.jenisWO||'',mepJobNames(r).join('; '),MEP_AKHIR[r.akhir]||r.akhir||'',
     r.material||'',r.catatan||'',r.pic||'',mepPhotoCount(r)]));
   const jhead=['Tanggal','No. laporan','Jenis','Property','Pekerjaan','Checklist selesai',
@@ -2068,8 +2095,13 @@ function buildMepXlsx(list){
       MEP_JOB[j.k]||j.k,(j.cek||[]).filter(Boolean).length,(j.cek||[]).length,m,j.ket||'',
       j.pb?1:0,j.pa?1:0,(j.px||[]).length]);
   }));
-  return xlsxBlob([['Ringkasan Listrik',ring,[38,24]],
-    ['Detail Laporan',rows,[6,12,10,11,16,14,24,24,30,24,24,44,24,34,34,20,16]],
+  const widths=[6,12,10,11,16,14,24,24,24,30,24,24,44,24,34,34,20,16];
+  const perKat=kat=>[head,...rows.slice(1).filter((_,i)=>warmadewaKatLabel(sorted[i])===kat)];
+  return xlsxBlob([['Ringkasan Listrik',ring,[48,24]],
+    ['Detail Laporan',rows,widths],
+    ['Warmadewa Pusat',perKat('Warmadewa Pusat'),widths],
+    ['Kedokteran',perKat('Kedokteran'),widths],
+    ['Site Lain-Belum Kategori',[...perKat('Bukan Warmadewa (site lain)'),...perKat('Belum berkategori').slice(1)],widths],
     ['Detail Pekerjaan',jrows,[12,16,14,24,42,16,14,40,34,16,16,18]]]);
 }
 /* PDF generik sepadan rekap AC: kop sama, ringkasan, tabel rincian, footer halaman */
@@ -2124,7 +2156,7 @@ function buildJenisPdf(opt){
   return doc.output('blob');
 }
 function buildPoolPdf(list){
-  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||(a.jam||'').localeCompare(b.jam||''));
+  const sorted=siteKatSort(list,poolKatLabel);
   const follow=sorted.filter(poolNeedsFollow).length;
   const jernih=sorted.filter(r=>r.air==='jernih').length;
   const avg=k=>{const v=sorted.map(r=>parseFloat(r.kit&&r.kit[k]&&r.kit[k].a)).filter(x=>!isNaN(x));
@@ -2133,37 +2165,39 @@ function buildPoolPdf(list){
     return b+' → '+a};
   return buildJenisPdf({
     title:'REKAP LAPORAN POOL',period:monthName(state.month),
-    summary:[['Laporan pool',sorted.length],['Selesai',sorted.length-follow],
-      ['Tindak lanjut',follow],['Air jernih',jernih],
-      ['Rata-rata pH sesudah',avg('ph')],['Rata-rata Free Chlorine sesudah',avg('fc')],
-      ['Rata-rata Total Alkalinity sesudah',avg('ta')]],
+    summary:[['Laporan pool',sorted.length],
+      ['Main Pool',sorted.filter(r=>r.poolKategori==='main-pool').length],
+      ['Swimming Pool',sorted.filter(r=>r.poolKategori==='swimming-pool').length],
+      ['Belum berkategori',sorted.filter(r=>!POOL_KATEGORI[r.poolKategori]).length],
+      ['Selesai',sorted.length-follow],['Tindak lanjut',follow],['Air jernih',jernih]],
+    note:'Per site & jenis kolam: '+siteKatGroups(sorted,poolKatLabel).map(g=>g.site+' — '+g.kat+': '+g.n+' laporan').join(' · ')+'. Rata-rata sesudah pH '+avg('ph')+', Free Chlorine '+avg('fc')+', Total Alkalinity '+avg('ta')+'.',
     detailTitle:'RINCIAN LAPORAN POOL',
-    cols:[['No',8],['Tanggal',20],['Property',30],['Teknisi',24],['Pekerjaan',42],
-      ['pH sebelum → sesudah',24],['Free Chlorine sebelum → sesudah',30],
-      ['Total Alkalinity sebelum → sesudah',32],['Kondisi air',20],['Catatan / temuan',43]],
+    cols:[['No',8],['Tanggal',20],['Property',28],['Jenis Kolam',24],['Teknisi',22],['Pekerjaan',32],
+      ['pH sebelum → sesudah',24],['Free Chlorine sebelum → sesudah',28],
+      ['Total Alkalinity sebelum → sesudah',30],['Kondisi air',20],['Catatan / temuan',37]],
     rows:sorted.map((r,i)=>[String(i+1),fmtTgl(r.tgl)+(r.jam?' '+r.jam:''),
-      r.propNama||'Kolam',r.tekNama||r.pengawas||'–',poolWork(r),
+      r.propNama||'Kolam',poolKatLabel(r),r.tekNama||r.pengawas||'–',poolWork(r),
       kitBA(r,'ph'),kitBA(r,'fc'),kitBA(r,'ta'),POOL_AIR[r.air]||r.air||'–',
       [poolFindText(r),r.kimia?'Kimia: '+r.kimia:'',r.catatan||''].filter(Boolean).join('; ')||'–']),
     footerCount:sorted.length+' laporan pool'});
 }
 function buildMepPdf(list){
-  const sorted=list.slice().sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')||
-    String(a.no||'').localeCompare(String(b.no||'')));
+  const sorted=siteKatSort(list,warmadewaKatLabel);
   const byType=t=>sorted.filter(r=>r.type===t).length;
   const follow=sorted.filter(r=>['pending','tl'].includes(r.akhir)).length;
   return buildJenisPdf({
     title:'REKAP LAPORAN MAINTENANCE LISTRIK',period:monthName(state.month),
-    summary:[['Total laporan',sorted.length],['Elektrikal',byType('elektrikal')],
-      ['Panel',byType('panel')],['Plumbing',byType('plumbing')],
-      ['Total pekerjaan',sorted.reduce((n,r)=>n+(r.jobs||[]).length,0)],
+    summary:[['Total laporan',sorted.length],
+      ['Warmadewa Pusat',sorted.filter(r=>r.kategoriWarmadewa==='warmadewa-pusat').length],
+      ['Kedokteran',sorted.filter(r=>r.kategoriWarmadewa==='kedokteran').length],
+      ['Elektrikal',byType('elektrikal')],['Panel',byType('panel')],['Plumbing',byType('plumbing')],
       ['Pending / tindak lanjut',follow]],
-    note:'Catatan: foto MEP tersimpan di HP teknisi (cloud hanya menyimpan data laporan), jadi rekap ini tidak menyertakan lampiran foto.',
+    note:'Per site & kategori: '+siteKatGroups(sorted,warmadewaKatLabel).map(g=>g.site+' — '+g.kat+': '+g.n+' laporan').join(' · ')+'. Total pekerjaan '+sorted.reduce((n,r)=>n+(r.jobs||[]).length,0)+'. Foto MEP tersimpan di HP teknisi, rekap ini tanpa lampiran foto.',
     detailTitle:'RINCIAN LAPORAN LISTRIK / MEP',
-    cols:[['No',8],['Tanggal',20],['No. laporan',22],['Jenis',20],['Property',30],
-      ['Panel / lokasi',34],['Teknisi',26],['Pekerjaan',52],['Hasil akhir',26],['Material / catatan',35]],
+    cols:[['No',8],['Tanggal',20],['No. laporan',22],['Jenis',20],['Property',28],['Kategori Warmadewa',28],
+      ['Panel / lokasi',30],['Teknisi',24],['Pekerjaan',40],['Hasil akhir',24],['Material / catatan',29]],
     rows:sorted.map((r,i)=>[String(i+1),fmtTgl(r.tgl)+(r.jam1?' '+r.jam1:''),
-      r.no||'–',MEP_TYPE[r.type]||r.type||'–',r.propNama||'–',mepLoc(r)||'–',
+      r.no||'–',MEP_TYPE[r.type]||r.type||'–',r.propNama||'–',warmadewaKatLabel(r),mepLoc(r)||'–',
       mepTek(r)||'–',mepJobNames(r).join('; ')||'–',
       MEP_AKHIR[r.akhir]||r.akhir||'–',
       [r.material?'Material: '+r.material:'',r.catatan||''].filter(Boolean).join('; ')||'–']),
@@ -2229,6 +2263,10 @@ function renderRekapInfo(){
     const jernih=pool.filter(r=>r.air==='jernih').length;
     $('#rekapSummary').innerHTML=
       kv('Laporan Pool',pool.length+' laporan')
+      +kv('Main Pool',pool.filter(r=>r.poolKategori==='main-pool').length+' laporan')
+      +kv('Swimming Pool',pool.filter(r=>r.poolKategori==='swimming-pool').length+' laporan')
+      +kv('Belum berkategori (data lama)',pool.filter(r=>!POOL_KATEGORI[r.poolKategori]).length+' laporan')
+      +siteKatGroups(pool,poolKatLabel).map(g=>kv(esc(g.site)+' — '+esc(g.kat),g.n+' laporan')).join('')
       +kv('Selesai / tindak lanjut',(pool.length-follow)+' / '+follow)
       +kv('Air jernih',jernih+' kunjungan')+emptyRow;
   }else{
@@ -2237,6 +2275,10 @@ function renderRekapInfo(){
     const follow=mep.filter(r=>['pending','tl'].includes(r.akhir)).length;
     $('#rekapSummary').innerHTML=
       kv('Laporan Maintenance Listrik',mep.length+' laporan')
+      +kv('Warmadewa Pusat',mep.filter(r=>r.kategoriWarmadewa==='warmadewa-pusat').length+' laporan')
+      +kv('Kedokteran',mep.filter(r=>r.kategoriWarmadewa==='kedokteran').length+' laporan')
+      +kv('Bukan Warmadewa / belum berkategori',mep.filter(r=>r.kategoriWarmadewa!=='warmadewa-pusat'&&r.kategoriWarmadewa!=='kedokteran').length+' laporan')
+      +siteKatGroups(mep,warmadewaKatLabel).map(g=>kv(esc(g.site)+' — '+esc(g.kat),g.n+' laporan')).join('')
       +kv('Elektrikal / Panel / Plumbing',by('elektrikal')+' / '+by('panel')+' / '+by('plumbing'))
       +kv('Total pekerjaan',jobs+' pekerjaan')
       +kv('Pending / tindak lanjut',follow+' laporan')+emptyRow;
@@ -2411,7 +2453,7 @@ function renderUserTable(){
     const on=isOnline(u.uid),p=PRESENCE[u.uid]||{};
     const self=ME&&u.uid===ME.uid;
     return '<tr><td data-l="Username"><b>'+esc(name)+'</b>'+(self?' (saya)':'')+((u.nama&&u.nama!==name)?'<br><span style="color:var(--muted);font-size:.85em">'+esc(u.nama)+'</span>':'')+'</td>'
-      +'<td data-l="Email">'+esc(u.email||'—')+'</td>'
+      +'<td data-l="Email">'+esc(isSynthEmail(u.email)?'— (tanpa Gmail)':(u.email||'—'))+'</td>'
       +'<td data-l="Level"><span class="pill '+(u.role==='admin'?'admin':'teknisi')+'">'+(u.role==='admin'?'Admin':'Teknisi')+'</span></td>'
       +'<td data-l="Bidang Kerja"><span class="pill teknisi">'+(u.role==='admin'?'Semua (Admin)':BIDANG_LABEL[userBidang(u)])+'</span></td>'
       +'<td data-l="Status">'+(on?'<span class="pill done">Aktif</span>':(p.lastSeen?ago(p.lastSeen):'—'))+'</td>'
@@ -2511,7 +2553,7 @@ function confirmDeleteUser(u){
     +'<h2 style="margin:0 0 6px;font-size:1.25rem">Hapus user ini?</h2>'
     +'<p style="margin:0 0 14px;color:#B9C6DE;line-height:1.55"><b style="color:#fff">'+esc(name)+'</b>'
     +(u.username?' · username <b style="color:#fff">'+esc(u.username)+'</b>':'')
-    +'<br>'+esc(u.email||'—')+' · '+(u.role==='admin'?'Admin':'Teknisi')+'</p>'
+    +'<br>'+esc(isSynthEmail(u.email)?'tanpa Gmail':(u.email||'—'))+' · '+(u.role==='admin'?'Admin':'Teknisi')+'</p>'
     +'<ul style="margin:0 0 18px;padding-left:20px;color:#B9C6DE;line-height:1.65">'
     +'<li>Aksesnya dicabut total — <b style="color:#fff">tidak bisa login lagi</b> ke aplikasi ini.</li>'
     +'<li>Username-nya bebas dipakai user lain.</li>'
@@ -3553,5 +3595,26 @@ img,svg,video,iframe{max-width:100%}
  if(b&&old)b.addEventListener('click',function(){old.click();});
 })();
 </script>
+
+<script id="oj-ganti-sandi-v1">
+(function(){'use strict';
+ var btn=document.getElementById('changeMyPass');if(!btn)return;
+ btn.addEventListener('click',async function(){
+  var now=document.getElementById('myPassNow').value,nw=document.getElementById('myPassNew').value;
+  if(!now||nw.length<6){alert('Isi kata sandi sekarang dan kata sandi baru minimal 6 karakter.');return}
+  btn.disabled=true;btn.textContent='Mengganti…';
+  try{
+   var user=firebase.auth().currentUser;if(!user)throw new Error('Belum login.');
+   var cred=firebase.auth.EmailAuthProvider.credential(user.email,now);
+   await user.reauthenticateWithCredential(cred);
+   await user.updatePassword(nw);
+   document.getElementById('myPassNow').value='';document.getElementById('myPassNew').value='';
+   alert('Kata sandi berhasil diganti. Login berikutnya pakai kata sandi baru.');
+  }catch(e){alert('Gagal ganti kata sandi: '+((e&&e.code)==='auth/wrong-password'||(e&&e.code)==='auth/invalid-credential'?'kata sandi sekarang salah.':(e.message||e)))}
+  finally{btn.disabled=false;btn.textContent='Ganti Kata Sandi'}
+ });
+})();
+</script>
+<!-- OJ-REVISI-23DES-v1 rekap per site Main/Swimming Pool + Warmadewa Pusat/Kedokteran, user tanpa Gmail -->
 </body>
 </html>

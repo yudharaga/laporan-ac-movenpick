@@ -672,15 +672,17 @@ const JM={
 const jobDef=(type,k)=>TYPES[type].jobs.find(j=>j.k===k);
 const prepList=t=>[...t.k3.map(x=>x[0]),...t.close.map(x=>x[0])];
 const jobNames=r=>(r.jobs||[]).map(j=>jobDef(r.type,j.k)?.n).filter(Boolean);
+const WARMADEWA_KATEGORI={'warmadewa-pusat':'Warmadewa Pusat','kedokteran':'Kedokteran','bukan-warmadewa':'Bukan Warmadewa (site lain)'};
+const warmadewaKatLabel=r=>WARMADEWA_KATEGORI[r&&r.kategoriWarmadewa]||'Belum berkategori';
 function liReport(r){const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];const th=(r.jobs||[]).find(j=>j.pa||j.pb);const im=th?(th.pa||th.pb).d:'';
   return `<div class="li" onclick="detailId='${r.id}';show('detail')">${im?`<img src="${im}" style="width:48px;height:48px;object-fit:cover;border-radius:9px">`:`<span class="badge" style="background:${t.color}">${t.code}</span>`}
-  <div class="sp" style="min-width:0"><b>${esc(r.propNama||'-')}</b> <span class="badge" style="background:${t.color};font-size:10px">${t.name}</span>
+  <div class="sp" style="min-width:0"><b>${esc(r.propNama||'-')}</b> <span class="badge" style="background:${t.color};font-size:10px">${t.name}</span> <span class="badge" style="background:#475569;font-size:10px">${esc(warmadewaKatLabel(r))}</span>
   <div class="note">${fmtTgl(r.tgl)} · ${esc([r.f?.panel,r.f?.lokasi].filter(Boolean).join(' · '))}</div><div class="note" style="color:${a[2]}">${esc(jobNames(r).join(', '))}</div></div><span>›</span></div>`}
 
 /* =========================================================
    FORM SATU HALAMAN
    ========================================================= */
-function newForm(type,last){const t=TYPES[type];return{type,tgl:todayStr(),jam1:nowHM(),jam2:'',propId:last?.propId||(S.master.properties.length===1?S.master.properties[0].id:''),tekId:last?.tekId||'',helpers:[],
+function newForm(type,last){const t=TYPES[type];return{type,tgl:todayStr(),jam1:nowHM(),jam2:'',propId:last?.propId||(S.master.properties.length===1?S.master.properties[0].id:''),kategoriWarmadewa:last?.kategoriWarmadewa||'',tekId:last?.tekId||'',helpers:[],
   f:Object.fromEntries(t.ident.map(i=>[i.k,i.t==='select'?i.o[0]:''])),jenisWO:JENIS_WO[0],prep:prepList(t).map(()=>true),jobs:[],akhir:'normal',catatan:'',material:'',pic:''}}
 async function startForm(type){const m=S.master;if(!m.properties.length||!m.teknisi.length){toast('Isi Master Data dulu (property & teknisi)');return show('master')}
   const d=await kvGet('draft_'+type);F=d&&!d.id?d:newForm(type,await kvGet('last'));show('form')}
@@ -704,6 +706,7 @@ function renderForm(){const t=TYPES[F.type],m=S.master;
   $('#view').innerHTML=`
   <div class="card"><div class="sec-t"><span class="n">1</span>Info</div>
    ${fld('propId','Property *',{t:'select',re:1,o:[['','— pilih property —'],...m.properties.map(p=>[p.id,p.nama])]})}
+   ${fld('kategoriWarmadewa','Kategori Warmadewa *',{t:'select',o:[['','— pilih kategori —'],['warmadewa-pusat','Warmadewa Pusat'],['kedokteran','Kedokteran'],['bukan-warmadewa','Bukan Warmadewa (site lain)']]})}
    <div class="row">${fld('tekId','Teknisi *',{t:'select',re:1,o:[['',tekList.length?'— pilih —':'— tidak ada in-charge —'],...tekList.map(x=>[x.id,x.nama])]})}${fld('tgl','Tanggal *',{t:'date'})}</div>
    <label class="note" style="display:flex;gap:8px;align-items:center;margin:-4px 0 8px"><input type="checkbox" ${F._allTek?'checked':''} onchange="F._allTek=this.checked;keep(renderForm)"> tampilkan semua teknisi</label>
    ${m.teknisi.length>1?`<div class="fld"><label>Teknisi bantuan</label><div>${m.teknisi.filter(x=>x.id!==F.tekId).map(x=>`<span class="tog ${F.helpers.includes(x.id)?'on':''}" onclick="togArr(F.helpers,'${x.id}',this)"><span class="ck"></span>${esc(x.nama)}</span>`).join('')}</div></div>`:''}
@@ -747,7 +750,7 @@ async function addPh(ji,k){const im=await choosePhoto();if(!im)return;F.jobs[ji]
 async function addPx(ji){const im=await choosePhoto();if(!im)return;F.jobs[ji].px.push(im);await saveDraft();keep(renderForm)}
 $('#fPrev').onclick=async()=>{await saveDraft();toast('Draft tersimpan')};
 $('#fNext').onclick=()=>submitForm();
-function formErr(){const t=TYPES[F.type],e=[];if(!F.propId)e.push('Pilih property');if(!F.tekId)e.push('Pilih teknisi');if(!F.tgl)e.push('Isi tanggal');
+function formErr(){const t=TYPES[F.type],e=[];if(!F.propId)e.push('Pilih property');if(!WARMADEWA_KATEGORI[F.kategoriWarmadewa])e.push('Pilih Kategori Warmadewa (Warmadewa Pusat / Kedokteran / site lain)');if(!F.tekId)e.push('Pilih teknisi');if(!F.tgl)e.push('Isi tanggal');
   t.ident.forEach(i=>{if(i.req&&!String(F.f[i.k]||'').trim())e.push('Isi '+i.l)});if(!F.jobs.length)e.push('Pilih minimal 1 pekerjaan');
   F.jobs.forEach(J=>{const n=jobDef(F.type,J.k).n;if(!J.pb)e.push(`Foto SEBELUM: ${n}`);if(!J.pa)e.push(`Foto SESUDAH: ${n}`)});return e}
 async function submitForm(){const e=formErr();if(e.length){toast(e[0]+(e.length>1?` (+${e.length-1} lagi)`:''));return}
@@ -755,8 +758,8 @@ async function submitForm(){const e=formErr();if(e.length){toast(e[0]+(e.length>
   if(un&&!await confirmBox('Checklist belum lengkap',`${un} langkah belum dicentang. Langkah yang tidak dicentang tercatat "tidak dilakukan". Tetap simpan?`,'Tetap simpan'))return;
   const t=TYPES[F.type],p=propById(F.propId),tk=tekById(F.tekId),isNew=!F.id;
   if(isNew){F.id=uid();F.createdAt=Date.now();F.no=t.code+'-'+F.tgl.replace(/-/g,'').slice(2)+'-'+F.id.slice(-4).toUpperCase();F.jam2=nowHM()}
-  const r=Object.assign({},F,{propNama:p?.nama||'',propAlamat:p?.alamat||'',tekNama:tk?.nama||'',helperNama:F.helpers.map(tekById).filter(Boolean).map(x=>x.nama),updatedAt:Date.now()});delete r._allTek;delete r._ex;
-  busy(true,'Menyimpan…');try{await repPut(r);if(isNew)await kvDel('draft_'+F.type);await kvSet('last',{propId:F.propId,tekId:F.tekId});await loadAll();busy(false);toast('Laporan tersimpan: '+r.no);detailId=r.id;F=null;show('detail')}
+  const r=Object.assign({},F,{propNama:p?.nama||'',propAlamat:p?.alamat||'',kategoriWarmadewaLabel:WARMADEWA_KATEGORI[F.kategoriWarmadewa]||'',tekNama:tk?.nama||'',helperNama:F.helpers.map(tekById).filter(Boolean).map(x=>x.nama),updatedAt:Date.now()});delete r._allTek;delete r._ex;
+  busy(true,'Menyimpan…');try{await repPut(r);if(isNew)await kvDel('draft_'+F.type);await kvSet('last',{propId:F.propId,kategoriWarmadewa:F.kategoriWarmadewa,tekId:F.tekId});await loadAll();busy(false);toast('Laporan tersimpan: '+r.no);detailId=r.id;F=null;show('detail')}
   catch(err){busy(false);toast('Gagal menyimpan: '+err.message)}}
 
 /* =========================================================
@@ -765,7 +768,7 @@ async function submitForm(){const e=formErr();if(e.length){toast(e[0]+(e.length>
 function renderDetail(){const r=S.reports.find(x=>x.id===detailId);if(!r)return show('list');const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];
   setTop('Laporan '+t.name,r.no,true);
   $('#view').innerHTML=`<div class="row mb"><button class="btn pri sp" onclick="downloadPdf('${r.id}')">⬇ Download PDF</button>${canShare()?`<button class="btn gh" onclick="downloadPdf('${r.id}',1)">Bagikan</button>`:''}</div>
-  <div class="card"><div class="kv"><div class="k">Property</div><div><b>${esc(r.propNama)}</b></div><div class="k">Tanggal</div><div>${fmtTgl(r.tgl)} · ${esc(r.jam1||'')}–${esc(r.jam2||'')}</div>
+  <div class="card"><div class="kv"><div class="k">Property</div><div><b>${esc(r.propNama)}</b></div><div class="k">Kategori Warmadewa</div><div><b>${esc(warmadewaKatLabel(r))}</b></div><div class="k">Tanggal</div><div>${fmtTgl(r.tgl)} · ${esc(r.jam1||'')}–${esc(r.jam2||'')}</div>
    <div class="k">Teknisi</div><div>${esc([r.tekNama,...(r.helperNama||[])].join(', '))}</div>${t.ident.map(i=>`<div class="k">${esc(i.l)}</div><div>${esc(r.f?.[i.k]||'-')}</div>`).join('')}
    <div class="k">Hasil akhir</div><div style="color:${a[2]};font-weight:700">${a[1]}</div></div></div>
   ${r.jobs.map((J,ji)=>{const d=jobDef(r.type,J.k);return `<div class="card"><div class="sec-t">${ji+1}. ${esc(d.n)} <span class="note">${J.cek.filter(Boolean).length}/${d.i.length}</span></div>
@@ -790,7 +793,7 @@ async function downloadPdf(id,share){const r=S.reports.find(x=>x.id===id);busy(t
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function buildPdf(r){const t=TYPES[r.type],D=new Doc('',`${r.no} · ${r.propNama}`),a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];
   D.kop();D.heading('LAPORAN MAINTENANCE '+t.name.toUpperCase(),'No. '+r.no);
-  D.kv([['Property',r.propNama],['Tanggal',fmtTgl(r.tgl)+' · '+(r.jam1||'')+' – '+(r.jam2||'')],['Teknisi',[r.tekNama,...(r.helperNama||[])].join(', ')],['Jenis Pekerjaan',r.jenisWO],
+  D.kv([['Property',r.propNama],['Kategori Warmadewa',warmadewaKatLabel(r)],['Tanggal',fmtTgl(r.tgl)+' · '+(r.jam1||'')+' – '+(r.jam2||'')],['Teknisi',[r.tekNama,...(r.helperNama||[])].join(', ')],['Jenis Pekerjaan',r.jenisWO],
     ...t.ident.map(i=>[i.l,r.f?.[i.k]||'-']),['Hasil Akhir',a[1]]]);
   const ck=(on)=>({t:on?'Ya':'-',b:1,al:'c',col:on?[22,163,74]:[150,150,150]});
   r.jobs.forEach((J,ji)=>{const d=jobDef(r.type,J.k);
@@ -807,8 +810,8 @@ function buildPdf(r){const t=TYPES[r.type],D=new Doc('',`${r.no} · ${r.propNama
   D.need(110);D.y+=8;const w=D.CW/2;[['Dikerjakan oleh,',`Teknisi ${S.master.company}`,[r.tekNama,...(r.helperNama||[])].join(' / ')],['Diketahui oleh,',r.propNama,r.pic||'(.................................)']].forEach(([a1,a2,n],i)=>{const x=D.M+i*w;
     D.p.text(x,D.y,a1,8.5,false,[0,0,0],'c',w);D.p.text(x,D.y+11,a2,8.5,false,[0,0,0],'c',w);D.p.line(x+30,D.y+78,x+w-30,D.y+78,[0,0,0],.6);D.p.text(x,D.y+82,n,8.5,true,[0,0,0],'c',w)});D.y+=100;
   return D.finish()}
-let FL={type:'',prop:'',q:''};
-function filtered(){const q=FL.q.toLowerCase();return S.reports.filter(r=>(!FL.type||r.type===FL.type)&&(!FL.prop||r.propId===FL.prop)&&(!q||[r.no,r.propNama,r.tekNama,r.f?.panel,r.f?.lokasi,...jobNames(r)].join(' ').toLowerCase().includes(q)))}
+let FL={type:'',prop:'',kat:'',q:''};
+function filtered(){const q=FL.q.toLowerCase();return S.reports.filter(r=>(!FL.type||r.type===FL.type)&&(!FL.prop||r.propId===FL.prop)&&(!FL.kat||(FL.kat==='__none'?!WARMADEWA_KATEGORI[r.kategoriWarmadewa]:r.kategoriWarmadewa===FL.kat))&&(!q||[r.no,r.propNama,warmadewaKatLabel(r),r.tekNama,r.f?.panel,r.f?.lokasi,...jobNames(r)].join(' ').toLowerCase().includes(q)))}
 const monthName=ym=>{const[y,m]=ym.split('-');return BLN[+m-1]+' '+y};
 async function renderList(){setTop('Riwayat Laporan','Seluruh laporan',false);const d=filtered();const lb=await kvGet('lastBackup');
   const months=[...new Set(d.map(r=>r.tgl.slice(0,7)))].sort().reverse();const nf=S.reports.reduce((s,r)=>s+(r.jobs||[]).reduce((a,J)=>a+(J.pb?1:0)+(J.pa?1:0)+(J.px||[]).length,0),0);
@@ -819,7 +822,8 @@ async function renderList(){setTop('Riwayat Laporan','Seluruh laporan',false);co
    <div class="row"><button class="btn pri sp" onclick="backup()">⬇ Backup Semua Data</button><button class="btn gh" onclick="$('#resIn').click()">⬆ Restore</button></div></div>
   <div class="card"><input class="in" placeholder="Cari no. laporan, lokasi, panel, teknisi…" value="${esc(FL.q)}" oninput="FL.q=this.value;clearTimeout(window._q);window._q=setTimeout(()=>{renderList().then(()=>{const e=$('#view .in');e.focus();e.setSelectionRange(e.value.length,e.value.length)})},350)">
    <div class="row" style="margin-top:8px"><select class="in sp" onchange="FL.type=this.value;renderList()"><option value="">Semua jenis</option>${Object.entries(TYPES).map(([k,t])=>`<option value="${k}" ${FL.type===k?'selected':''}>${t.name}</option>`).join('')}</select>
-   <select class="in sp" onchange="FL.prop=this.value;renderList()"><option value="">Semua property</option>${S.master.properties.map(p=>`<option value="${p.id}" ${FL.prop===p.id?'selected':''}>${esc(p.nama)}</option>`).join('')}</select></div></div>
+    <select class="in sp" onchange="FL.prop=this.value;renderList()"><option value="">Semua property</option>${S.master.properties.map(p=>`<option value="${p.id}" ${FL.prop===p.id?'selected':''}>${esc(p.nama)}</option>`).join('')}</select></div>
+    <div class="row" style="margin-top:8px"><select class="in sp" onchange="FL.kat=this.value;renderList()"><option value="">Semua kategori Warmadewa</option><option value="warmadewa-pusat" ${FL.kat==='warmadewa-pusat'?'selected':''}>Warmadewa Pusat</option><option value="kedokteran" ${FL.kat==='kedokteran'?'selected':''}>Kedokteran</option><option value="bukan-warmadewa" ${FL.kat==='bukan-warmadewa'?'selected':''}>Bukan Warmadewa (site lain)</option><option value="__none" ${FL.kat==='__none'?'selected':''}>Belum berkategori (data lama)</option></select></div></div>
   ${months.map(ym=>{const rs=d.filter(r=>r.tgl.startsWith(ym));return `<div class="card"><div class="mh"><div class="sp"><b>${monthName(ym)}</b><div class="note">${rs.length} laporan · ${rs.reduce((s,r)=>s+(r.jobs||[]).length,0)} pekerjaan</div></div><button class="btn pri sm" onclick="rekapPdf('${ym}')">⬇ Rekap PDF</button></div>${rs.map(liReport).join('')}</div>`}).join('')||'<div class="card note">Belum ada laporan.</div>'}`}
 async function backup(){const data={app:'tku-mep',v:4,at:Date.now(),master:S.master,reports:S.reports};
   saveFile(`Backup Laporan MEP ${todayStr()} (${S.reports.length} laporan).json`,new Blob([JSON.stringify(data)],{type:'application/json'}));await kvSet('lastBackup',Date.now());toast('Backup diunduh – simpan file ini di tempat aman');if(view==='list')renderList()}
@@ -830,7 +834,7 @@ Doc.prototype.line2=function(label,txt,size=8.3){const lw=tw(pStr(label),size,tr
 Doc.prototype.thumbs=function(list,cols=3,ih=118){const gap=8,w=(this.CW-12-gap*(cols-1))/cols;for(let i=0;i<list.length;i+=cols){const row=list.slice(i,i+cols);const h=ih+16;this.need(h+4);
   row.forEach((o,k)=>{const x=this.M+6+k*(w+gap);this.p.rect(x,this.y,w,h,[248,250,252],[200,206,214],.5);if(o.im)this.p.image(o.im,x+3,this.y+3,w-6,ih-6);else this.p.text(x,this.y+ih/2-4,'Tidak ada foto',7.5,false,[150,150,150],'c',w);
     this.p.rect(x,this.y+ih,w,16,o.col||[100,116,139]);this.p.text(x,this.y+ih+4.5,o.lbl,7.3,true,[255,255,255],'c',w)});this.y+=h+gap}};
-async function rekapPdf(ym){const d=filtered().filter(r=>r.tgl.startsWith(ym)).sort((a,b)=>a.tgl.localeCompare(b.tgl)||a.createdAt-b.createdAt);if(!d.length)return;busy(true,'Membuat rekap '+monthName(ym)+'…');
+async function rekapPdf(ym){const ord={'warmadewa-pusat':0,'kedokteran':1,'bukan-warmadewa':2};const d=filtered().filter(r=>r.tgl.startsWith(ym)).sort((a,b)=>String(a.propNama||'').localeCompare(String(b.propNama||''))||((ord[a.kategoriWarmadewa]??3)-(ord[b.kategoriWarmadewa]??3))||a.tgl.localeCompare(b.tgl)||a.createdAt-b.createdAt);if(!d.length)return;busy(true,'Membuat rekap '+monthName(ym)+'…');
   try{await new Promise(z=>setTimeout(z,40));const D=new Doc('',`Rekap Maintenance MEP · ${monthName(ym)}`);
   D.kop();D.heading('REKAP LAPORAN MAINTENANCE MEP',`Periode ${monthName(ym)}${FL.prop?' · '+(propById(FL.prop)?.nama||''):''}${FL.type?' · '+TYPES[FL.type].name:''}`);
   const nj=d.reduce((s,r)=>s+r.jobs.length,0),nf=d.reduce((s,r)=>s+r.jobs.reduce((a,J)=>a+(J.pb?1:0)+(J.pa?1:0)+(J.px||[]).length,0),0),tl=d.filter(r=>r.akhir!=='normal').length;
@@ -838,11 +842,11 @@ async function rekapPdf(ym){const d=filtered().filter(r=>r.tgl.startsWith(ym)).s
     [[{t:String(d.length),b:1,al:'c'},{t:String(nj),b:1,al:'c'},...Object.keys(TYPES).map(k=>({t:String(d.filter(r=>r.type===k).length),al:'c'})),{t:String(nf),al:'c'},{t:String(tl),al:'c',b:1,col:tl?[220,38,38]:[22,163,74]}]],{fs:9});
   D.h2('A. DAFTAR LAPORAN');
   D.table([{t:'No',w:.05,al:'c'},{t:'Tanggal',w:.1},{t:'No. Laporan',w:.15},{t:'Property / Lokasi',w:.25},{t:'Pekerjaan',w:.3},{t:'Hasil',w:.15}],
-    d.map((r,i)=>{const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];return[{t:String(i+1),al:'c'},fmtTgl(r.tgl),{t:r.no,sub:t.name},{t:r.propNama,b:1,sub:[r.f?.panel,r.f?.lokasi].filter(Boolean).join(' · ')},jobNames(r).join('; '),{t:a[1],col:hex(a[2]),b:1}]}),{fs:8});
+    d.map((r,i)=>{const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];return[{t:String(i+1),al:'c'},fmtTgl(r.tgl),{t:r.no,sub:t.name},{t:r.propNama,b:1,sub:[warmadewaKatLabel(r),r.f?.panel,r.f?.lokasi].filter(Boolean).join(' · ')},jobNames(r).join('; '),{t:a[1],col:hex(a[2]),b:1}]}),{fs:8});
   D.h2('B. DETAIL PEKERJAAN & DOKUMENTASI FOTO');
   d.forEach((r,i)=>{const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHIR[0];
     D.need(200);D.y+=4;D.p.rect(D.M,D.y,3,26,hex(t.color));
-    D.p.text(D.M+9,D.y,`${i+1}. ${t.name} – ${r.propNama}${r.f?.panel?' · '+r.f.panel:''}${r.f?.lokasi?' · '+r.f.lokasi:''}`,9.5,true);
+    D.p.text(D.M+9,D.y,`${i+1}. ${t.name} – ${r.propNama} (${warmadewaKatLabel(r)})${r.f?.panel?' · '+r.f.panel:''}${r.f?.lokasi?' · '+r.f.lokasi:''}`,9.5,true);
     D.p.text(D.M+9,D.y+13,`${r.no} · ${fmtTgl(r.tgl)} ${r.jam1||''}${r.jam2?'–'+r.jam2:''} · Teknisi: ${[r.tekNama,...(r.helperNama||[])].join(', ')}`,8,false,[90,90,90]);
     D.p.text(D.M,D.y+1,a[1],8.3,true,hex(a[2]),'r',D.CW);D.y+=32;
     r.jobs.forEach((J,ji)=>{const jd=jobDef(r.type,J.k);const mt=mText(r.type,J);

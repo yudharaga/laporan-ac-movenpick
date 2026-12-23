@@ -244,6 +244,7 @@ nav.bot{
         <div class="sec-t"><span class="n">i</span>Data Kunjungan</div>
         <div id="noMaster" class="warn hide">Belum ada data property & teknisi. <button class="linkbtn" id="goMaster">Tambah di Master →</button></div>
         <div class="mb"><label class="f">Proyek / Lokasi</label><select class="in" id="fProp"></select></div>
+        <div class="mb"><label class="f">Jenis Kolam *</label><select class="in" id="fPoolKategori"><option value="">— Pilih jenis kolam —</option><option value="main-pool">Main Pool</option><option value="swimming-pool">Swimming Pool</option></select></div>
         <div class="mb"><label class="f">Teknisi bertugas <span style="font-weight:500">(bisa pilih lebih dari 1)</span></label>
           <div id="tekChips"></div>
           <button class="linkbtn hide" id="tekMore"></button>
@@ -296,6 +297,7 @@ nav.bot{
       <div class="stats" id="stats"></div>
       <div class="card">
         <div class="grid2 mb"><select class="in" id="lfProp"></select><select class="in" id="lfTek"></select></div>
+        <div class="mb"><select class="in" id="lfKategori"><option value="">Semua jenis kolam</option><option value="main-pool">Main Pool</option><option value="swimming-pool">Swimming Pool</option><option value="__none">Belum berkategori (data lama)</option></select></div>
         <div class="row"><input type="month" class="in" id="lfBulan" style="flex:1"><button class="btn gh sm" id="btnCsv">Export CSV</button></div>
       </div>
       <div id="repList"></div>
@@ -611,9 +613,11 @@ async function processPhoto(file,label){
 
 /* ================= FORM ================= */
 let form,showAllTek=false;
+const POOL_KATEGORI={'main-pool':'Main Pool','swimming-pool':'Swimming Pool'};
+const poolKatLabel=r=>POOL_KATEGORI[r&&r.poolKategori]||'Belum berkategori';
 function newForm(){
   const last=lsGet(LS_LAST,{});
-  return{id:null,propId:last.propId||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',photos:{},
+  return{id:null,propId:last.propId||'',poolKategori:last.poolKategori||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',photos:{},
     kit:{ph:{b:'',a:''},fc:{b:'',a:''},ta:{b:'',a:''}},cek:CEK.map(()=>({done:'',note:''})),
     alat:Object.fromEntries(ALAT.map(a=>[a.k,{v:'',note:''}])),air:'',kimia:'',catatan:''};
 }
@@ -663,6 +667,7 @@ function renderForm(){
   if(form.id){eb.classList.remove('hide');eb.innerHTML=`Mengedit laporan <b>${esc(form.no)}</b> <button class="btn gh sm" id="cancelEdit" style="margin-left:6px">Batal edit</button>`;$('#cancelEdit').onclick=()=>{form=newForm();renderForm()}}
   else eb.classList.add('hide');
   showAllTek=false;renderPropSelect();
+  $('#fPoolKategori').value=form.poolKategori||'';
   $('#fTgl').value=form.tgl;$('#fJam').value=form.jam;$('#fPengawas').value=form.pengawas||'';
   renderPhotos();renderKit();renderCek();renderAlat();
   renderSeg('segAir',form.air);$('#fKimia').value=form.kimia||'';$('#fCatatan').value=form.catatan||'';
@@ -677,6 +682,7 @@ function bindForm(){
     renderTekChips()};
   $('#tekChips').onclick=e=>{const c=e.target.closest('[data-tekchip]');if(!c)return;const id=c.dataset.tekchip;const i=form.tekIds.indexOf(id);if(i>=0)form.tekIds.splice(i,1);else form.tekIds.push(id);renderTekChips()};
   $('#tekMore').onclick=()=>{showAllTek=!showAllTek;renderTekChips()};
+  $('#fPoolKategori').onchange=e=>form.poolKategori=e.target.value;
   $('#fTgl').onchange=e=>form.tgl=e.target.value;
   $('#fJam').onchange=e=>form.jam=e.target.value;
   $('#fPengawas').oninput=e=>{form.pengawas=e.target.value};
@@ -712,6 +718,7 @@ function bindForm(){
 async function submitForm(withPdf){
   const errs=[];
   if(!form.propId)errs.push('Pilih property');
+  if(!POOL_KATEGORI[form.poolKategori])errs.push('Pilih jenis kolam (Main Pool / Swimming Pool)');
   if(!form.tekIds.length)errs.push('Pilih minimal 1 teknisi');
   if(!form.tgl)errs.push('Isi tanggal');
   if(!form.photos.before)errs.push('Foto SEBELUM wajib');
@@ -728,11 +735,11 @@ async function submitForm(withPdf){
   const r=JSON.parse(JSON.stringify(form));
   if(isNew){r.id=uid();r.createdAt=Date.now();r.no='KR-'+r.tgl.replace(/-/g,'').slice(2)+'-'+r.id.slice(-4).toUpperCase()}
   r.tekNama=r.tekIds.map(id=>(tekById(id)||{}).nama).filter(Boolean).join(', ');
-  r.propNama=p?p.nama:'';r.propAlamat=p?(p.alamat||''):'';r.updatedAt=Date.now();
+  r.propNama=p?p.nama:'';r.propAlamat=p?(p.alamat||''):'';r.poolKategoriLabel=POOL_KATEGORI[r.poolKategori]||'';r.updatedAt=Date.now();
   busy(true,'Menyimpan…');
   try{await DB.put(r);S.reports=[r,...S.reports.filter(x=>x.id!==r.id)].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     poolCloudSyncReport(r);
-    lsSet(LS_LAST,{propId:r.propId,tekIds:r.tekIds});busy(false);toast(isNew?'Laporan tersimpan':'Perubahan tersimpan');
+    lsSet(LS_LAST,{propId:r.propId,poolKategori:r.poolKategori,tekIds:r.tekIds});busy(false);toast(isNew?'Laporan tersimpan':'Perubahan tersimpan');
     form=newForm();justSaved=r.id;openDetail(r.id);if(withPdf)downloadPdf(r);
   }catch(e){busy(false);toast(e.message||'Gagal menyimpan')}
 }
@@ -745,15 +752,15 @@ function fillListFilters(){
   $('#lfTek').innerHTML='<option value="">Semua teknisi</option>'+m.teknisi.map(t=>`<option value="${esc(t.id)}">${esc(t.nama)}</option>`).join('');
   $('#lfProp').value=pv;$('#lfTek').value=tv;
 }
-function filtered(){const p=$('#lfProp').value,t=$('#lfTek').value,b=$('#lfBulan').value;
-  return S.reports.filter(r=>(!p||r.propId===p)&&(!t||r.tekIds.includes(t))&&(!b||(r.tgl||'').startsWith(b)))}
+function filtered(){const p=$('#lfProp').value,t=$('#lfTek').value,b=$('#lfBulan').value,k=($('#lfKategori')||{}).value||'';
+  return S.reports.filter(r=>(!p||r.propId===p)&&(!t||r.tekIds.includes(t))&&(!b||(r.tgl||'').startsWith(b))&&(!k||(k==='__none'?!POOL_KATEGORI[r.poolKategori]:r.poolKategori===k)))}
 function renderList(){
   fillListFilters();const L=filtered();const issues=L.filter(r=>badCount(r)>0).length;
   $('#stats').innerHTML=`<div class="stat"><div class="v">${L.length}</div><div class="k">Laporan</div></div><div class="stat"><div class="v">${new Set(L.map(r=>r.propId)).size}</div><div class="k">Property</div></div><div class="stat"><div class="v" style="color:${issues?'var(--bad)':'var(--ok)'}">${issues}</div><div class="k">Perlu perhatian</div></div>`;
   if(!L.length){$('#repList').innerHTML=`<div class="card empty"><b>Belum ada laporan</b>${S.reports.length?'Tidak ada yang cocok dengan filter.':'Laporan yang disimpan akan muncul di sini.'}</div>`;return}
   $('#repList').innerHTML=L.map(r=>{const ph=r.photos.after||r.photos.before;const n=badCount(r);
     return`<div class="card rep"><div class="th" data-open="${esc(r.id)}" style="${ph?`background-image:url('${ph.data}')`:''}"></div>
-    <div class="m" data-open="${esc(r.id)}"><div class="p">${esc(r.propNama)}</div><div class="s">${fmtTgl(r.tgl)} · ${esc(r.jam||'')}</div><div class="s">${esc(r.tekNama)}</div>
+    <div class="m" data-open="${esc(r.id)}"><div class="p">${esc(r.propNama)} <span class="chip">${esc(poolKatLabel(r))}</span></div><div class="s">${fmtTgl(r.tgl)} · ${esc(r.jam||'')}</div><div class="s">${esc(r.tekNama)}</div>
     ${r.air?`<span class="chip ${r.air==='jernih'?'ok':'bad'}">Air: ${AIR[r.air]}</span>`:''}${n?`<span class="chip bad">${n} temuan</span>`:'<span class="chip ok">Semua normal</span>'}</div>
     <button class="pdfb" data-pdf="${esc(r.id)}" aria-label="Download PDF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>PDF</button><button class="pdfb" data-share="${esc(r.id)}" aria-label="Bagikan WA" style="color:var(--ok)">WA</button></div>`}).join('');
 }
@@ -774,6 +781,7 @@ function renderDetail(){
   <div class="row mb"><button class="btn aq sp" id="dPdf">⬇ Download PDF</button><button class="btn gh" id="dShare">Bagikan WA</button></div>
   <div class="card"><div class="kv">
     <div class="k">Proyek / Lokasi</div><div><b>${esc(r.propNama)}</b>${r.propAlamat?`<div class="note">${esc(r.propAlamat)}</div>`:''}</div>
+    <div class="k">Jenis Kolam</div><div><b>${esc(poolKatLabel(r))}</b></div>
     <div class="k">Teknisi</div><div>${esc(r.tekNama||'-')}</div>
     <div class="k">Tanggal / Jam</div><div>${fmtTgl(r.tgl)} · ${esc(r.jam||'-')}</div>
     <div class="k">Pengawas / Owner</div><div>${esc(r.pengawas||'-')}</div>
@@ -867,7 +875,8 @@ function buildPdf(r){
     cell(x,y,c3,h,0,0,1);d.text(b,x+2,y+5.2,{bold:1,size:8.5,color:NAVY});x+=c3;
     cell(x,y,c4,h);d.split(bv,c4-4,8.5,false).slice(0,2).forEach((l,i)=>d.text(l,x+2,y+5.2+i*3.8,{size:8.5}));y+=h};
   infoRow('Proyek / Lokasi',r.propNama+(r.propAlamat?' — '+r.propAlamat:''),'Tanggal',fmtTgl(r.tgl));
-  infoRow('Teknisi',r.tekNama||'-','Jam',r.jam||'-');
+  infoRow('Jenis Kolam',poolKatLabel(r),'Jam',r.jam||'-');
+  infoRow('Teknisi',r.tekNama||'-','Kategori',poolKatLabel(r));
   infoRow('Pengawas / Owner',r.pengawas||'-','Jml. temuan',String(badCount(r)));
   y+=5;
   const secT=t=>{ensure(12);d.text(t,M,y+4,{bold:1,size:10.5,color:NAVY});y+=7};
@@ -918,7 +927,7 @@ function saveFile(filename,blob){const url=URL.createObjectURL(blob);const a=doc
 function canShare(){try{return!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(e){return false}}
 function downloadPdf(r){busy(true,'Membuat PDF…');setTimeout(()=>{try{const b=buildPdf(r);busy(false);saveFile(pdfName(r),b);toast('PDF diunduh — cek folder Download')}catch(e){busy(false);toast('PDF gagal dibuat: '+(e.message||e))}},30)}
 async function sharePdf(r){
-  const txt='Laporan Maintenance Kolam Renang — '+(r.propNama||'')+', '+fmtTgl(r.tgl)+', Teknisi: '+(r.tekNama||'-')+'.';
+  const txt='Laporan Maintenance Kolam Renang — '+(r.propNama||'')+' ('+poolKatLabel(r)+'), '+fmtTgl(r.tgl)+', Teknisi: '+(r.tekNama||'-')+'.';
   try{busy(true,'Membuat PDF…');const b=buildPdf(r);busy(false);
     const file=new File([b],pdfName(r),{type:'application/pdf'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -932,8 +941,8 @@ async function sharePdf(r){
 function exportCsv(){
   const L=filtered();if(!L.length){toast('Tidak ada data');return}
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const head=['No','Tanggal','Jam','Property','Teknisi','Pengawas',...KIT.flatMap(p=>[p.t+' sebelum',p.t+' sesudah']),...CEK,...ALAT.flatMap(a=>a.num?[a.t+' sebelum',a.t+' sesudah']:[a.t,a.t+' catatan']),'Kondisi air','Bahan kimia','Catatan'];
-  const rows=L.map(r=>[r.no,r.tgl,r.jam,r.propNama,r.tekNama,r.pengawas,...KIT.flatMap(p=>[(r.kit[p.k]||{}).b,(r.kit[p.k]||{}).a]),...CEK.map((_,i)=>(r.cek[i]||{}).done||''),
+  const head=['No','Tanggal','Jam','Property','Jenis Kolam','Teknisi','Pengawas',...KIT.flatMap(p=>[p.t+' sebelum',p.t+' sesudah']),...CEK,...ALAT.flatMap(a=>a.num?[a.t+' sebelum',a.t+' sesudah']:[a.t,a.t+' catatan']),'Kondisi air','Bahan kimia','Catatan'];
+  const rows=L.map(r=>[r.no,r.tgl,r.jam,r.propNama,poolKatLabel(r),r.tekNama,r.pengawas,...KIT.flatMap(p=>[(r.kit[p.k]||{}).b,(r.kit[p.k]||{}).a]),...CEK.map((_,i)=>(r.cek[i]||{}).done||''),
     ...ALAT.flatMap(a=>{const s=r.alat[a.k]||{};if(a.num)return[s.v,s.note];const o=alatOpt(a,s.v);return[o?o[1]:'',s.note]}),AIR[r.air]||'',r.kimia,r.catatan]);
   saveFile('Rekap Maintenance Kolam '+todayStr()+'.csv',new Blob(['﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));toast('CSV diunduh');
 }
@@ -950,7 +959,7 @@ function followUp(r){const f=[];
   KIT.forEach(p=>{if(kitStat(p.k,kv(r,p.k))==='bad')f.push(p.t.split(' (')[0]+' di luar acuan')});
   if(r.catatan)f.push(r.catatan.replace(/\s+/g,' ').trim());return f.join('; ')||'-'}
 const rkState={prop:'',bulan:'',pj:'',foto:true};
-function rekapReports(){if(!rkState.prop||!rkState.bulan)return[];return S.reports.filter(r=>r.propId===rkState.prop&&(r.tgl||'').startsWith(rkState.bulan)).sort((a,b)=>((a.tgl||'')+(a.jam||'')).localeCompare((b.tgl||'')+(b.jam||'')))}
+function rekapReports(){if(!rkState.prop||!rkState.bulan)return[];const ord={'main-pool':0,'swimming-pool':1};return S.reports.filter(r=>r.propId===rkState.prop&&(r.tgl||'').startsWith(rkState.bulan)).sort((a,b)=>((ord[a.poolKategori]??2)-(ord[b.poolKategori]??2))||((a.tgl||'')+(a.jam||'')).localeCompare((b.tgl||'')+(b.jam||'')))}
 const bulanLabel=b=>{if(!b)return'-';const[y,m]=b.split('-');return BLN[+m-1]+' '+y};
 const tglPendek=s=>{if(!s)return'-';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 function renderRekap(){
@@ -960,6 +969,7 @@ function renderRekap(){
   const pjMap=lsGet(LS_PJ,{});if(!rkState.pj)rkState.pj=pjMap[rkState.prop]||'';
   const L=rekapReports();
   const temuan=L.filter(r=>badCount(r)>0).length,jernih=L.filter(r=>r.air==='jernih').length;
+  const nMain=L.filter(r=>r.poolKategori==='main-pool').length,nSwim=L.filter(r=>r.poolKategori==='swimming-pool').length,nNone=L.length-nMain-nSwim;
   const phs=L.map(r=>num(kv(r,'ph'))).filter(x=>x!=null);const avg=phs.length?(phs.reduce((a,b)=>a+b,0)/phs.length).toFixed(1).replace('.',','):'-';
   v.innerHTML=`
   <div class="card"><div class="sec-t"><span class="n">≡</span>Rekap Bulanan</div>
@@ -969,10 +979,11 @@ function renderRekap(){
     <div><label class="f">Penanggung jawab</label><input class="in" id="rkPj" placeholder="Nama PJ" value="${esc(rkState.pj)}"></div></div>
   </div>
   <div class="stats"><div class="stat"><div class="v">${L.length}</div><div class="k">Kunjungan</div></div><div class="stat"><div class="v">${L.length?jernih+'/'+L.length:'-'}</div><div class="k">Air jernih</div></div><div class="stat"><div class="v" style="color:${temuan?'var(--bad)':'var(--ok)'}">${temuan}</div><div class="k">Kunjungan ada temuan</div></div></div>
+  <div class="card" style="padding:12px"><b>Per jenis kolam:</b> Main Pool ${nMain} laporan · Swimming Pool ${nSwim} laporan${nNone?' · Belum berkategori '+nNone+' laporan (data lama)':''}</div>
   <button class="btn aq blk mb" id="rkPdf" ${L.length?'':'disabled style="opacity:.5"'}>⬇ Download PDF Rekap Bulanan</button>
   ${L.length?`${L.map((r,i)=>{const ph=r.photos.after||r.photos.before;const sp=kitStat('ph',kv(r,'ph')),sc=kitStat('fc',kv(r,'fc'));const fu=followUp(r);
     return`<div class="card" data-open="${esc(r.id)}" style="cursor:pointer;padding:12px"><div class="rep"><div class="th" style="${ph?`background-image:url('${ph.data}')`:''}"></div>
-    <div class="m"><div class="p">${i+1}. ${fmtTgl(r.tgl)} <span class="note">${esc(r.jam||'')}</span></div><div class="s">${esc(r.tekNama)}</div>
+    <div class="m"><div class="p">${i+1}. ${fmtTgl(r.tgl)} <span class="note">${esc(r.jam||'')}</span> <span class="chip">${esc(poolKatLabel(r))}</span></div><div class="s">${esc(r.tekNama)}</div>
     <span class="chip ${sp}">pH ${esc(kv(r,'ph')||'-')}</span><span class="chip ${sc}">Cl ${esc(kv(r,'fc')||'-')}</span><span class="chip ${r.air==='jernih'?'ok':r.air?'bad':''}">${AIR[r.air]||'-'}</span></div></div>
     <div class="note" style="margin-top:8px"><b>Pekerjaan:</b> ${esc(mainWork(r))}</div>${fu!=='-'?`<div class="note" style="margin-top:2px;color:${badCount(r)?'var(--bad)':'var(--mute)'}"><b>Tindak lanjut:</b> ${esc(fu)}</div>`:''}</div>`}).join('')}
   <div class="note" style="margin-top:6px">Rata-rata pH bulan ini: <b>${avg}</b>. Ketuk baris untuk membuka laporan.</div>`
@@ -999,24 +1010,25 @@ function buildRekapPdf(L){
   const temuan=L.filter(r=>badCount(r)>0).length,jernih=L.filter(r=>r.air==='jernih').length;
   const phs=L.map(r=>num(kv(r,'ph'))).filter(v=>v!=null),cls=L.map(r=>num(kv(r,'fc'))).filter(v=>v!=null);
   const avg=a=>a.length?(a.reduce((s,v)=>s+v,0)/a.length).toFixed(1).replace('.',','):'-';
-  const bw=0;const bks=[['Jumlah kunjungan',String(L.length)],['Air jernih',jernih+' dari '+L.length],['Kunjungan ada temuan',String(temuan)],['Rata-rata pH',avg(phs)],['Rata-rata chlorine (ppm)',avg(cls)]];
-  const sw=(CW-4*3)/5;bks.forEach(([k,v],i)=>{const xx=M+i*(sw+3);d.fill(ALT);d.stroke(LINE);d.rect(xx,y,sw,11,'FD');d.text(k,xx+3,y+4.2,{size:7.3,color:MUTE});d.text(v,xx+3,y+9,{bold:1,size:10,color:(i===2&&temuan)?RED:NAVY})});y+=15;
+  const bw=0;const nMain=L.filter(r=>r.poolKategori==='main-pool').length,nSwim=L.filter(r=>r.poolKategori==='swimming-pool').length,nNone=L.length-nMain-nSwim;
+  const bks=[['Jumlah kunjungan',String(L.length)],['Main Pool',String(nMain)],['Swimming Pool',String(nSwim)],['Belum berkategori',String(nNone)],['Air jernih',jernih+' dari '+L.length],['Kunjungan ada temuan',String(temuan)]];
+  const sw=(CW-5*3)/6;bks.forEach(([k,v],i)=>{const xx=M+i*(sw+3);d.fill(ALT);d.stroke(LINE);d.rect(xx,y,sw,11,'FD');d.text(k,xx+3,y+4.2,{size:7.3,color:MUTE});d.text(v,xx+3,y+9,{bold:1,size:10,color:(i===2&&temuan)?RED:NAVY})});y+=15;
   d.text('TABEL LIST LAPORAN KUNJUNGAN',M,y+3,{bold:1,size:10,color:NAVY});y+=6;
-  const cols=[{t:'No.',w:9},{t:'Tanggal',w:21},{t:'Teknisi',w:34},{t:'Pekerjaan utama',w:40},{t:'pH',w:13},{t:'Chlorine (ppm)',w:16},{t:'Kondisi air',w:24},{t:'Pompa/filter',w:27},{t:'Foto',w:26},{t:'Catatan / tindak lanjut',w:63}];
+  const cols=[{t:'No.',w:9},{t:'Tanggal',w:21},{t:'Jenis Kolam',w:24},{t:'Teknisi',w:30},{t:'Pekerjaan utama',w:36},{t:'pH',w:13},{t:'Chlorine (ppm)',w:16},{t:'Kondisi air',w:22},{t:'Pompa/filter',w:25},{t:'Foto',w:24},{t:'Catatan / tindak lanjut',w:53}];
   const head=()=>{const hh=9;let xx=M;d.fill(NAVY);d.rect(M,y,CW,hh,'F');cols.forEach(c=>{const ls=d.split(c.t,c.w-3,7.6,true);ls.forEach((l,li)=>d.text(l,xx+1.6,y+(ls.length>1?3.8:5.6)+li*3.2,{bold:1,size:7.6,color:[255,255,255]}));xx+=c.w});y+=hh};
   head();
   const fs=7.8,lh=3.3;
   L.forEach((r,i)=>{
     const sp=kitStat('ph',kv(r,'ph')),sc=kitStat('fc',kv(r,'fc'));const pomBad=(r.alat.pompa||{}).v==='kendala';
-    const vals=[String(i+1),tglPendek(r.tgl)+'\n'+(r.jam||''),r.tekNama||'-',mainWork(r),kv(r,'ph')||'-',kv(r,'fc')||'-',AIR[r.air]||'-',pompaFilter(r),'',followUp(r)];
-    const colors=[null,null,null,null,sp==='bad'?RED:sp==='ok'?GRN:null,sc==='bad'?RED:sc==='ok'?GRN:null,r.air==='jernih'?GRN:r.air?RED:null,pomBad?RED:null,null,null];
+    const vals=[String(i+1),tglPendek(r.tgl)+'\n'+(r.jam||''),poolKatLabel(r),r.tekNama||'-',mainWork(r),kv(r,'ph')||'-',kv(r,'fc')||'-',AIR[r.air]||'-',pompaFilter(r),'',followUp(r)];
+    const colors=[null,null,null,null,null,sp==='bad'?RED:sp==='ok'?GRN:null,sc==='bad'?RED:sc==='ok'?GRN:null,r.air==='jernih'?GRN:r.air?RED:null,pomBad?RED:null,null,null];
     const cl=vals.map((v,ci)=>d.split(v,cols[ci].w-3.2,fs,!!colors[ci]));
-    if(cl[9].length>7){cl[9]=cl[9].slice(0,7);cl[9][6]=cl[9][6].replace(/.{0,3}$/,'...')}
+    if(cl[10].length>7){cl[10]=cl[10].slice(0,7);cl[10][6]=cl[10][6].replace(/.{0,3}$/,'...')}
     const h=Math.max(20,Math.max(...cl.map(l=>l.length))*lh+4);
     if(y+h>BOT){newPage();head()}
     let xx=M;if(i%2)d.fill(ALT);else d.fill([255,255,255]);d.rect(M,y,CW,h,'F');d.stroke(LINE);
     cols.forEach((c,ci)=>{d.rect(xx,y,c.w,h,'S');
-      if(ci===8){const ph=r.photos.after||r.photos.before;if(ph&&ph.data){let iw2=ph.w,ih2=ph.h;if(!iw2){const inf=jpegInfo(b64ToBytes(ph.data));iw2=inf?inf.w:4;ih2=inf?inf.h:3}
+      if(ci===9){const ph=r.photos.after||r.photos.before;if(ph&&ph.data){let iw2=ph.w,ih2=ph.h;if(!iw2){const inf=jpegInfo(b64ToBytes(ph.data));iw2=inf?inf.w:4;ih2=inf?inf.h:3}
           const bw2=c.w-3,bh2=h-3,s=Math.min(bw2/iw2,bh2/ih2),w=iw2*s,hh=ih2*s;d.image(ph.data,xx+1.5+(bw2-w)/2,y+1.5+(bh2-hh)/2,w,hh)}else d.text('-',xx+c.w/2,y+5.4,{size:fs,color:MUTE,align:'center'})}
       else cl[ci].forEach((l,li)=>d.text(l,xx+1.6,y+4.8+li*lh,{size:fs,bold:!!colors[ci]||ci===0,color:colors[ci]||INK}));
       xx+=c.w});
@@ -1128,7 +1140,7 @@ function show(v){
   window.scrollTo(0,0);
 }
 $$('nav.bot button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-['lfProp','lfTek','lfBulan'].forEach(id=>$('#'+id).onchange=renderList);
+['lfProp','lfTek','lfBulan','lfKategori'].forEach(id=>{const el=$('#'+id);if(el)el.onchange=renderList});
 $('#btnCsv').onclick=exportCsv;
 $('#repList').onclick=e=>{const sh=e.target.closest('[data-share]');if(sh){const r=S.reports.find(x=>x.id===sh.dataset.share);if(r)sharePdf(r);return}const p=e.target.closest('[data-pdf]');if(p){const r=S.reports.find(x=>x.id===p.dataset.pdf);if(r)downloadPdf(r);return}const c=e.target.closest('[data-open]');if(c)openDetail(c.dataset.open)};
 
