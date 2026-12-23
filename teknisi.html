@@ -1032,7 +1032,7 @@ if(b==='ac'||b==='pool'||b==='listrik')document.body.dataset.view='dashboard';
     </div>
     <div class="setrow">
       <div><b>Akun cloud</b><span id="setEmail">Belum masuk</span></div>
-      <button class="btn" id="setLogout" type="button">Keluar</button>
+      <button class="btn" id="setLogout" type="button">Keluar Akun</button>
     </div>
     <div class="setrow">
       <div><b>Auto-save</b><span>Simpan otomatis 1,5 detik setelah ada perubahan. Kalau mati, ketuk "Simpan laporan".</span></div>
@@ -2620,7 +2620,7 @@ function setView(v){
 }
 function refreshSetting(){
   const em=$('#setEmail');if(em)em.textContent=CLOUD.user?('Masuk sebagai '+(CLOUD.user.email||'')):'Belum masuk';
-  const lb=$('#setLogout');if(lb)lb.textContent=CLOUD.user?'Keluar':'Masuk cloud';
+  const lb=$('#setLogout');if(lb)lb.textContent=(CLOUD.user||(window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser)||(document.getElementById('ojlogoutBtn')&&document.getElementById('ojlogoutBtn').style.display==='flex'))?'Keluar Akun':'Masuk cloud';
   const as=$('#setAutosave');if(as)as.checked=prefs().autosave!==false;
   document.querySelectorAll('#setTheme button').forEach(b=>b.classList.toggle('on',b.dataset.th===(prefs().theme||'auto')));
 }
@@ -2802,7 +2802,7 @@ function initSettings(){
   document.querySelectorAll('#dropMenu [data-sub]').forEach(b=>b.addEventListener('click',()=>openSubApp(b.dataset.sub)));
   const mj=$('#mJadwal');if(mj)mj.addEventListener('click',()=>{document.querySelector('#openSched').click()});
   const ml=$('#mList');if(ml)ml.addEventListener('click',()=>{document.querySelector('#openList').click()});
-  const lb=$('#setLogout');if(lb)lb.addEventListener('click',()=>{if(CLOUD.user)cloudSignOut();else $('#authOv').classList.add('open')});
+  const lb=$('#setLogout');if(lb)lb.addEventListener('click',()=>{if(CLOUD.user)cloudSignOut();else if(window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser){var o=document.getElementById('ojlogoutBtn');if(o)o.click();else firebase.auth().signOut().then(()=>location.replace('login.html'))}else $('#authOv').classList.add('open')});
   const as=$('#setAutosave');if(as)as.addEventListener('change',()=>{setPref('autosave',as.checked);toast(as.checked?'Auto-save aktif':'Auto-save mati — ketuk Simpan laporan')});
   document.querySelectorAll('#setTheme button').forEach(b=>b.addEventListener('click',()=>{setPref('theme',b.dataset.th);applyTheme();refreshSetting()}));
 }
@@ -3005,7 +3005,7 @@ function initSettings(){
       if(!user){btn.style.display='none';logoutBtn.style.display='none';togglePanel(false);return}
       db.collection('users').doc(user.uid).get().then(function(snap){
         var d=snap.exists?snap.data():null;
-        if(d&&d.role==='admin'){btn.style.display='none';logoutBtn.style.display='none';return}
+        if(d&&d.role==='admin'){btn.style.display='none';logoutBtn.style.display='flex';return} /* OJ-KELUAR-FIX-v1: admin tetap bisa Keluar dari sidebar teknisi */
         myName=(d&&d.username)||user.displayName||(user.email||'').split('@')[0];
         btn.style.display='flex';logoutBtn.style.display='flex';
         beat();beatTimer=setInterval(beat,30000);
@@ -5821,6 +5821,35 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
     window.addEventListener('resize',sync);
     document.addEventListener('click',function(){setTimeout(sync,60);setTimeout(sync,480)});
   });
+})();
+</script>
+
+<!-- OJ-KELUAR-FIX-v1 (23 Des 2026): Keluar selalu tampil+terklik di sidebar
+     teknisi (termasuk akun admin) dan ada Keluar Akun di Setting. -->
+<style id="oj-keluar-fix-css">
+#ojlogoutBtn{z-index:10000!important;pointer-events:auto!important;visibility:visible}
+#setLogout{background:rgba(240,86,79,.14)!important;border:1.5px solid rgba(240,86,79,.55)!important;color:#D92D20!important;font-weight:800}
+@media print{#ojlogoutBtn{display:none!important}}
+</style>
+
+<script id="oj-keluar-fix-js">
+(function(){'use strict';
+ /* jaga Keluar tetap tampil selama ada sesi login (admin/teknisi),
+    tanpa menghidupkan tombol chat untuk admin. Di HP tombol sidebar
+    memang disembunyikan CSS dan Keluar ada di menu burger. */
+ var loggedIn=false;
+ function tick(){
+   var b=document.getElementById('ojlogoutBtn');if(!b)return;
+   try{
+     if(loggedIn||(window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth&&firebase.auth().currentUser)){
+       if(b.style.display!=='flex')b.style.display='flex';
+       var sl=document.getElementById('setLogout');
+       if(sl&&sl.textContent!=='Keluar Akun')sl.textContent='Keluar Akun';
+     }
+   }catch(e){}
+ }
+ tick();setInterval(tick,800);
+ try{if(window.firebase&&firebase.apps&&firebase.apps.length)firebase.auth().onAuthStateChanged(function(u){loggedIn=!!u;tick();});}catch(e){}
 })();
 </script>
 </body>

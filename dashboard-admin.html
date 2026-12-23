@@ -728,6 +728,9 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
         <div class="field" style="margin-top:24px"><label>Kata sandi</label>
           <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Kirim link reset kata sandi ke email akun ini.</p>
           <button class="btn soft" id="resetPass" type="button">Kirim Link Reset Kata Sandi</button></div>
+        <div class="field" style="margin-top:24px"><label>Keluar akun</label>
+          <p style="color:var(--muted);font-size:.9rem;margin-bottom:10px">Keluar dari akun admin ini. Nanti masuk lagi lewat halaman login.</p>
+          <button class="btn" id="settingLogoutBtn" type="button" style="background:rgba(240,86,79,.14);border:1.5px solid rgba(240,86,79,.55);color:#D92D20;font-weight:800">Keluar Akun</button></div>
       </div>
       <!-- OJ-BACKUP-v1: backup manual semua koleksi dari Setting admin (21 Des 2026).
            Backup otomatis penuh butuh kredensial server (service account) — rules
@@ -3534,6 +3537,20 @@ img,svg,video,iframe{max-width:100%}
   document.addEventListener('click',function(){setTimeout(sync,60);setTimeout(sync,520)});
   new MutationObserver(function(){requestAnimationFrame(sync)})
     .observe(sidebar,{attributes:true,attributeFilter:['class'],subtree:true});
+})();
+</script>
+
+<!-- OJ-KELUAR-FIX-v1 (23 Des 2026): Keluar sidebar admin selalu terjangkau
+     (side-foot tidak tertutup area scroll) + Keluar Akun di Setting. -->
+<style id="oj-keluar-fix-css">
+.sidebar .side-foot{flex:none!important;position:relative;z-index:3}
+#logoutBtn{display:flex!important;visibility:visible!important;pointer-events:auto!important}
+@media print{#logoutBtn{display:none!important}}
+</style>
+<script id="oj-keluar-fix-js">
+(function(){'use strict';
+ var b=document.getElementById('settingLogoutBtn'),old=document.getElementById('logoutBtn');
+ if(b&&old)b.addEventListener('click',function(){old.click();});
 })();
 </script>
 </body>

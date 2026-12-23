@@ -2648,5 +2648,35 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
   setInterval(place,600);
 })();
 </script>
+
+<!-- OJ-KELUAR-FIX-v1 (23 Des 2026): Keluar untuk halaman Pool/Listrik
+     mandiri (di dalam teknisi.html Keluar ada di sidebar induk). -->
+<style id="oj-keluar-fix-css">
+#ojKeluarStandalone{position:fixed;right:14px;bottom:92px;z-index:9986;display:none;align-items:center;gap:7px;
+ padding:10px 16px;border-radius:999px;border:1.5px solid rgba(240,86,79,.55);background:rgba(20,16,32,.82);
+ color:#FECACA;font:800 13px "Plus Jakarta Sans",sans-serif;cursor:pointer;backdrop-filter:blur(10px)}
+@media print{#ojKeluarStandalone{display:none!important}}
+</style>
+<script id="oj-keluar-fix-js">
+(function(){'use strict';
+ if(window.self!==window.top)return;
+ var b=document.createElement('button');b.type='button';b.id='ojKeluarStandalone';b.textContent='Keluar';
+ b.addEventListener('click',function(){
+   var u=null;try{u=firebase.auth().currentUser}catch(e){}
+   if(!confirm('Keluar dari akun '+((u&&u.email)||'')+'?\nNanti masuk lagi lewat halaman login.'))return;
+   b.disabled=true;
+   firebase.auth().signOut().catch(function(){}).then(function(){location.replace('login.html')});
+ });
+ document.body.appendChild(b);
+ var loggedIn=false;
+ function tick(){try{
+   var u=(window.firebase&&firebase.apps&&firebase.apps.length)?firebase.auth().currentUser:null;
+   if(u)loggedIn=true;
+   b.style.display=loggedIn?'flex':'none';
+ }catch(e){}}
+ tick();setInterval(tick,800);
+ try{if(window.firebase&&firebase.apps&&firebase.apps.length)firebase.auth().onAuthStateChanged(function(u){loggedIn=!!u;tick();});}catch(e){}
+})();
+</script>
 </body>
 </html>
