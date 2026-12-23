@@ -5887,5 +5887,33 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
 })();
 </script>
 <!-- OJ-REVISI-23DES-v1 user tanpa Gmail + ganti kata sandi sendiri -->
+
+<!-- OJ-MASTER-AC-v1: hotel & staff AC dari Data Master admin (settings/master) realtime -->
+<script>
+(function(){
+'use strict';
+function start(){
+ if(!window.firebase||!firebase.apps||!firebase.apps.length){setTimeout(start,600);return}
+ firebase.auth().onAuthStateChanged(function(u){if(!u)return;
+  firebase.firestore().collection('settings').doc('master').onSnapshot(function(d){
+   if(!d.exists||!d.data())return;var m=d.data();
+   var hotel=document.querySelector('[data-h="hotel"]');
+   if(hotel){hotel.setAttribute('list','ojMasterHotel');
+    var dl=document.getElementById('ojMasterHotel');
+    if(!dl){dl=document.createElement('datalist');dl.id='ojMasterHotel';document.body.appendChild(dl)}
+    dl.innerHTML=(m.properties||[]).map(function(p){return '<option value="'+String(p.nama||'').replace(/"/g,'&quot;')+'">'}).join('');}
+   var dl2=document.getElementById('ojMasterStaff');
+   if(!dl2){dl2=document.createElement('datalist');dl2.id='ojMasterStaff';document.body.appendChild(dl2)}
+   dl2.innerHTML=(m.teknisi||[]).map(function(t){return '<option value="'+String(t.nama||'').replace(/"/g,'&quot;')+'">'}).join('');
+   document.querySelectorAll('#staff input[data-sf="nama"]').forEach(function(i){i.setAttribute('list','ojMasterStaff')});
+   window.__OJ_MASTER=m;
+  },function(){});
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(start,300)});
+else setTimeout(start,300);
+})();
+</script>
+
 </body>
 </html>

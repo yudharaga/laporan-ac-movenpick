@@ -2682,5 +2682,72 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
  try{if(window.firebase&&firebase.apps&&firebase.apps.length)firebase.auth().onAuthStateChanged(function(u){loggedIn=!!u;tick();});}catch(e){}
 })();
 </script>
+
+<!-- OJ-MASTER-CLIENT-v1: master dibaca realtime dari settings/master (dikelola admin).
+     Menu Master teknisi read-only. Migrasi: admin yang membuka halaman ini
+     dengan master lokal lebih kaya mendorongnya ke settings/master. -->
+<script>
+(function(){
+'use strict';
+var KIND='mep';
+function note(){return '<div class="card"><b>Data Master dikelola Admin</b><div class="note">Property & teknisi diatur terpusat di Dashboard Admin → Data Master, dan otomatis terkoneksi ke laporan AC, Pool, dan MEP. Di sini hanya untuk dilihat.</div></div>'}
+function applyMaster(m){
+ if(!m||typeof S==='undefined')return;
+ var cur=S.master||{};
+ var next={company:m.company||cur.company||'',tagline:m.tagline||cur.tagline||'',alamat:m.alamat||cur.alamat||'',
+  kontak:m.kontak||cur.kontak||'',logo:cur.logo||null,
+  properties:(m.properties||[]).filter(function(p){return p&&p.nama}),
+  teknisi:(m.teknisi||[]).filter(function(t){return t&&t.nama}),setupDone:true};
+ if(!next.properties.length&&!next.teknisi.length)return;
+ var same=JSON.stringify([cur.properties,cur.teknisi])===JSON.stringify([next.properties,next.teknisi]);
+ if(same)return;
+ try{var r=saveMaster(next);if(r&&r.catch)r.catch(function(){})}catch(e){S.master=next}
+ try{if(KIND==='pool'){if(typeof renderPropSelect==='function')renderPropSelect();
+   if(typeof cur!=='undefined'&&typeof show==='function')show(cur)}}
+ catch(e){}
+ try{if(KIND==='mep'&&typeof view!=='undefined'&&typeof show==='function')show(view)}catch(e){}
+}
+function readonly(){
+ if(KIND==='pool'){
+  window.renderMaster=function(){var m=S.master,v=document.querySelector('#v-master');if(!v)return;
+   v.innerHTML=note()+'<div class="card"><div class="sec-t">Property ('+m.properties.length+')</div>'
+   +m.properties.map(function(p){return '<div class="asg"><b>'+esc(p.nama)+'</b>'+(p.alamat?'<div class="note">'+esc(p.alamat)+'</div>':'')+'</div>'}).join('')
+   +'</div><div class="card"><div class="sec-t">Teknisi ('+m.teknisi.length+')</div>'
+   +m.teknisi.map(function(t){return '<div class="asg"><b>'+esc(t.nama)+'</b><div class="note">'
+     +esc((t.propertyIds||[]).map(function(id){var p=m.properties.find(function(x){return x.id===id});return p?p.nama:''}).filter(Boolean).join(', ')||'Belum ditugaskan')+'</div></div>'}).join('')+'</div>'};
+  window.openWizard=function(){if(typeof toast==='function')toast('Data Master dikelola Admin di Dashboard Admin')};
+ }else{
+  window.renderMaster=function(){if(typeof setTop==='function')setTop('Data Master','Dikelola Admin — hanya lihat',false);
+   var m=S.master;var el=document.querySelector('#view');if(!el)return;
+   el.innerHTML=note()+'<div class="card"><div class="sec-t">Property ('+m.properties.length+')</div>'
+   +m.properties.map(function(p){return '<div class="asg"><b>'+esc(p.nama)+'</b>'+(p.pic?'<div class="note">PIC: '+esc(p.pic)+'</div>':'')+'</div>'}).join('')
+   +'</div><div class="card"><div class="sec-t">Teknisi ('+m.teknisi.length+')</div>'
+   +m.teknisi.map(function(t){return '<div class="asg"><b>'+esc(t.nama)+'</b><div class="note">'
+     +esc([t.keahlian,(t.propertyIds||[]).map(function(id){var p=m.properties.find(function(x){return x.id===id});return p?p.nama:''}).filter(Boolean).join(', ')].filter(Boolean).join(' · '))+'</div></div>'}).join('')+'</div>'};
+  window.openWizard=function(){if(typeof toast==='function')toast('Data Master dikelola Admin di Dashboard Admin')};
+ }
+}
+function start(){
+ readonly();
+ if(!window.firebase||!firebase.apps||!firebase.apps.length){setTimeout(start,600);return}
+ firebase.auth().onAuthStateChanged(function(u){if(!u)return;
+  var db=firebase.firestore();
+  db.collection('settings').doc('master').onSnapshot(function(d){
+   if(d.exists&&d.data()){applyMaster(d.data());return}
+   /* belum ada master terpusat: admin mendorong master lokal halaman ini */
+   db.collection('users').doc(u.uid).get().then(function(ud){
+    var role=ud.exists&&ud.data()?ud.data().role:'';
+    if(role==='admin'&&typeof S!=='undefined'&&S.master&&(S.master.properties.length||S.master.teknisi.length)){
+     db.collection('settings').doc('master').set(Object.assign({},S.master,{logo:null,updatedAt:Date.now(),migratedFrom:KIND})).catch(function(){});
+    }
+   }).catch(function(){});
+  },function(){});
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(start,300)});
+else setTimeout(start,300);
+})();
+</script>
+
 </body>
 </html>

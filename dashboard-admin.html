@@ -3616,5 +3616,124 @@ img,svg,video,iframe{max-width:100%}
 })();
 </script>
 <!-- OJ-REVISI-23DES-v1 rekap per site Main/Swimming Pool + Warmadewa Pusat/Kedokteran, user tanpa Gmail -->
+
+<!-- OJ-MASTER-ADMIN-v1: Data Master tunggal di dashboard admin (23 Des 2026).
+     Sumber: Firestore settings/master {company,tagline,alamat,kontak,properties,teknisi}.
+     Rules lama: settings read=signedIn, write=admin -> tanpa paste rules baru.
+     Laporan AC/Pool/MEP membaca dokumen ini realtime. -->
+<style>
+#view-master .ojm-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){#view-master .ojm-grid{grid-template-columns:1fr}}
+#view-master .ojm-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#view-master input,#view-master select{padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;min-width:0}
+#view-master .ojm-row input{flex:1 1 130px}
+#view-master .ojm-del{flex:none;width:auto}
+#view-master label.ojm-asg{display:inline-flex;gap:6px;align-items:center;margin:0 8px 8px 0;padding:6px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer}
+</style>
+<script>
+(function(){
+'use strict';
+var M=null,dirty=false,seeded=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function uid(){return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function db(){return firebase.firestore()}
+function norm(m){m=m||{};return{company:m.company||'',tagline:m.tagline||'',alamat:m.alamat||'',kontak:m.kontak||'',
+ properties:(m.properties||[]).map(function(p){return{id:p.id||uid(),nama:p.nama||'',alamat:p.alamat||'',pic:p.pic||'',jab:p.jab||''}}),
+ teknisi:(m.teknisi||[]).map(function(t){return{id:t.id||uid(),nama:t.nama||'',hp:t.hp||'',keahlian:t.keahlian||'',propertyIds:t.propertyIds||[]}})}}
+/* nav + view */
+var nav=document.createElement('button');nav.className='nav-item';nav.type='button';nav.dataset.view='master';
+nav.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data Master';
+var rekapBtn=document.querySelector('[data-view="rekap"]');
+if(rekapBtn&&rekapBtn.parentNode)rekapBtn.parentNode.insertBefore(nav,rekapBtn.nextSibling);
+var view=document.createElement('div');view.id='view-master';view.className='hidden';
+var main=document.querySelector('.main');if(main)main.appendChild(view);
+function showMaster(){
+ ['dashboard','teknisi','rekap','setting'].forEach(function(k){var el=document.getElementById('view-'+k);if(el)el.classList.add('hidden')});
+ view.classList.remove('hidden');
+ document.querySelectorAll('[data-view]').forEach(function(b){b.classList.toggle('active',b.dataset.view==='master')});
+ var t=document.getElementById('viewTitle');if(t)t.textContent='Data Master';
+ var s=document.getElementById('dashSub');if(s)s.textContent='Sumber tunggal property & teknisi untuk laporan AC, Pool, dan MEP.';
+ render();
+}
+nav.addEventListener('click',function(e){e.stopPropagation();showMaster()},true);
+document.querySelectorAll('[data-view]').forEach(function(b){if(b!==nav)b.addEventListener('click',function(){view.classList.add('hidden')},true)});
+function render(){
+ if(!M){view.innerHTML='<div class="card"><p>Memuat data master…</p></div>';return}
+ var h='<div class="card"><h3 style="margin:0 0 6px">Data Master Terpusat</h3>'
+ +'<p class="card-sub">Diubah di sini, langsung terkoneksi ke form laporan <b>AC, Pool, dan MEP</b> semua teknisi (realtime). Menu Master di Pool/MEP sekarang hanya lihat.</p>'
+ +'<div class="ojm-row"><input data-f="company" placeholder="Nama perusahaan (kop PDF)" value="'+esc(M.company)+'"><input data-f="tagline" placeholder="Tagline" value="'+esc(M.tagline)+'"></div>'
+ +'<div class="ojm-row"><input data-f="alamat" placeholder="Alamat" value="'+esc(M.alamat)+'"><input data-f="kontak" placeholder="Kontak" value="'+esc(M.kontak)+'"></div></div>'
+ +'<div class="ojm-grid"><div class="card"><h3 style="margin:0 0 10px">Property / Site ('+M.properties.length+')</h3>';
+ M.properties.forEach(function(p,i){h+='<div class="ojm-row"><input data-p="'+i+'" data-k="nama" placeholder="Nama property *" value="'+esc(p.nama)+'"><input data-p="'+i+'" data-k="alamat" placeholder="Alamat" value="'+esc(p.alamat)+'"><input data-p="'+i+'" data-k="pic" placeholder="PIC" value="'+esc(p.pic)+'"><button type="button" class="btn-ghost ojm-del" data-pdel="'+i+'">Hapus</button></div>'});
+ h+='<button type="button" class="btn" id="ojmAddP">+ Tambah Property</button></div>'
+ +'<div class="card"><h3 style="margin:0 0 10px">Teknisi ('+M.teknisi.length+')</h3>';
+ M.teknisi.forEach(function(t,i){h+='<div class="ojm-row"><input data-t="'+i+'" data-k="nama" placeholder="Nama teknisi *" value="'+esc(t.nama)+'"><input data-t="'+i+'" data-k="hp" placeholder="No HP" value="'+esc(t.hp)+'"><input data-t="'+i+'" data-k="keahlian" placeholder="Keahlian" value="'+esc(t.keahlian)+'"><button type="button" class="btn-ghost ojm-del" data-tdel="'+i+'">Hapus</button></div>'
+  +'<div style="margin:0 0 14px">'+M.properties.filter(function(p){return p.nama.trim()}).map(function(p){
+    return '<label class="ojm-asg"><input type="checkbox" data-asg="'+i+'" value="'+esc(p.id)+'"'+((t.propertyIds||[]).indexOf(p.id)>=0?' checked':'')+'>'+esc(p.nama)+'</label>'}).join('')+'</div>'});
+ h+='<button type="button" class="btn" id="ojmAddT">+ Tambah Teknisi</button></div></div>'
+ +'<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="ojmSave">Simpan Data Master</button>'
+ +'<span class="card-sub" id="ojmStat">'+(dirty?'Ada perubahan belum disimpan.':'Tersinkron ke semua laporan.')+'</span></div>';
+ view.innerHTML=h;
+ view.querySelectorAll('[data-f]').forEach(function(i){i.oninput=function(){M[i.dataset.f]=i.value;dirty=true}});
+ view.querySelectorAll('[data-p]').forEach(function(i){i.oninput=function(){M.properties[+i.dataset.p][i.dataset.k]=i.value;dirty=true}});
+ view.querySelectorAll('[data-t]').forEach(function(i){i.oninput=function(){M.teknisi[+i.dataset.t][i.dataset.k]=i.value;dirty=true}});
+ view.querySelectorAll('[data-asg]').forEach(function(c){c.onchange=function(){var t=M.teknisi[+c.dataset.asg];t.propertyIds=t.propertyIds||[];
+   var k=t.propertyIds.indexOf(c.value);if(c.checked&&k<0)t.propertyIds.push(c.value);if(!c.checked&&k>=0)t.propertyIds.splice(k,1);dirty=true}});
+ view.querySelectorAll('[data-pdel]').forEach(function(b){b.onclick=function(){var id=M.properties[+b.dataset.pdel].id;M.properties.splice(+b.dataset.pdel,1);
+   M.teknisi.forEach(function(t){t.propertyIds=(t.propertyIds||[]).filter(function(x){return x!==id})});dirty=true;render()}});
+ view.querySelectorAll('[data-tdel]').forEach(function(b){b.onclick=function(){M.teknisi.splice(+b.dataset.tdel,1);dirty=true;render()}});
+ var ap=document.getElementById('ojmAddP');if(ap)ap.onclick=function(){M.properties.push({id:uid(),nama:'',alamat:'',pic:'',jab:''});dirty=true;render()};
+ var at=document.getElementById('ojmAddT');if(at)at.onclick=function(){M.teknisi.push({id:uid(),nama:'',hp:'',keahlian:'',propertyIds:[]});dirty=true;render()};
+ var sv=document.getElementById('ojmSave');if(sv)sv.onclick=save;
+}
+function clean(){var m=norm(M);m.properties=m.properties.filter(function(p){return p.nama.trim()});
+ var ids=m.properties.map(function(p){return p.id});
+ m.teknisi=m.teknisi.filter(function(t){return t.nama.trim()}).map(function(t){t.propertyIds=(t.propertyIds||[]).filter(function(x){return ids.indexOf(x)>=0});return t});
+ return m}
+async function save(){
+ var m=clean();var st=document.getElementById('ojmStat');
+ try{
+  await db().collection('settings').doc('master').set(Object.assign({},m,{updatedAt:Date.now()}));
+  /* cermin kompatibilitas master MEP lama */
+  try{await db().collection('mep_master').doc('app').set({master:Object.assign({},m,{setupDone:true}),updatedAt:Date.now()},{merge:true})}catch(e){}
+  M=m;dirty=false;render();
+  if(typeof toast==='function')toast('Data Master tersimpan & terkoneksi ke semua laporan');
+ }catch(e){if(st)st.textContent='Gagal menyimpan: '+(e.message||e)}
+}
+/* migrasi awal: dari mep_master lama + nama site/teknisi di laporan existing */
+async function seed(){
+ if(seeded)return;seeded=true;
+ var m=norm(null);
+ try{var d=await db().collection('mep_master').doc('app').get();
+  if(d.exists&&d.data()&&d.data().master)m=norm(d.data().master)}catch(e){}
+ function addProp(nama,alamat){nama=(nama||'').trim();if(!nama)return;
+  if(!m.properties.some(function(p){return p.nama.toLowerCase()===nama.toLowerCase()}))
+   m.properties.push({id:uid(),nama:nama,alamat:alamat||'',pic:'',jab:''})}
+ function addTek(nama){nama=(nama||'').trim();if(!nama)return;
+  if(!m.teknisi.some(function(t){return t.nama.toLowerCase()===nama.toLowerCase()}))
+   m.teknisi.push({id:uid(),nama:nama,hp:'',keahlian:'',propertyIds:[]})}
+ try{(window.ALL_POOL||[]).forEach(function(r){addProp(r.propNama,r.propAlamat);addTek(r.tekNama)});
+     (window.ALL_MEP||[]).forEach(function(r){addProp(r.propNama,r.propAlamat);addTek(r.tekNama)});
+     (window.ALL_AC||[]).forEach(function(r){addProp(r.hotel);(r.staff||[]).forEach(function(s){addTek(s.nama)})});
+ }catch(e){}
+ if(!m.company)m.company='CV. TUNAS KARYA UTAMA';
+ M=m;
+ try{await db().collection('settings').doc('master').set(Object.assign({},clean(),{updatedAt:Date.now(),migratedFrom:'mep_master+laporan'}))}catch(e){}
+ if(!view.classList.contains('hidden'))render();
+}
+function start(){
+ if(!window.firebase||!firebase.apps||!firebase.apps.length){setTimeout(start,500);return}
+ firebase.auth().onAuthStateChanged(function(u){if(!u)return;
+  db().collection('settings').doc('master').onSnapshot(function(d){
+   if(d.exists&&d.data()&&(d.data().properties||d.data().teknisi)){if(!dirty){M=norm(d.data());if(!view.classList.contains('hidden'))render()}}
+   else seed();
+  },function(){});
+ });
+}
+start();
+window.__OJ_MASTER_ADMIN={get:function(){return M},show:showMaster};
+})();
+</script>
+
 </body>
 </html>

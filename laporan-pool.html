@@ -1144,6 +1144,9 @@ $$('nav.bot button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#btnCsv').onclick=exportCsv;
 $('#repList').onclick=e=>{const sh=e.target.closest('[data-share]');if(sh){const r=S.reports.find(x=>x.id===sh.dataset.share);if(r)sharePdf(r);return}const p=e.target.closest('[data-pdf]');if(p){const r=S.reports.find(x=>x.id===p.dataset.pdf);if(r)downloadPdf(r);return}const c=e.target.closest('[data-open]');if(c)openDetail(c.dataset.open)};
 
+/* OJ-MASTER-BRIDGE-v1 jembatan master terpusat */
+window.__OJ_POOL={getMaster:function(){return S.master},apply:function(m){saveMaster(m);renderPropSelect();show(cur)},
+ setRenderMaster:function(f){renderMaster=f},setOpenWizard:function(f){openWizard=f}};
 form=newForm();bindForm();poolInitCloud();
 loadAll().then(()=>show('form')).catch(()=>{S.master=S.master||emptyMaster();show('form')});
 })();
@@ -3016,5 +3019,73 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
  try{if(window.firebase&&firebase.apps&&firebase.apps.length)firebase.auth().onAuthStateChanged(function(u){loggedIn=!!u;tick();});}catch(e){}
 })();
 </script>
+
+<!-- OJ-MASTER-CLIENT-v1: master dibaca realtime dari settings/master (dikelola admin).
+     Menu Master teknisi read-only. Migrasi: admin yang membuka halaman ini
+     dengan master lokal lebih kaya mendorongnya ke settings/master. -->
+<script>
+(function(){
+'use strict';
+var KIND='pool';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function note(){return '<div class="card"><b>Data Master dikelola Admin</b><div class="note">Property & teknisi diatur terpusat di Dashboard Admin → Data Master, dan otomatis terkoneksi ke laporan AC, Pool, dan MEP. Di sini hanya untuk dilihat.</div></div>'}
+function applyMaster(m){
+ if(!m)return;
+ if(KIND==='pool'){var B=window.__OJ_POOL;if(!B)return;var cur=B.getMaster()||{};}else{if(typeof S==='undefined')return;var cur=S.master||{}}
+ var next={company:m.company||cur.company||'',tagline:m.tagline||cur.tagline||'',alamat:m.alamat||cur.alamat||'',
+  kontak:m.kontak||cur.kontak||'',logo:cur.logo||null,
+  properties:(m.properties||[]).filter(function(p){return p&&p.nama}),
+  teknisi:(m.teknisi||[]).filter(function(t){return t&&t.nama}),setupDone:true};
+ if(!next.properties.length&&!next.teknisi.length)return;
+ var same=JSON.stringify([cur.properties,cur.teknisi])===JSON.stringify([next.properties,next.teknisi]);
+ if(same)return;
+ try{if(KIND==='pool'){window.__OJ_POOL.apply(next)}else{var r=saveMaster(next);if(r&&r.catch)r.catch(function(){})}}
+ catch(e){if(KIND!=='pool')S.master=next}
+ try{if(KIND==='mep'&&typeof view!=='undefined'&&typeof show==='function')show(view)}catch(e){}
+}
+function readonly(){
+ if(KIND==='pool'){
+  var renderRO=function(){var m=window.__OJ_POOL?window.__OJ_POOL.getMaster():{properties:[],teknisi:[]};var v=document.querySelector('#v-master');if(!v)return;
+   v.innerHTML=note()+'<div class="card"><div class="sec-t">Property ('+m.properties.length+')</div>'
+   +m.properties.map(function(p){return '<div class="asg"><b>'+esc(p.nama)+'</b>'+(p.alamat?'<div class="note">'+esc(p.alamat)+'</div>':'')+'</div>'}).join('')
+   +'</div><div class="card"><div class="sec-t">Teknisi ('+m.teknisi.length+')</div>'
+   +m.teknisi.map(function(t){return '<div class="asg"><b>'+esc(t.nama)+'</b><div class="note">'
+     +esc((t.propertyIds||[]).map(function(id){var p=m.properties.find(function(x){return x.id===id});return p?p.nama:''}).filter(Boolean).join(', ')||'Belum ditugaskan')+'</div></div>'}).join('')+'</div>'};
+  if(window.__OJ_POOL){window.__OJ_POOL.setRenderMaster(renderRO);
+   window.__OJ_POOL.setOpenWizard(function(){var t=document.querySelector('#toast');if(t){t.textContent='Data Master dikelola Admin di Dashboard Admin';t.classList.add('on');setTimeout(function(){t.classList.remove('on')},2800)}})}
+ }else{
+  window.renderMaster=function(){if(typeof setTop==='function')setTop('Data Master','Dikelola Admin — hanya lihat',false);
+   var m=S.master;var el=document.querySelector('#view');if(!el)return;
+   el.innerHTML=note()+'<div class="card"><div class="sec-t">Property ('+m.properties.length+')</div>'
+   +m.properties.map(function(p){return '<div class="asg"><b>'+esc(p.nama)+'</b>'+(p.pic?'<div class="note">PIC: '+esc(p.pic)+'</div>':'')+'</div>'}).join('')
+   +'</div><div class="card"><div class="sec-t">Teknisi ('+m.teknisi.length+')</div>'
+   +m.teknisi.map(function(t){return '<div class="asg"><b>'+esc(t.nama)+'</b><div class="note">'
+     +esc([t.keahlian,(t.propertyIds||[]).map(function(id){var p=m.properties.find(function(x){return x.id===id});return p?p.nama:''}).filter(Boolean).join(', ')].filter(Boolean).join(' · '))+'</div></div>'}).join('')+'</div>'};
+  window.openWizard=function(){if(typeof toast==='function')toast('Data Master dikelola Admin di Dashboard Admin')};
+ }
+}
+function start(){
+ readonly();
+ if(!window.firebase||!firebase.apps||!firebase.apps.length){setTimeout(start,600);return}
+ firebase.auth().onAuthStateChanged(function(u){if(!u)return;
+  var db=firebase.firestore();
+  db.collection('settings').doc('master').onSnapshot(function(d){
+   if(d.exists&&d.data()){applyMaster(d.data());return}
+   /* belum ada master terpusat: admin mendorong master lokal halaman ini */
+   db.collection('users').doc(u.uid).get().then(function(ud){
+    var role=ud.exists&&ud.data()?ud.data().role:'';
+    var localM=KIND==='pool'?(window.__OJ_POOL?window.__OJ_POOL.getMaster():null):(typeof S!=='undefined'?S.master:null);
+    if(role==='admin'&&localM&&(localM.properties.length||localM.teknisi.length)){
+     db.collection('settings').doc('master').set(Object.assign({},localM,{logo:null,updatedAt:Date.now(),migratedFrom:KIND})).catch(function(){});
+    }
+   }).catch(function(){});
+  },function(){});
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(start,300)});
+else setTimeout(start,300);
+})();
+</script>
+
 </body>
 </html>
