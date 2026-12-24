@@ -3065,7 +3065,7 @@ function applyMaster(m){
  var next={company:m.company||cur.company||'',tagline:m.tagline||cur.tagline||'',alamat:m.alamat||cur.alamat||'',
   kontak:m.kontak||cur.kontak||'',logo:cur.logo||null,
   properties:(m.properties||[]).filter(function(p){return p&&p.nama&&(!Array.isArray(p.kategori)||!p.kategori.length||p.kategori.indexOf(KIND)>=0)}),
-  teknisi:(m.teknisi||[]).filter(function(t){return t&&t.nama}),setupDone:true};
+  teknisi:(m.teknisi||[]).filter(function(t){return t&&t.nama&&(!Array.isArray(t.kategori)||!t.kategori.length||t.kategori.indexOf(KIND)>=0)}),setupDone:true};
  if(!next.properties.length&&!next.teknisi.length)return;
  var same=JSON.stringify([cur.properties,cur.teknisi])===JSON.stringify([next.properties,next.teknisi]);
  if(same)return;

@@ -3617,7 +3617,10 @@ img,svg,video,iframe{max-width:100%}
 </script>
 <!-- OJ-REVISI-23DES-v1 rekap per site Main/Swimming Pool + Warmadewa Pusat/Kedokteran, user tanpa Gmail -->
 
-<!-- OJ-MASTER-ADMIN-v1+v2: Data Master tunggal di dashboard admin (23 Des 2026).
+<!-- OJ-MASTER-ADMIN-v1+v2+v3: Data Master tunggal di dashboard admin (23 Des 2026).
+     v3 (24 Des malam): tampilan sederhana — list property/teknisi, tombol Tambah
+     membuka form (nama site/alamat/PIC/kategori), tombol Hapus memunculkan
+     tombol hapus di tiap item, ketuk item untuk edit, langsung tersimpan.
      v2 (24 Des): tiap property punya kategori ['ac'|'pool'|'mep'] — property hanya
      muncul di halaman laporan sesuai kategorinya. Tanpa kategori (data lama) = semua.
      Sumber: Firestore settings/master {company,tagline,alamat,kontak,properties,teknisi}.
@@ -3631,17 +3634,34 @@ img,svg,video,iframe{max-width:100%}
 #view-master .ojm-row input{flex:1 1 130px}
 #view-master .ojm-del{flex:none;width:auto}
 #view-master label.ojm-asg{display:inline-flex;gap:6px;align-items:center;margin:0 8px 8px 0;padding:6px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer}
+#view-master .ojm-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#view-master .ojm-actions .btn{flex:1 1 150px}
+#view-master .ojm-btn-del{flex:1 1 150px;padding:12px 20px;border-radius:12px;font-weight:800;cursor:pointer;background:transparent;border:1.5px solid rgba(248,113,113,.55);color:#f87171}
+#view-master .ojm-btn-del.on{background:rgba(248,113,113,.16)}
+#view-master .ojm-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:rgba(255,255,255,.04)}
+#view-master .ojm-item:hover{background:rgba(255,255,255,.09)}
+#view-master .ojm-item .grow{flex:1;min-width:0}
+#view-master .ojm-item .nm{font-weight:800}
+#view-master .ojm-badge{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:800;background:rgba(124,92,241,.28);vertical-align:2px}
+#view-master .ojm-sub{font-size:.84rem;opacity:.72;margin-top:2px;overflow-wrap:anywhere}
+#view-master .ojm-item-del{flex:none;width:auto;margin:0;padding:9px 14px;border-radius:10px;font-weight:800;cursor:pointer;background:rgba(248,113,113,.16);border:1.5px solid rgba(248,113,113,.6);color:#f87171}
+#view-master .ojm-form{border:1.5px dashed var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+#view-master .ojm-form label{display:block;font-size:.84rem;font-weight:700;margin:0 0 5px}
+#view-master .ojm-form input[type=text],#view-master .ojm-form input:not([type]){width:100%;box-sizing:border-box;margin-bottom:11px}
+#view-master .ojm-err{color:#f87171;font-size:.86rem;font-weight:700;margin:0 0 10px}
+#view-master .ojm-form label.ojm-asg{display:inline-flex}
 </style>
 <script>
 (function(){
 'use strict';
 var M=null,dirty=false,seeded=false;
+var ui={pForm:null,pDel:false,tForm:null,tDel:false};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function uid(){return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function db(){return firebase.firestore()}
 function norm(m){m=m||{};return{company:m.company||'',tagline:m.tagline||'',alamat:m.alamat||'',kontak:m.kontak||'',
  properties:(m.properties||[]).map(function(p){return{id:p.id||uid(),nama:p.nama||'',alamat:p.alamat||'',pic:p.pic||'',jab:p.jab||'',kategori:Array.isArray(p.kategori)?p.kategori.filter(function(k){return['ac','pool','mep'].indexOf(k)>=0}):null}}),
- teknisi:(m.teknisi||[]).map(function(t){return{id:t.id||uid(),nama:t.nama||'',hp:t.hp||'',keahlian:t.keahlian||'',propertyIds:t.propertyIds||[]}})}}
+ teknisi:(m.teknisi||[]).map(function(t){return{id:t.id||uid(),nama:t.nama||'',hp:t.hp||'',keahlian:t.keahlian||'',propertyIds:t.propertyIds||[],kategori:Array.isArray(t.kategori)?t.kategori.filter(function(k){return['ac','pool','mep'].indexOf(k)>=0}):null}})}}
 var KATS=[['ac','AC'],['pool','Pool'],['mep','MEP']];
 function katOf(p){return Array.isArray(p.kategori)?p.kategori:['ac','pool','mep']}
 function katLabel(p){var k=katOf(p);return k.length>=3?'Semua laporan':k.map(function(x){return x==='ac'?'AC':x==='pool'?'Pool':'MEP'}).join(', ')}
@@ -3663,53 +3683,155 @@ function showMaster(){
 }
 nav.addEventListener('click',function(e){e.stopPropagation();showMaster()},true);
 document.querySelectorAll('[data-view]').forEach(function(b){if(b!==nav)b.addEventListener('click',function(){view.classList.add('hidden')},true)});
+function propFormHtml(){
+ var f=ui.pForm;
+ return '<div class="ojm-form"><h3 style="margin:0 0 12px">'+(f.idx>=0?'Edit Property':'Tambah Property')+'</h3>'
+ +'<label>Nama site *</label><input data-pf="nama" placeholder="Nama site" value="'+esc(f.nama)+'">'
+ +'<label>Alamat</label><input data-pf="alamat" placeholder="Alamat" value="'+esc(f.alamat)+'">'
+ +'<label>PIC</label><input data-pf="pic" placeholder="PIC" value="'+esc(f.pic)+'">'
+ +'<label>Kategori *</label><div>'
+ +KATS.map(function(k){return '<label class="ojm-asg"><input type="checkbox" data-pfkat value="'+k[0]+'"'+(f.kategori.indexOf(k[0])>=0?' checked':'')+'>'+k[1]+'</label>'}).join('')
+ +'</div><p class="card-sub" style="margin:0 0 10px">Property hanya muncul di laporan sesuai kategorinya. Centang lebih dari satu kalau dipakai beberapa laporan.</p>'
+ +(f.err?'<p class="ojm-err">'+esc(f.err)+'</p>':'')
+ +'<div class="ojm-actions" style="margin:0"><button type="button" class="btn" id="ojmSaveP">'+(f.idx>=0?'Simpan Perubahan':'Tambah Property')+'</button>'
+ +'<button type="button" class="ojm-btn-del" id="ojmCancelP" style="border-color:var(--line);color:inherit">Batal</button></div></div>';
+}
+function tekFormHtml(){
+ var f=ui.tForm;
+ return '<div class="ojm-form"><h3 style="margin:0 0 12px">'+(f.idx>=0?'Edit Teknisi':'Tambah Teknisi')+'</h3>'
+ +'<label>Nama teknisi *</label><input data-tf="nama" placeholder="Nama teknisi" value="'+esc(f.nama)+'">'
+ +'<label>No HP</label><input data-tf="hp" placeholder="No HP" value="'+esc(f.hp)+'">'
+ +'<label>Keahlian</label><input data-tf="keahlian" placeholder="Keahlian" value="'+esc(f.keahlian)+'">'
+ +'<label>Kategori / Bidang *</label><div>'
+ +KATS.map(function(k){return '<label class="ojm-asg"><input type="checkbox" data-tfkat value="'+k[0]+'"'+(f.kategori.indexOf(k[0])>=0?' checked':'')+'>'+k[1]+'</label>'}).join('')
+ +'</div><p class="card-sub" style="margin:0 0 10px">Teknisi hanya muncul sebagai pilihan staff di laporan sesuai kategorinya. Centang lebih dari satu kalau bertugas di beberapa laporan.</p>'
+ +'<label>Penugasan property</label><div>'
+ +(M.properties.length?M.properties.map(function(p){return '<label class="ojm-asg"><input type="checkbox" data-tasg value="'+esc(p.id)+'"'+(f.propertyIds.indexOf(p.id)>=0?' checked':'')+'>'+esc(p.nama)+' ('+katLabel(p)+')</label>'}).join(''):'<span class="card-sub">Belum ada property.</span>')
+ +'</div>'
+ +(f.err?'<p class="ojm-err">'+esc(f.err)+'</p>':'')
+ +'<div class="ojm-actions" style="margin:0"><button type="button" class="btn" id="ojmSaveT">'+(f.idx>=0?'Simpan Perubahan':'Tambah Teknisi')+'</button>'
+ +'<button type="button" class="ojm-btn-del" id="ojmCancelT" style="border-color:var(--line);color:inherit">Batal</button></div></div>';
+}
 function render(){
  if(!M){view.innerHTML='<div class="card"><p>Memuat data master…</p></div>';return}
  var kc={ac:0,pool:0,mep:0};M.properties.forEach(function(p){katOf(p).forEach(function(k){kc[k]++})});
+ var tkc={ac:0,pool:0,mep:0};M.teknisi.forEach(function(t){katOf(t).forEach(function(k){tkc[k]++})});
  var h='<div class="card"><h3 style="margin:0 0 6px">Data Master Terpusat</h3>'
  +'<p class="card-sub">Diubah di sini, langsung terkoneksi ke form laporan <b>AC, Pool, dan MEP</b> semua teknisi (realtime). Menu Master di Pool/MEP sekarang hanya lihat.</p>'
  +'<div class="ojm-row"><input data-f="company" placeholder="Nama perusahaan (kop PDF)" value="'+esc(M.company)+'"><input data-f="tagline" placeholder="Tagline" value="'+esc(M.tagline)+'"></div>'
  +'<div class="ojm-row"><input data-f="alamat" placeholder="Alamat" value="'+esc(M.alamat)+'"><input data-f="kontak" placeholder="Kontak" value="'+esc(M.kontak)+'"></div></div>'
- +'<div class="ojm-grid"><div class="card"><h3 style="margin:0 0 10px">Property / Site ('+M.properties.length+')</h3>'
- +'<p class="card-sub" style="margin:0 0 10px">Centang kategori tiap property: property <b>AC</b> hanya muncul di laporan AC, <b>Pool</b> hanya di laporan Pool, <b>MEP</b> hanya di laporan MEP — jadi tidak bertabrakan. Centang lebih dari satu kalau property dipakai beberapa laporan. Saat ini: AC '+kc.ac+' \u00b7 Pool '+kc.pool+' \u00b7 MEP '+kc.mep+'.</p>';
- M.properties.forEach(function(p,i){h+='<div class="ojm-row"><input data-p="'+i+'" data-k="nama" placeholder="Nama property *" value="'+esc(p.nama)+'"><input data-p="'+i+'" data-k="alamat" placeholder="Alamat" value="'+esc(p.alamat)+'"><input data-p="'+i+'" data-k="pic" placeholder="PIC" value="'+esc(p.pic)+'"><button type="button" class="btn-ghost ojm-del" data-pdel="'+i+'">Hapus</button></div>'
-  +'<div style="margin:0 0 14px"><span class="card-sub" style="margin-right:8px">Kategori:</span>'
-  +KATS.map(function(k){return '<label class="ojm-asg"><input type="checkbox" data-pkat="'+i+'" value="'+k[0]+'"'+(katOf(p).indexOf(k[0])>=0?' checked':'')+'>'+k[1]+'</label>'}).join('')
-  +(Array.isArray(p.kategori)&&!p.kategori.length?'<span class="card-sub" style="color:#f87171">pilih minimal satu kategori</span>':'')
+ +'<div class="ojm-grid"><div class="card"><h3 style="margin:0 0 4px">Property / Site ('+M.properties.length+')</h3>'
+ +'<p class="card-sub" style="margin:0 0 12px">AC '+kc.ac+' \u00b7 Pool '+kc.pool+' \u00b7 MEP '+kc.mep+'. Ketuk property untuk edit.</p>'
+ +'<div class="ojm-actions"><button type="button" class="btn" id="ojmAddP">+ Tambah Property</button>'
+ +'<button type="button" class="ojm-btn-del'+(ui.pDel?' on':'')+'" id="ojmDelModeP">'+(ui.pDel?'Selesai Hapus':'Hapus Property')+'</button></div>'
+ +(ui.pForm?propFormHtml():'');
+ if(!M.properties.length)h+='<p class="card-sub">Belum ada property. Ketuk + Tambah Property untuk membuat.</p>';
+ M.properties.forEach(function(p,i){
+  h+='<div class="ojm-item" data-pitem="'+i+'"><div class="grow"><span class="nm">'+esc(p.nama)+'</span><span class="ojm-badge">'+esc(katLabel(p))+'</span>'
+  +'<div class="ojm-sub">'+esc([p.alamat,p.pic?'PIC: '+p.pic:''].filter(Boolean).join(' \u00b7 ')||'—')+'</div></div>'
+  +(ui.pDel?'<button type="button" class="ojm-item-del" data-pdel="'+i+'">Hapus</button>':'')
   +'</div>'});
- h+='<button type="button" class="btn" id="ojmAddP">+ Tambah Property</button></div>'
- +'<div class="card"><h3 style="margin:0 0 10px">Teknisi ('+M.teknisi.length+')</h3>';
- M.teknisi.forEach(function(t,i){h+='<div class="ojm-row"><input data-t="'+i+'" data-k="nama" placeholder="Nama teknisi *" value="'+esc(t.nama)+'"><input data-t="'+i+'" data-k="hp" placeholder="No HP" value="'+esc(t.hp)+'"><input data-t="'+i+'" data-k="keahlian" placeholder="Keahlian" value="'+esc(t.keahlian)+'"><button type="button" class="btn-ghost ojm-del" data-tdel="'+i+'">Hapus</button></div>'
-  +'<div style="margin:0 0 14px">'+M.properties.filter(function(p){return p.nama.trim()}).map(function(p){
-    return '<label class="ojm-asg"><input type="checkbox" data-asg="'+i+'" value="'+esc(p.id)+'"'+((t.propertyIds||[]).indexOf(p.id)>=0?' checked':'')+'>'+esc(p.nama)+' ('+katLabel(p)+')</label>'}).join('')+'</div>'});
- h+='<button type="button" class="btn" id="ojmAddT">+ Tambah Teknisi</button></div></div>'
+ h+='</div><div class="card"><h3 style="margin:0 0 4px">Teknisi ('+M.teknisi.length+')</h3>'
+ +'<p class="card-sub" style="margin:0 0 12px">AC '+tkc.ac+' \u00b7 Pool '+tkc.pool+' \u00b7 MEP '+tkc.mep+'. Ketuk teknisi untuk edit.</p>'
+ +'<div class="ojm-actions"><button type="button" class="btn" id="ojmAddT">+ Tambah Teknisi</button>'
+ +'<button type="button" class="ojm-btn-del'+(ui.tDel?' on':'')+'" id="ojmDelModeT">'+(ui.tDel?'Selesai Hapus':'Hapus Teknisi')+'</button></div>'
+ +(ui.tForm?tekFormHtml():'');
+ if(!M.teknisi.length)h+='<p class="card-sub">Belum ada teknisi. Ketuk + Tambah Teknisi untuk membuat.</p>';
+ M.teknisi.forEach(function(t,i){
+  var props=(t.propertyIds||[]).map(function(id){var p=M.properties.filter(function(x){return x.id===id})[0];return p?p.nama:''}).filter(Boolean).join(', ');
+  h+='<div class="ojm-item" data-titem="'+i+'"><div class="grow"><span class="nm">'+esc(t.nama)+'</span><span class="ojm-badge">'+esc(katLabel(t))+'</span>'
+  +'<div class="ojm-sub">'+esc([t.keahlian,t.hp,props].filter(Boolean).join(' \u00b7 ')||'—')+'</div></div>'
+  +(ui.tDel?'<button type="button" class="ojm-item-del" data-tdel="'+i+'">Hapus</button>':'')
+  +'</div>'});
+ h+='</div></div>'
  +'<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="ojmSave">Simpan Data Master</button>'
  +'<span class="card-sub" id="ojmStat">'+(dirty?'Ada perubahan belum disimpan.':'Tersinkron ke semua laporan.')+'</span></div>';
  view.innerHTML=h;
  view.querySelectorAll('[data-f]').forEach(function(i){i.oninput=function(){M[i.dataset.f]=i.value;dirty=true}});
- view.querySelectorAll('[data-p]').forEach(function(i){i.oninput=function(){M.properties[+i.dataset.p][i.dataset.k]=i.value;dirty=true}});
- view.querySelectorAll('[data-t]').forEach(function(i){i.oninput=function(){M.teknisi[+i.dataset.t][i.dataset.k]=i.value;dirty=true}});
- view.querySelectorAll('[data-pkat]').forEach(function(c){c.onchange=function(){var p=M.properties[+c.dataset.pkat];
-   var k=katOf(p).slice();var j=k.indexOf(c.value);
-   if(c.checked&&j<0)k.push(c.value);if(!c.checked&&j>=0)k.splice(j,1);
-   p.kategori=['ac','pool','mep'].filter(function(x){return k.indexOf(x)>=0});dirty=true;render()}});
- view.querySelectorAll('[data-asg]').forEach(function(c){c.onchange=function(){var t=M.teknisi[+c.dataset.asg];t.propertyIds=t.propertyIds||[];
-   var k=t.propertyIds.indexOf(c.value);if(c.checked&&k<0)t.propertyIds.push(c.value);if(!c.checked&&k>=0)t.propertyIds.splice(k,1);dirty=true}});
- view.querySelectorAll('[data-pdel]').forEach(function(b){b.onclick=function(){var id=M.properties[+b.dataset.pdel].id;M.properties.splice(+b.dataset.pdel,1);
-   M.teknisi.forEach(function(t){t.propertyIds=(t.propertyIds||[]).filter(function(x){return x!==id})});dirty=true;render()}});
- view.querySelectorAll('[data-tdel]').forEach(function(b){b.onclick=function(){M.teknisi.splice(+b.dataset.tdel,1);dirty=true;render()}});
- var ap=document.getElementById('ojmAddP');if(ap)ap.onclick=function(){M.properties.push({id:uid(),nama:'',alamat:'',pic:'',jab:'',kategori:[]});dirty=true;render()};
- var at=document.getElementById('ojmAddT');if(at)at.onclick=function(){M.teknisi.push({id:uid(),nama:'',hp:'',keahlian:'',propertyIds:[]});dirty=true;render()};
+ /* --- property: tambah / edit / hapus --- */
+ var ap=document.getElementById('ojmAddP');
+ if(ap)ap.onclick=function(){ui.pForm={idx:-1,nama:'',alamat:'',pic:'',kategori:[],err:''};ui.pDel=false;render();
+  var n=view.querySelector('[data-pf="nama"]');if(n)n.focus()};
+ var dp=document.getElementById('ojmDelModeP');
+ if(dp)dp.onclick=function(){ui.pDel=!ui.pDel;if(ui.pDel)ui.pForm=null;render()};
+ view.querySelectorAll('[data-pitem]').forEach(function(el){el.onclick=function(e){
+  if(ui.pDel||e.target.closest('[data-pdel]'))return;
+  var p=M.properties[+el.dataset.pitem];
+  ui.pForm={idx:+el.dataset.pitem,nama:p.nama,alamat:p.alamat,pic:p.pic,kategori:katOf(p).slice(),err:''};render();
+  var n=view.querySelector('[data-pf="nama"]');if(n)n.focus()}});
+ view.querySelectorAll('[data-pdel]').forEach(function(b){b.onclick=function(e){e.stopPropagation();
+  var p=M.properties[+b.dataset.pdel];
+  if(!confirm('Hapus property "'+p.nama+'" dari Data Master?'))return;
+  M.properties.splice(+b.dataset.pdel,1);
+  M.teknisi.forEach(function(t){t.propertyIds=(t.propertyIds||[]).filter(function(x){return x!==p.id})});
+  if(!M.properties.length)ui.pDel=false;
+  dirty=true;render();save()}});
+ if(ui.pForm){
+  view.querySelectorAll('[data-pf]').forEach(function(i){i.oninput=function(){ui.pForm[i.dataset.pf]=i.value}});
+  view.querySelectorAll('[data-pfkat]').forEach(function(c){c.onchange=function(){
+   var k=ui.pForm.kategori,j=k.indexOf(c.value);
+   if(c.checked&&j<0)k.push(c.value);if(!c.checked&&j>=0)k.splice(j,1)}});
+  document.getElementById('ojmCancelP').onclick=function(){ui.pForm=null;render()};
+  document.getElementById('ojmSaveP').onclick=function(){
+   var f=ui.pForm;f.nama=f.nama.trim();f.alamat=f.alamat.trim();f.pic=f.pic.trim();
+   f.kategori=['ac','pool','mep'].filter(function(x){return f.kategori.indexOf(x)>=0});
+   if(!f.nama){f.err='Nama site wajib diisi.';render();return}
+   if(!f.kategori.length){f.err='Pilih minimal satu kategori (AC/Pool/MEP).';render();return}
+   var dup=M.properties.some(function(p,i){return i!==f.idx&&p.nama.trim().toLowerCase()===f.nama.toLowerCase()});
+   if(dup){f.err='Nama site "'+f.nama+'" sudah ada. Edit property itu dan centang kategori tambahannya.';render();return}
+   if(f.idx>=0){var p=M.properties[f.idx];p.nama=f.nama;p.alamat=f.alamat;p.pic=f.pic;p.kategori=f.kategori}
+   else M.properties.push({id:uid(),nama:f.nama,alamat:f.alamat,pic:f.pic,jab:'',kategori:f.kategori});
+   ui.pForm=null;dirty=true;render();save()};
+ }
+ /* --- teknisi: tambah / edit / hapus --- */
+ var at=document.getElementById('ojmAddT');
+ if(at)at.onclick=function(){ui.tForm={idx:-1,nama:'',hp:'',keahlian:'',propertyIds:[],kategori:[],err:''};ui.tDel=false;render();
+  var n=view.querySelector('[data-tf="nama"]');if(n)n.focus()};
+ var dt=document.getElementById('ojmDelModeT');
+ if(dt)dt.onclick=function(){ui.tDel=!ui.tDel;if(ui.tDel)ui.tForm=null;render()};
+ view.querySelectorAll('[data-titem]').forEach(function(el){el.onclick=function(e){
+  if(ui.tDel||e.target.closest('[data-tdel]'))return;
+  var t=M.teknisi[+el.dataset.titem];
+  ui.tForm={idx:+el.dataset.titem,nama:t.nama,hp:t.hp,keahlian:t.keahlian,propertyIds:(t.propertyIds||[]).slice(),kategori:katOf(t).slice(),err:''};render();
+  var n=view.querySelector('[data-tf="nama"]');if(n)n.focus()}});
+ view.querySelectorAll('[data-tdel]').forEach(function(b){b.onclick=function(e){e.stopPropagation();
+  var t=M.teknisi[+b.dataset.tdel];
+  if(!confirm('Hapus teknisi "'+t.nama+'" dari Data Master?'))return;
+  M.teknisi.splice(+b.dataset.tdel,1);
+  if(!M.teknisi.length)ui.tDel=false;
+  dirty=true;render();save()}});
+ if(ui.tForm){
+  view.querySelectorAll('[data-tf]').forEach(function(i){i.oninput=function(){ui.tForm[i.dataset.tf]=i.value}});
+  view.querySelectorAll('[data-tfkat]').forEach(function(c){c.onchange=function(){
+   var k=ui.tForm.kategori,j=k.indexOf(c.value);
+   if(c.checked&&j<0)k.push(c.value);if(!c.checked&&j>=0)k.splice(j,1)}});
+  view.querySelectorAll('[data-tasg]').forEach(function(c){c.onchange=function(){
+   var ids=ui.tForm.propertyIds,j=ids.indexOf(c.value);
+   if(c.checked&&j<0)ids.push(c.value);if(!c.checked&&j>=0)ids.splice(j,1)}});
+  document.getElementById('ojmCancelT').onclick=function(){ui.tForm=null;render()};
+  document.getElementById('ojmSaveT').onclick=function(){
+   var f=ui.tForm;f.nama=f.nama.trim();f.hp=f.hp.trim();f.keahlian=f.keahlian.trim();
+   f.kategori=['ac','pool','mep'].filter(function(x){return f.kategori.indexOf(x)>=0});
+   if(!f.nama){f.err='Nama teknisi wajib diisi.';render();return}
+   if(!f.kategori.length){f.err='Pilih minimal satu kategori/bidang (AC/Pool/MEP).';render();return}
+   var dupT=M.teknisi.some(function(t,i){return i!==f.idx&&t.nama.trim().toLowerCase()===f.nama.toLowerCase()});
+   if(dupT){f.err='Nama teknisi "'+f.nama+'" sudah ada. Edit teknisi itu dan centang kategori tambahannya.';render();return}
+   if(f.idx>=0){var t=M.teknisi[f.idx];t.nama=f.nama;t.hp=f.hp;t.keahlian=f.keahlian;t.propertyIds=f.propertyIds;t.kategori=f.kategori}
+   else M.teknisi.push({id:uid(),nama:f.nama,hp:f.hp,keahlian:f.keahlian,propertyIds:f.propertyIds,kategori:f.kategori});
+   ui.tForm=null;dirty=true;render();save()};
+ }
  var sv=document.getElementById('ojmSave');if(sv)sv.onclick=save;
 }
 function clean(){var m=norm(M);m.properties=m.properties.filter(function(p){return p.nama.trim()}).map(function(p){if(!Array.isArray(p.kategori))p.kategori=['ac','pool','mep'];return p});
  var ids=m.properties.map(function(p){return p.id});
- m.teknisi=m.teknisi.filter(function(t){return t.nama.trim()}).map(function(t){t.propertyIds=(t.propertyIds||[]).filter(function(x){return ids.indexOf(x)>=0});return t});
+ m.teknisi=m.teknisi.filter(function(t){return t.nama.trim()}).map(function(t){t.propertyIds=(t.propertyIds||[]).filter(function(x){return ids.indexOf(x)>=0});if(!Array.isArray(t.kategori))t.kategori=['ac','pool','mep'];return t});
  return m}
 async function save(){
  var m=clean();var st=document.getElementById('ojmStat');
  var noKat=m.properties.filter(function(p){return !p.kategori.length});
  if(noKat.length){if(st)st.textContent='Belum bisa simpan: property "'+noKat.map(function(p){return p.nama}).join(', ')+'" belum dipilih kategorinya (AC/Pool/MEP).';return}
+ var noKatT=m.teknisi.filter(function(t){return !t.kategori.length});
+ if(noKatT.length){if(st)st.textContent='Belum bisa simpan: teknisi "'+noKatT.map(function(t){return t.nama}).join(', ')+'" belum dipilih kategori/bidangnya (AC/Pool/MEP).';return}
  try{
   await db().collection('settings').doc('master').set(Object.assign({},m,{updatedAt:Date.now()}));
   /* cermin kompatibilitas master MEP lama */
@@ -3728,12 +3850,13 @@ async function seed(){
   var ex=m.properties.filter(function(p){return p.nama.toLowerCase()===nama.toLowerCase()})[0];
   if(!ex)m.properties.push({id:uid(),nama:nama,alamat:alamat||'',pic:'',jab:'',kategori:kat?[kat]:null});
   else if(kat&&Array.isArray(ex.kategori)&&ex.kategori.indexOf(kat)<0)ex.kategori.push(kat)}
- function addTek(nama){nama=(nama||'').trim();if(!nama)return;
-  if(!m.teknisi.some(function(t){return t.nama.toLowerCase()===nama.toLowerCase()}))
-   m.teknisi.push({id:uid(),nama:nama,hp:'',keahlian:'',propertyIds:[]})}
- try{(window.ALL_POOL||[]).forEach(function(r){addProp(r.propNama,r.propAlamat,'pool');addTek(r.tekNama)});
-     (window.ALL_MEP||[]).forEach(function(r){addProp(r.propNama,r.propAlamat,'mep');addTek(r.tekNama)});
-     (window.ALL_AC||[]).forEach(function(r){addProp(r.hotel,'','ac');(r.staff||[]).forEach(function(s){addTek(s.nama)})});
+ function addTek(nama,kat){nama=(nama||'').trim();if(!nama)return;
+  var ex=m.teknisi.filter(function(t){return t.nama.toLowerCase()===nama.toLowerCase()})[0];
+  if(!ex)m.teknisi.push({id:uid(),nama:nama,hp:'',keahlian:'',propertyIds:[],kategori:kat?[kat]:null});
+  else if(kat&&Array.isArray(ex.kategori)&&ex.kategori.indexOf(kat)<0)ex.kategori.push(kat)}
+ try{(window.ALL_POOL||[]).forEach(function(r){addProp(r.propNama,r.propAlamat,'pool');addTek(r.tekNama,'pool')});
+     (window.ALL_MEP||[]).forEach(function(r){addProp(r.propNama,r.propAlamat,'mep');addTek(r.tekNama,'mep')});
+     (window.ALL_AC||[]).forEach(function(r){addProp(r.hotel,'','ac');(r.staff||[]).forEach(function(s){addTek(s.nama,'ac')})});
  }catch(e){}
  if(!m.company)m.company='CV. TUNAS KARYA UTAMA';
  M=m;

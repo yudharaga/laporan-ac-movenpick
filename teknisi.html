@@ -5905,7 +5905,7 @@ function start(){
     dl.innerHTML=(m.properties||[]).filter(function(p){return !Array.isArray(p.kategori)||!p.kategori.length||p.kategori.indexOf('ac')>=0}).map(function(p){return '<option value="'+String(p.nama||'').replace(/"/g,'&quot;')+'">'}).join('');}
    var dl2=document.getElementById('ojMasterStaff');
    if(!dl2){dl2=document.createElement('datalist');dl2.id='ojMasterStaff';document.body.appendChild(dl2)}
-   dl2.innerHTML=(m.teknisi||[]).map(function(t){return '<option value="'+String(t.nama||'').replace(/"/g,'&quot;')+'">'}).join('');
+   dl2.innerHTML=(m.teknisi||[]).filter(function(t){return !Array.isArray(t.kategori)||!t.kategori.length||t.kategori.indexOf('ac')>=0}).map(function(t){return '<option value="'+String(t.nama||'').replace(/"/g,'&quot;')+'">'}).join('');
    document.querySelectorAll('#staff input[data-sf="nama"]').forEach(function(i){i.setAttribute('list','ojMasterStaff')});
    window.__OJ_MASTER=m;
   },function(){});
