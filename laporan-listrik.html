@@ -2818,5 +2818,22 @@ else setTimeout(start,300);
 })();
 </script>
 
+
+<!-- OJ-EMBED-MENYATU-v1: MEP di dalam shell menyatu seperti AC (24 Des 2026).
+     Header ganda hilang (judul sudah di topbar shell), konten full-width,
+     kartu glass, bottom nav melayang seperti bar AC. -->
+<style>
+html.oj-embedded{scrollbar-width:thin;scrollbar-color:rgba(90,120,160,.35) transparent}
+html.oj-embedded::-webkit-scrollbar{width:6px}
+html.oj-embedded::-webkit-scrollbar-thumb{background:rgba(90,120,160,.35);border-radius:99px}
+html.oj-embedded .top{background:transparent!important;border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;min-height:0;padding:12px 18px 0;position:static}
+html.oj-embedded .top .sp{display:none}
+html.oj-embedded .top:has(#tBack.hide){display:none}
+html.oj-embedded #tBack{background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.9);border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(21,26,45,.10)}
+html.oj-embedded #view{max-width:none;padding:14px 18px 112px}
+html.oj-embedded .card{background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 14px 34px rgba(21,26,45,.08),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html.oj-embedded #tabbar,html.oj-embedded #fnav{left:12px;right:12px;bottom:12px;border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 18px 42px rgba(21,26,45,.16);background:rgba(255,255,255,.86)}
+@media(max-width:760px){html.oj-embedded #view{padding:10px 12px 108px}}
+</style>
 </body>
 </html>
