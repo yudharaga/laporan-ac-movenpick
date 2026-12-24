@@ -3642,7 +3642,8 @@ function norm(m){m=m||{};return{company:m.company||'',tagline:m.tagline||'',alam
  teknisi:(m.teknisi||[]).map(function(t){return{id:t.id||uid(),nama:t.nama||'',hp:t.hp||'',keahlian:t.keahlian||'',propertyIds:t.propertyIds||[]}})}}
 /* nav + view */
 var nav=document.createElement('button');nav.className='nav-item';nav.type='button';nav.dataset.view='master';
-nav.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data Master';
+nav.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="nav-label">Data Master</span>';
+if(document.body.classList.contains('sb-collapsed'))nav.title='Data Master';
 var rekapBtn=document.querySelector('[data-view="rekap"]');
 if(rekapBtn&&rekapBtn.parentNode)rekapBtn.parentNode.insertBefore(nav,rekapBtn.nextSibling);
 var view=document.createElement('div');view.id='view-master';view.className='hidden';
