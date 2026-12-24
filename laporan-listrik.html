@@ -45,6 +45,11 @@ textarea.in{min-height:78px;resize:vertical}
 .srow .no{font-weight:700;color:var(--mute);text-align:center}
 .srow>button{width:40px;height:44px;border:1px solid var(--line);border-radius:9px;background:transparent;color:#b91c1c;font-size:1.2rem;cursor:pointer}
 .addstaff{width:100%;border-style:dashed}
+.oj-dd{position:fixed;z-index:9999;background:#fff;color:#15202b;border:1px solid #d9e2ea;border-radius:12px;box-shadow:0 16px 40px rgba(10,25,47,.28);max-height:264px;overflow:auto;padding:6px;box-sizing:border-box}
+.oj-dd button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;color:inherit}
+.oj-dd button:hover{background:#eef4ff}
+.oj-dd .oj-dd-empty{padding:10px 12px;opacity:.65;font-size:.9rem}
+
 .job{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:8px;cursor:pointer}.job .ck{margin-top:2px}
 .job.on{border-color:var(--acc);background:#f6f9ff}
 .ck-row{padding:11px 0;border-bottom:1px solid #eef1f5}.ck-row:last-child{border-bottom:0}
@@ -719,11 +724,39 @@ function syncStaffIds(){
 }
 function staffRowsHtml(){
   return ensureStaff().map((s,i)=>`<div class="srow" data-s="${i}"><span class="no">${i+1}</span>
-    <input class="in" type="text" data-sf="nama" value="${esc(s.nama)}" placeholder="Nama staff" list="staffList" aria-label="Nama staff ${i+1}" oninput="staffInput(this)">
+    <input class="in" type="text" data-sf="nama" value="${esc(s.nama)}" placeholder="Nama staff" autocomplete="off" aria-label="Nama staff ${i+1}" oninput="staffInput(this)">
     <input class="in" type="text" data-sf="jabatan" value="${esc(s.jabatan||'')}" placeholder="Jabatan" list="jabatanList" aria-label="Jabatan staff ${i+1}" oninput="staffInput(this)">
     <button type="button" aria-label="Hapus staff ${i+1}" onclick="staffDel(${i})">×</button></div>`).join('');
 }
-function staffInput(el){ensureStaff()[+el.closest('.srow').dataset.s][el.dataset.sf]=el.value;syncStaffIds()}
+function staffInput(el){ensureStaff()[+el.closest('.srow').dataset.s][el.dataset.sf]=el.value;syncStaffIds();
+  if(el.dataset.sf==='nama'&&!window.__ojDdSuppress)ojShowDd(el,el.value.trim())}
+/* Dropdown pilihan staff custom: klik/fokus tampil semua teknisi MEP.
+   Datalist bawaan menyaring sesuai teks terisi, nama lain tak kelihatan. */
+let ojDd=null,ojDdInput=null;
+function ojHideDd(){if(ojDd)ojDd.remove();ojDd=null;ojDdInput=null}
+function ojShowDd(input,filter){
+  ojHideDd();const names=S.master.teknisi.map(t=>t.nama).filter(Boolean);if(!names.length)return;
+  const list=filter?names.filter(n=>n.toLowerCase().indexOf(filter.toLowerCase())>=0):names;
+  if(filter&&list.length===1&&list[0].toLowerCase()===filter.toLowerCase())return;
+  ojDd=document.createElement('div');ojDd.className='oj-dd';ojDdInput=input;
+  ojDd.innerHTML=list.length?list.map(n=>`<button type="button" data-ojpick="${esc(n)}">${esc(n)}</button>`).join('')
+    :'<div class="oj-dd-empty">Tidak ada pilihan yang cocok.</div>';
+  document.body.appendChild(ojDd);
+  const r=input.getBoundingClientRect();
+  ojDd.style.left=r.left+'px';ojDd.style.top=(r.bottom+6)+'px';ojDd.style.width=Math.max(r.width,200)+'px';
+  ojDd.addEventListener('mousedown',e=>{const b=e.target.closest('[data-ojpick]');if(!b)return;e.preventDefault();
+    window.__ojDdSuppress=true;input.value=b.dataset.ojpick;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    ojHideDd();setTimeout(()=>window.__ojDdSuppress=false,50)});
+}
+document.addEventListener('mousedown',e=>{if(ojDd&&e.target!==ojDdInput&&!ojDd.contains(e.target))ojHideDd()},true);
+document.addEventListener('focusin',e=>{
+  if(e.target.matches&&e.target.matches('#staffRows [data-sf="nama"]'))ojShowDd(e.target,null)});
+document.addEventListener('click',e=>{
+  if(e.target.matches&&e.target.matches('#staffRows [data-sf="nama"]'))ojShowDd(e.target,null)});
+document.addEventListener('focusout',e=>{
+  if(e.target.matches&&e.target.matches('#staffRows [data-sf="nama"]'))
+    setTimeout(()=>{if(ojDdInput===e.target)ojHideDd()},180)});
 function staffDel(i){if(F.staff.length>1)F.staff.splice(i,1);else F.staff[0]={nama:'',jabatan:''};syncStaffIds();keep(renderForm)}
 function staffAdd(){ensureStaff().push({nama:'',jabatan:''});keep(renderForm);
   const ins=document.querySelectorAll('#staffRows [data-sf=nama]');if(ins.length)ins[ins.length-1].focus()}

@@ -79,6 +79,11 @@ textarea.in{min-height:76px;resize:vertical}
 .srow .no{font-weight:700;color:var(--mute);text-align:center}
 .srow>button{width:40px;height:44px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--bad);font-size:1.2rem;cursor:pointer}
 .addstaff{width:100%;border-style:dashed}
+.oj-dd{position:fixed;z-index:9999;background:#fff;color:#15202b;border:1px solid #d9e2ea;border-radius:12px;box-shadow:0 16px 40px rgba(10,25,47,.28);max-height:264px;overflow:auto;padding:6px;box-sizing:border-box}
+.oj-dd button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;color:inherit}
+.oj-dd button:hover{background:#eef4ff}
+.oj-dd .oj-dd-empty{padding:10px 12px;opacity:.65;font-size:.9rem}
+
 .tog .ck{width:17px;height:17px;border-radius:5px;border:1.5px solid #b6c4d0;display:grid;place-items:center;flex:none}
 .tog.on .ck{background:var(--aqua);border-color:var(--aqua)}
 .linkbtn{background:none;border:0;color:var(--aqua);font-weight:700;font-size:13px;padding:6px 0}
@@ -653,9 +658,9 @@ function syncTekIds(){
 }
 function renderStaffRows(){
   const staff=ensureStaff();
-  $('#staffList').innerHTML=S.master.teknisi.map(t=>`<option value="${esc(t.nama)}">`).join('');
+  /* pilihan staff: dropdown custom di bindForm (klik tampil semua) */
   $('#staffRows').innerHTML=staff.map((s,i)=>`<div class="srow" data-s="${i}"><span class="no">${i+1}</span>
-    <input class="in" type="text" data-sf="nama" value="${esc(s.nama)}" placeholder="Nama staff" list="staffList" aria-label="Nama staff ${i+1}">
+    <input class="in" type="text" data-sf="nama" value="${esc(s.nama)}" placeholder="Nama staff" autocomplete="off" aria-label="Nama staff ${i+1}">
     <input class="in" type="text" data-sf="jabatan" value="${esc(s.jabatan||'')}" placeholder="Jabatan" list="jabatanList" aria-label="Jabatan staff ${i+1}">
     <button type="button" data-sdel aria-label="Hapus staff ${i+1}">×</button></div>`).join('');
   syncTekIds();
@@ -704,6 +709,34 @@ function bindForm(){
     renderStaffRows()};
   $('#staffRows').addEventListener('input',e=>{const f=e.target.dataset.sf;if(!f)return;
     ensureStaff()[+e.target.closest('.srow').dataset.s][f]=e.target.value;syncTekIds()});
+  /* Dropdown pilihan staff custom: klik/fokus tampil semua teknisi Pool.
+     Datalist bawaan menyaring sesuai teks terisi, nama lain tak kelihatan. */
+  let dd=null,ddInput=null,ddSuppress=false;
+  const hideDd=()=>{if(dd)dd.remove();dd=null;ddInput=null};
+  const showDd=(input,filter)=>{
+    hideDd();const names=S.master.teknisi.map(t=>t.nama).filter(Boolean);if(!names.length)return;
+    const list=filter?names.filter(n=>n.toLowerCase().indexOf(filter.toLowerCase())>=0):names;
+    if(filter&&list.length===1&&list[0].toLowerCase()===filter.toLowerCase())return;
+    dd=document.createElement('div');dd.className='oj-dd';ddInput=input;
+    dd.innerHTML=list.length?list.map(n=>`<button type="button" data-ojpick="${esc(n)}">${esc(n)}</button>`).join('')
+      :'<div class="oj-dd-empty">Tidak ada pilihan yang cocok.</div>';
+    document.body.appendChild(dd);
+    const r=input.getBoundingClientRect();
+    dd.style.left=r.left+'px';dd.style.top=(r.bottom+6)+'px';dd.style.width=Math.max(r.width,200)+'px';
+    dd.addEventListener('mousedown',e=>{const b=e.target.closest('[data-ojpick]');if(!b)return;e.preventDefault();
+      ddSuppress=true;input.value=b.dataset.ojpick;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      hideDd();setTimeout(()=>ddSuppress=false,50)});
+  };
+  document.addEventListener('mousedown',e=>{if(dd&&e.target!==ddInput&&!dd.contains(e.target))hideDd()},true);
+  $('#staffRows').addEventListener('focusin',e=>{
+    if(e.target.dataset&&e.target.dataset.sf==='nama')showDd(e.target,null)});
+  $('#staffRows').addEventListener('click',e=>{
+    if(e.target.dataset&&e.target.dataset.sf==='nama')showDd(e.target,null)});
+  $('#staffRows').addEventListener('input',e=>{
+    if(e.target.dataset&&e.target.dataset.sf==='nama'&&!ddSuppress)showDd(e.target,e.target.value.trim())});
+  $('#staffRows').addEventListener('focusout',e=>{
+    if(e.target.dataset&&e.target.dataset.sf==='nama')setTimeout(()=>{if(ddInput===e.target)hideDd()},180)});
   $('#staffRows').addEventListener('click',e=>{if(!e.target.closest('[data-sdel]'))return;
     const i=+e.target.closest('.srow').dataset.s;
     if(form.staff.length>1)form.staff.splice(i,1);else form.staff[0]={nama:'',jabatan:''};

@@ -5888,25 +5888,64 @@ body>#ojOffPill{position:fixed;left:14px;top:calc(86px + env(safe-area-inset-top
 </script>
 <!-- OJ-REVISI-23DES-v1 user tanpa Gmail + ganti kata sandi sendiri -->
 
-<!-- OJ-MASTER-AC-v1+v2: hotel & staff AC dari Data Master admin (settings/master) realtime.
-     v2 (24 Des): saran hotel hanya property berkategori AC (tanpa kategori = semua). -->
+<!-- OJ-MASTER-AC-v1+v2+v3: hotel & staff AC dari Data Master admin (settings/master) realtime.
+     v2 (24 Des): saran hotel hanya property berkategori AC (tanpa kategori = semua).
+     v3 (24 Des malam): dropdown custom, klik langsung tampil semua pilihan
+     (datalist bawaan menyaring sesuai teks terisi, property baru tak kelihatan). -->
+<style>
+.oj-dd{position:fixed;z-index:9999;background:#fff;color:#15202b;border:1px solid #d9e2ea;border-radius:12px;box-shadow:0 16px 40px rgba(10,25,47,.28);max-height:264px;overflow:auto;padding:6px;box-sizing:border-box}
+.oj-dd button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;color:inherit}
+.oj-dd button:hover{background:#eef4ff}
+.oj-dd .oj-dd-empty{padding:10px 12px;opacity:.65;font-size:.9rem}
+</style>
 <script>
 (function(){
 'use strict';
+var hotelNames=[],staffNames=[];
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var dd=null,ddInput=null,suppress=false;
+function hideDd(){if(dd)dd.remove();dd=null;ddInput=null}
+function showDd(input,names,filter){
+ hideDd();if(!names.length)return;
+ var list=filter?names.filter(function(n){return n.toLowerCase().indexOf(filter.toLowerCase())>=0}):names;
+ if(filter&&list.length===1&&list[0].toLowerCase()===filter.toLowerCase())return;
+ dd=document.createElement('div');dd.className='oj-dd';ddInput=input;
+ dd.innerHTML=list.length?list.map(function(n){return '<button type="button" data-ojpick="'+esc(n)+'">'+esc(n)+'</button>'}).join('')
+  :'<div class="oj-dd-empty">Tidak ada pilihan yang cocok.</div>';
+ document.body.appendChild(dd);
+ var r=input.getBoundingClientRect();
+ dd.style.left=r.left+'px';dd.style.top=(r.bottom+6)+'px';dd.style.width=Math.max(r.width,200)+'px';
+ dd.addEventListener('mousedown',function(e){
+  var b=e.target.closest('[data-ojpick]');if(!b)return;e.preventDefault();
+  suppress=true;input.value=b.dataset.ojpick;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+  hideDd();setTimeout(function(){suppress=false},50);
+ });
+}
+function attach(input,getNames){
+ if(!input||input.dataset.ojdd)return;input.dataset.ojdd='1';input.removeAttribute('list');
+ input.setAttribute('autocomplete','off');
+ input.addEventListener('focus',function(){showDd(input,getNames(),null)});
+ input.addEventListener('click',function(){showDd(input,getNames(),null)});
+ input.addEventListener('input',function(){if(!suppress)showDd(input,getNames(),input.value.trim())});
+ input.addEventListener('blur',function(){setTimeout(function(){if(ddInput===input)hideDd()},180)});
+ input.addEventListener('keydown',function(e){if(e.key==='Escape')hideDd()});
+}
+document.addEventListener('focusin',function(e){
+ var i=e.target;
+ if(i.matches&&i.matches('#staff input[data-sf="nama"]')){attach(i,function(){return staffNames});showDd(i,staffNames,null)}
+});
+document.addEventListener('mousedown',function(e){if(dd&&e.target!==ddInput&&!dd.contains(e.target))hideDd()},true);
+window.addEventListener('scroll',function(){if(dd&&ddInput){var r=ddInput.getBoundingClientRect();dd.style.top=(r.bottom+6)+'px';dd.style.left=r.left+'px'}},true);
 function start(){
  if(!window.firebase||!firebase.apps||!firebase.apps.length){setTimeout(start,600);return}
  firebase.auth().onAuthStateChanged(function(u){if(!u)return;
   firebase.firestore().collection('settings').doc('master').onSnapshot(function(d){
    if(!d.exists||!d.data())return;var m=d.data();
-   var hotel=document.querySelector('[data-h="hotel"]');
-   if(hotel){hotel.setAttribute('list','ojMasterHotel');
-    var dl=document.getElementById('ojMasterHotel');
-    if(!dl){dl=document.createElement('datalist');dl.id='ojMasterHotel';document.body.appendChild(dl)}
-    dl.innerHTML=(m.properties||[]).filter(function(p){return !Array.isArray(p.kategori)||!p.kategori.length||p.kategori.indexOf('ac')>=0}).map(function(p){return '<option value="'+String(p.nama||'').replace(/"/g,'&quot;')+'">'}).join('');}
-   var dl2=document.getElementById('ojMasterStaff');
-   if(!dl2){dl2=document.createElement('datalist');dl2.id='ojMasterStaff';document.body.appendChild(dl2)}
-   dl2.innerHTML=(m.teknisi||[]).filter(function(t){return !Array.isArray(t.kategori)||!t.kategori.length||t.kategori.indexOf('ac')>=0}).map(function(t){return '<option value="'+String(t.nama||'').replace(/"/g,'&quot;')+'">'}).join('');
-   document.querySelectorAll('#staff input[data-sf="nama"]').forEach(function(i){i.setAttribute('list','ojMasterStaff')});
+   hotelNames=(m.properties||[]).filter(function(p){return p.nama&&(!Array.isArray(p.kategori)||!p.kategori.length||p.kategori.indexOf('ac')>=0)}).map(function(p){return p.nama});
+   staffNames=(m.teknisi||[]).filter(function(t){return t.nama&&(!Array.isArray(t.kategori)||!t.kategori.length||t.kategori.indexOf('ac')>=0)}).map(function(t){return t.nama});
+   attach(document.querySelector('[data-h="hotel"]'),function(){return hotelNames});
    window.__OJ_MASTER=m;
   },function(){});
  });
