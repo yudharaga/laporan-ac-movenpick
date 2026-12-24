@@ -5955,5 +5955,53 @@ else setTimeout(start,300);
 })();
 </script>
 
+<!-- OJ-ADMIN-FORM-v1: admin buka form laporan sidebar admin tetap (24 Des 2026).
+     Di-embed dashboard admin: sidebar teknisi disembunyikan, langsung form AC.
+     Admin membuka halaman ini langsung: ada tombol balik Dashboard Admin.
+     Akun teknisi tidak berubah sama sekali. -->
+<style>
+html.oj-embedded .oj-side{display:none!important}
+html.oj-embedded body[data-view]>.wrap{padding-left:clamp(16px,3vw,40px)!important}
+html.oj-embedded body[data-view="laporan"] .bar{left:0!important}
+html.oj-embedded #ojchatBtn,html.oj-embedded #ojlogoutBtn{display:none!important}
+html.oj-embedded .dropmenu{display:none!important}
+</style>
+<script>
+(function(){
+'use strict';
+var embedded=false;
+try{embedded=window.top!==window.self}catch(e){embedded=true}
+if(embedded){
+ document.documentElement.classList.add('oj-embedded');
+ var tries=0;
+ var iv=setInterval(function(){
+  tries++;
+  var b=document.querySelector('.oj-side [data-ojnav="ac"]');
+  if(b){b.click();clearInterval(iv)}
+  else if(tries>20)clearInterval(iv);
+ },300);
+ return;
+}
+function start(){
+ if(!window.firebase||!firebase.apps||!firebase.apps.length){setTimeout(start,600);return}
+ firebase.auth().onAuthStateChanged(function(u){
+  if(!u)return;
+  firebase.firestore().collection('users').doc(u.uid).get().then(function(d){
+   if(!d.exists||!d.data()||d.data().role!=='admin')return;
+   if(document.getElementById('ojBackAdmin'))return;
+   var nav=document.querySelector('.oj-side .saas-nav');
+   if(!nav)return;
+   var a=document.createElement('a');
+   a.id='ojBackAdmin';a.href='dashboard-admin.html';
+   a.textContent='\u2190 Dashboard Admin';
+   a.style.cssText='display:flex;align-items:center;gap:9px;padding:11px 13px;border-radius:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#7C5CF1,#1DB6A4);text-decoration:none;margin-bottom:8px';
+   nav.insertBefore(a,nav.firstChild);
+  }).catch(function(){});
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(start,300)});
+else setTimeout(start,300);
+})();
+</script>
 </body>
 </html>
