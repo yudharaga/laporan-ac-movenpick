@@ -675,6 +675,12 @@ pre.rules{background:#151A2D;color:#D7DBEA;border-radius:14px;padding:16px;font-
             </tbody>
           </table>
         </div>
+        <!-- OJ-REKAP-POOL-SITE-v1: pemilih site/property, hanya Pool,
+             sebelum memilih kategori jenis kolam -->
+        <div class="rekap-kat-wrap hidden" id="rekapSiteWrap">
+          <div class="rekap-kat-label">Pilih site / property <span id="rekapSiteJenis"></span></div>
+          <div class="rekap-kat-btns" id="rekapSiteBtns" role="radiogroup" aria-label="Site rekap Pool"></div>
+        </div>
         <!-- OJ-REKAP-KATEGORI-v1: pemilih kategori, hanya Pool/Listrik -->
         <div class="rekap-kat-wrap hidden" id="rekapKatWrap">
           <div class="rekap-kat-label">Pilih kategori <span id="rekapKatJenis"></span></div>
@@ -922,7 +928,7 @@ async function backfillUsernameIndex(users){
 }
 let ALL_AC=[],ALL_POOL=[],ALL_MEP=[],MEP_LOAD_ERR='',POOL_LOAD_ERR='',USERS=[],PRESENCE={},CHATS={};
 let SETTINGS={targetBulanan:60,cycleBulan:3,poolIntervals:{backwash:7,vacuum:7,dosing:7}};let POOL_FOLLOW={},POOL_FOLLOW_ERR='';
-let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false,rekapKat:{pool:'semua',listrik:'semua'},siteOpen:{pool:null,mep:null},poolSite:'',poolRange:3};
+let state={month:today().slice(0,7),q:'',flt:'all',sort:'tgl-desc',page:1,lgAc:true,lgPool:true,lgMep:true,view:'dashboard',chatUid:null,rekapJenis:null,rekapOpen:false,rekapKat:{pool:'semua',listrik:'semua'},rekapPoolSite:'semua',siteOpen:{pool:null,mep:null},poolSite:'',poolRange:3};
 let unsubMsgs=null,presenceTimer=null;
 
 /* ---------- gerbang level ---------- */
@@ -1608,6 +1614,12 @@ if(_rekapKatBtns)_rekapKatBtns.addEventListener('click',e=>{
   const b=e.target.closest('[data-rekap-kat]');if(!b||!state.rekapJenis)return;
   state.rekapKat[state.rekapJenis]=b.dataset.rekapKat;renderRekapInfo();
 });
+/* OJ-REKAP-POOL-SITE-v1: klik tombol site rekap Pool */
+const _rekapSiteBtns=document.getElementById('rekapSiteBtns');
+if(_rekapSiteBtns)_rekapSiteBtns.addEventListener('click',e=>{
+  const b=e.target.closest('[data-rekap-site]');if(!b)return;
+  state.rekapPoolSite=b.dataset.rekapSite;renderRekapInfo();
+});
 $('#q').addEventListener('input',e=>{state.q=e.target.value;state.page=1;renderTable()});
 $('#flt').addEventListener('change',e=>{state.flt=e.target.value;state.page=1;renderTable()});
 $('#sortSel').addEventListener('change',e=>{state.sort=e.target.value;state.page=1;renderTable()});
@@ -2016,10 +2028,28 @@ const REKAP_KAT={
 const rekapKatSel=jenis=>{const opts=REKAP_KAT[jenis]||[];
   return opts.find(o=>o.v===(state.rekapKat||{})[jenis])||opts[0]||null};
 const rekapKatMatch=(kat,r)=>!kat||!kat.field||r[kat.field]===kat.v;
+/* OJ-REKAP-POOL-SITE-v1: site Pool dari Data Master (kategori pool) +
+   site yang ada laporannya bulan terpilih. Nilai = nama ternormalisasi. */
+const rekapPoolSiteOpts=()=>{
+  const m=new Map();
+  const add=nama=>{const nm=String(nama||'').trim().replace(/\s+/g,' ');
+    if(nm&&!m.has(nm.toLowerCase()))m.set(nm.toLowerCase(),nm)};
+  try{((window.__OJ_MASTER_ADMIN&&window.__OJ_MASTER_ADMIN.get()||{}).properties||[])
+    .filter(p=>!Array.isArray(p.kategori)||!p.kategori.length||p.kategori.includes('pool'))
+    .forEach(p=>add(p.nama))}catch(e){}
+  monthPool().forEach(r=>add(r.propNama));
+  return[...m.entries()].map(([v,nama])=>({v,nama})).sort((a,b)=>a.nama.localeCompare(b.nama))};
+const rekapPoolSiteSel=()=>{
+  const opts=rekapPoolSiteOpts();
+  return opts.find(o=>o.v===state.rekapPoolSite)||null};
+const rekapPoolSiteMatch=r=>{const sel=rekapPoolSiteSel();
+  return!sel||siteKey(r)===sel.v};
+const rekapPoolSiteFile=()=>{const sel=rekapPoolSiteSel();
+  return sel?'-'+sel.nama.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,''):''};
 const rekapKatList=jenis=>{const kat=rekapKatSel(jenis);
-  return rekapList(jenis).filter(r=>rekapKatMatch(kat,r))};
+  return rekapList(jenis).filter(r=>(jenis!=='pool'||rekapPoolSiteMatch(r))&&rekapKatMatch(kat,r))};
 const rekapKatFile=jenis=>{const kat=rekapKatSel(jenis);
-  return kat&&kat.file?'-'+kat.file:''};
+  return (jenis==='pool'?rekapPoolSiteFile():'')+(kat&&kat.file?'-'+kat.file:'')};
 const siteKatGroups=(list,labelFn)=>{const m=new Map();list.forEach(r=>{const site=String(r.propNama||'Tanpa nama site').trim()||'Tanpa nama site';const kat=labelFn(r);const k=site+'\u0001'+kat;if(!m.has(k))m.set(k,{site:site,kat:kat,n:0});m.get(k).n++});return[...m.values()].sort((a,b)=>a.site.localeCompare(b.site)||a.kat.localeCompare(b.kat))};
 const siteKatSort=(list,labelFn)=>list.slice().sort((a,b)=>String(a.propNama||'').localeCompare(String(b.propNama||''))||labelFn(a).localeCompare(labelFn(b))||String(a.tgl||'').localeCompare(String(b.tgl||'')));
 const POOL_AIR={jernih:'Jernih',keruh:'Keruh',tindak:'Perlu tindak lanjut'};
@@ -2467,12 +2497,26 @@ function renderRekapInfo(){
   const bs=$('#rekapBulananSub');
   if(bs)bs.textContent=meta?meta.label+' · '+monthName(state.month):'Klik untuk memilih jenis laporan';
   const tb=$('#rekapTabelBulan');if(tb)tb.textContent='· '+monthName(state.month);
-  /* OJ-REKAP-KATEGORI-v1: tombol kategori + hitungan bulan terpilih */
+  /* OJ-REKAP-POOL-SITE-v1: tombol site Pool + hitungan bulan terpilih */
+  const siteWrap=$('#rekapSiteWrap');
+  if(siteWrap){const showSite=jenis==='pool';
+    siteWrap.classList.toggle('hidden',!showSite);
+    if(showSite){const sj=$('#rekapSiteJenis');
+      if(sj)sj.textContent='· Laporan Pool · '+monthName(state.month);
+      const allPool=monthPool(),sel=rekapPoolSiteSel();
+      const btn=(v,label,n,on)=>'<button type="button" class="rekap-kat-btn'+(on?' active':'')+(n===0?' kosong':'')+'"'
+        +' data-rekap-site="'+esc(v)+'" role="radio" aria-checked="'+(on?'true':'false')+'">'
+        +(on?'✓ ':'')+esc(label)+' <small>· '+n+' laporan</small></button>';
+      $('#rekapSiteBtns').innerHTML=btn('semua','Semua site',allPool.length,!sel)
+        +rekapPoolSiteOpts().map(o=>btn(o.v,o.nama,
+          allPool.filter(r=>siteKey(r)===o.v).length,!!sel&&sel.v===o.v)).join('')}}
+  /* OJ-REKAP-KATEGORI-v1: tombol kategori + hitungan bulan terpilih
+     (Pool: hitungan mengikuti site terpilih) */
   const katWrap=$('#rekapKatWrap');
   if(katWrap){katWrap.classList.toggle('hidden',!kat);
     if(kat){const kj=$('#rekapKatJenis');
       if(kj)kj.textContent='· '+meta.label+' · '+monthName(state.month);
-      const all=rekapList(jenis);
+      const all=jenis==='pool'?rekapList(jenis).filter(rekapPoolSiteMatch):rekapList(jenis);
       $('#rekapKatBtns').innerHTML=REKAP_KAT[jenis].map(o=>{
         const n=all.filter(r=>rekapKatMatch(o,r)).length;
         const on=o.v===kat.v;
@@ -2493,7 +2537,8 @@ function renderRekapInfo(){
       '</span><b>Klik Bulanan lalu pilih jenis laporan dari tabel di atas.</b></div>';
     return;
   }
-  const katTxt=kat&&kat.v!=='semua'?' — '+kat.label:'';
+  const siteSel=jenis==='pool'?rekapPoolSiteSel():null;
+  const katTxt=(siteSel?' — '+siteSel.nama:'')+(kat&&kat.v!=='semua'?' — '+kat.label:'');
   $('#dlPdfTitle').textContent=meta.pdfTitle+katTxt;$('#dlPdfDesc').textContent=meta.pdfDesc;
   $('#dlExcelTitle').textContent=meta.xlsTitle+katTxt;$('#dlExcelDesc').textContent=meta.xlsDesc;
   $('#rekapSub').textContent='Pilih bulan dan jenis rekap, lalu download PDF atau Excel. Terpilih: '+
@@ -2503,12 +2548,12 @@ function renderRekapInfo(){
   note.textContent=(jenis==='listrik'&&MEP_LOAD_ERR)
     ?'Data Listrik/MEP belum terbaca dari cloud ('+MEP_LOAD_ERR+'). Coba muat ulang; bila tetap gagal, periksa aturan Firestore untuk koleksi mep_reports di menu Setting.'
     :(kat&&empty&&rekapList(jenis).length>0)
-    ?'Belum ada laporan kategori '+kat.label+' pada '+monthName(state.month)+' — tombol download nonaktif. Pilih kategori lain atau Semuanya.'
+    ?'Belum ada laporan'+(siteSel?' site '+siteSel.nama:'')+(kat.v!=='semua'?' kategori '+kat.label:'')+' pada '+monthName(state.month)+' — tombol download nonaktif. Pilih site/kategori lain atau Semuanya.'
     :meta.note;
   ['#dlPdf','#dlExcel'].forEach(sel=>{const b=$(sel);b.disabled=empty;
     if(empty)b.dataset.empty='1';else delete b.dataset.empty});
   const kv=(k,v)=>'<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>';
-  const emptyRow=empty?kv(monthName(state.month),'Belum ada '+meta.label+(kat&&kat.v!=='semua'?' kategori '+kat.label:'')+' bulan ini — tombol download nonaktif.'):'';
+  const emptyRow=empty?kv(monthName(state.month),'Belum ada '+meta.label+(siteSel?' site '+siteSel.nama:'')+(kat&&kat.v!=='semua'?' kategori '+kat.label:'')+' bulan ini — tombol download nonaktif.'):'';
   if(jenis==='ac'){
     const follow=ac.filter(acNeedsFollow).length;
     const photos=ac.reduce((n,r)=>n+photoCount(r),0);
@@ -2614,7 +2659,7 @@ $('#dlExcel').addEventListener('click',async()=>{
         list=rekapKatList(state.rekapJenis);
       if(!list.length)throw new Error('Tidak ada '+meta.label+' kategori '+kat.label+' pada '+monthName(state.month)+'.');
       setProgress('Menyusun Excel '+meta.label+'…',60);
-      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolXlsx(list,kat.v!=='semua'?kat.label:''):buildMepXlsx(list,kat.v!=='semua'?kat.label:''),
+      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolXlsx(list,[rekapPoolSiteSel()?.nama,kat.v!=='semua'?kat.label:''].filter(Boolean).join(' — ')):buildMepXlsx(list,kat.v!=='semua'?kat.label:''),
         meta.file+rekapKatFile(state.rekapJenis)+'-'+state.month+'.xlsx');
       setProgress(null);
       toast('Excel '+meta.label+(kat.v!=='semua'?' '+kat.label:'')+' '+monthName(state.month)+' terunduh.');
@@ -2644,7 +2689,7 @@ $('#dlPdf').addEventListener('click',async()=>{
       if(!list.length)throw new Error('Tidak ada '+meta.label+' kategori '+kat.label+' pada '+monthName(state.month)+'.');
       setProgress('Menyusun PDF '+meta.label+'…',60);
       await new Promise(r=>setTimeout(r,30));
-      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolPdf(list,kat.v!=='semua'?kat.label:''):buildMepPdf(list,kat.v!=='semua'?kat.label:''),
+      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolPdf(list,[rekapPoolSiteSel()?.nama,kat.v!=='semua'?kat.label:''].filter(Boolean).join(' — ')):buildMepPdf(list,kat.v!=='semua'?kat.label:''),
         meta.file+rekapKatFile(state.rekapJenis)+'-'+state.month+'.pdf');
       setProgress(null);
       toast('PDF '+meta.label+(kat.v!=='semua'?' '+kat.label:'')+' '+monthName(state.month)+' terunduh.');
