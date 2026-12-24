@@ -2834,6 +2834,12 @@ html.oj-embedded #view{max-width:none;padding:14px 18px 112px}
 html.oj-embedded .card{background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 14px 34px rgba(21,26,45,.08),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 html.oj-embedded #tabbar,html.oj-embedded #fnav{left:12px;right:12px;bottom:12px;border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 18px 42px rgba(21,26,45,.16);background:rgba(255,255,255,.86)}
 @media(max-width:760px){html.oj-embedded #view{padding:10px 12px 108px}}
+html.oj-embedded[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border-color:rgba(255,255,255,.15);color:var(--txt)}
+html.oj-embedded[data-theme="dark"] #tabbar,html.oj-embedded[data-theme="dark"] #fnav{background:linear-gradient(180deg,rgba(23,42,78,.82),rgba(5,10,22,.92));border-color:rgba(255,255,255,.16)}
+@media (prefers-color-scheme:dark){
+ html.oj-embedded:not([data-theme="light"]) .card{background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border-color:rgba(255,255,255,.15);color:var(--txt)}
+ html.oj-embedded:not([data-theme="light"]) #tabbar,html.oj-embedded:not([data-theme="light"]) #fnav{background:linear-gradient(180deg,rgba(23,42,78,.82),rgba(5,10,22,.92));border-color:rgba(255,255,255,.16)}
+}
 </style>
 </body>
 </html>
