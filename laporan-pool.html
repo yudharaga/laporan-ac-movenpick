@@ -254,6 +254,7 @@ nav.bot{
         <div id="noMaster" class="warn hide">Belum ada data property & teknisi. <button class="linkbtn" id="goMaster">Tambah di Master →</button></div>
         <div class="mb"><label class="f">Proyek / Lokasi</label><select class="in" id="fProp"></select></div>
         <div class="mb"><label class="f">Jenis Kolam *</label><select class="in" id="fPoolKategori"><option value="">— Pilih jenis kolam —</option><option value="main-pool">Main Pool</option><option value="swimming-pool">Swimming Pool</option></select></div>
+        <div class="mb hide" id="villaKamarWrap"><label class="f">Nama Villa / Kamar *</label><input class="in" type="text" id="fVillaKamar" placeholder="Nama villa / nomor kamar" autocomplete="off"></div>
         <div class="mb"><label class="f">Staff yang bertugas</label>
           <div id="staffRows"></div>
           <button type="button" class="btn gh addstaff" id="addStaff">+ Tambah staff</button>
@@ -628,7 +629,7 @@ const POOL_KATEGORI={'main-pool':'Main Pool','swimming-pool':'Swimming Pool'};
 const poolKatLabel=r=>POOL_KATEGORI[r&&r.poolKategori]||'Belum berkategori';
 function newForm(){
   const last=lsGet(LS_LAST,{});
-  return{id:null,propId:last.propId||'',poolKategori:last.poolKategori||'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',photos:{},
+  return{id:null,propId:last.propId||'',poolKategori:last.poolKategori||'',villaKamar:'',tekIds:last.tekIds||[],tgl:todayStr(),jam:nowTime(),pengawas:'',photos:{},
     kit:{ph:{b:'',a:''},fc:{b:'',a:''},ta:{b:'',a:''}},cek:CEK.map(()=>({done:'',note:''})),
     alat:Object.fromEntries(ALAT.map(a=>[a.k,{v:'',note:''}])),air:'',kimia:'',catatan:''};
 }
@@ -694,6 +695,8 @@ function renderForm(){
   else eb.classList.add('hide');
   renderPropSelect();
   $('#fPoolKategori').value=form.poolKategori||'';
+  $('#fVillaKamar').value=form.villaKamar||'';
+  $('#villaKamarWrap').classList.toggle('hide',form.poolKategori!=='swimming-pool');
   $('#fTgl').value=form.tgl;$('#fJam').value=form.jam;$('#fPengawas').value=form.pengawas||'';
   renderPhotos();renderKit();renderCek();renderAlat();
   renderSeg('segAir',form.air);$('#fKimia').value=form.kimia||'';$('#fCatatan').value=form.catatan||'';
@@ -743,7 +746,11 @@ function bindForm(){
     renderStaffRows()});
   $('#addStaff').onclick=()=>{ensureStaff().push({nama:'',jabatan:''});renderStaffRows();
     const ins=$('#staffRows').querySelectorAll('[data-sf=nama]');ins[ins.length-1].focus()};
-  $('#fPoolKategori').onchange=e=>form.poolKategori=e.target.value;
+  $('#fPoolKategori').onchange=e=>{form.poolKategori=e.target.value;
+    const swim=form.poolKategori==='swimming-pool';
+    $('#villaKamarWrap').classList.toggle('hide',!swim);
+    if(swim)$('#fVillaKamar').focus()};
+  $('#fVillaKamar').oninput=e=>{form.villaKamar=e.target.value};
   $('#fTgl').onchange=e=>form.tgl=e.target.value;
   $('#fJam').onchange=e=>form.jam=e.target.value;
   $('#fPengawas').oninput=e=>{form.pengawas=e.target.value};
@@ -780,6 +787,7 @@ async function submitForm(withPdf){
   const errs=[];
   if(!form.propId)errs.push('Pilih property');
   if(!POOL_KATEGORI[form.poolKategori])errs.push('Pilih jenis kolam (Main Pool / Swimming Pool)');
+  if(form.poolKategori==='swimming-pool'&&!(form.villaKamar||'').trim())errs.push('Isi nama Villa / Kamar');
   if(!ensureStaff().some(s=>(s.nama||'').trim()))errs.push('Isi minimal 1 staff yang bertugas');
   if(!form.tgl)errs.push('Isi tanggal');
   if(!form.photos.before)errs.push('Foto SEBELUM wajib');
@@ -798,6 +806,7 @@ async function submitForm(withPdf){
   r.staff=ensureStaff().filter(s=>(s.nama||'').trim()).map(s=>({nama:s.nama.trim(),jabatan:(s.jabatan||'').trim()}));
   syncTekIds();r.tekIds=form.tekIds.slice();
   r.tekNama=r.staff.map(s=>s.nama).join(', ');
+  r.villaKamar=r.poolKategori==='swimming-pool'?(r.villaKamar||'').trim():'';
   r.propNama=p?p.nama:'';r.propAlamat=p?(p.alamat||''):'';r.poolKategoriLabel=POOL_KATEGORI[r.poolKategori]||'';r.updatedAt=Date.now();
   busy(true,'Menyimpan…');
   try{await DB.put(r);S.reports=[r,...S.reports.filter(x=>x.id!==r.id)].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -845,6 +854,7 @@ function renderDetail(){
   <div class="card"><div class="kv">
     <div class="k">Proyek / Lokasi</div><div><b>${esc(r.propNama)}</b>${r.propAlamat?`<div class="note">${esc(r.propAlamat)}</div>`:''}</div>
     <div class="k">Jenis Kolam</div><div><b>${esc(poolKatLabel(r))}</b></div>
+    ${r.poolKategori==='swimming-pool'&&r.villaKamar?`<div class="k">Nama Villa / Kamar</div><div><b>${esc(r.villaKamar)}</b></div>`:''}
     <div class="k">Teknisi</div><div>${esc(r.tekNama||'-')}</div>
     <div class="k">Tanggal / Jam</div><div>${fmtTgl(r.tgl)} · ${esc(r.jam||'-')}</div>
     <div class="k">Pengawas / Owner</div><div>${esc(r.pengawas||'-')}</div>
@@ -939,6 +949,7 @@ function buildPdf(r){
     cell(x,y,c4,h);d.split(bv,c4-4,8.5,false).slice(0,2).forEach((l,i)=>d.text(l,x+2,y+5.2+i*3.8,{size:8.5}));y+=h};
   infoRow('Proyek / Lokasi',r.propNama+(r.propAlamat?' — '+r.propAlamat:''),'Tanggal',fmtTgl(r.tgl));
   infoRow('Jenis Kolam',poolKatLabel(r),'Jam',r.jam||'-');
+  if(r.poolKategori==='swimming-pool'&&r.villaKamar)infoRow('Nama Villa / Kamar',r.villaKamar,'','');
   infoRow('Teknisi',r.tekNama||'-','Kategori',poolKatLabel(r));
   infoRow('Pengawas / Owner',r.pengawas||'-','Jml. temuan',String(badCount(r)));
   y+=5;
