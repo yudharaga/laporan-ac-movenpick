@@ -75,6 +75,10 @@ textarea.in{min-height:76px;resize:vertical}
 .seg.full{display:flex}.seg.full button{flex:1}
 .tog{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:99px;padding:8px 12px;margin:0 6px 6px 0;font-size:13.5px;font-weight:600;background:#fff;cursor:pointer;user-select:none}
 .tog.on{border-color:var(--aqua);background:var(--aqua-l);color:#06727c}
+.srow{display:grid;grid-template-columns:28px minmax(0,1.5fr) minmax(0,1fr) 40px;gap:8px;align-items:center;margin-bottom:8px}
+.srow .no{font-weight:700;color:var(--mute);text-align:center}
+.srow>button{width:40px;height:44px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--bad);font-size:1.2rem;cursor:pointer}
+.addstaff{width:100%;border-style:dashed}
 .tog .ck{width:17px;height:17px;border-radius:5px;border:1.5px solid #b6c4d0;display:grid;place-items:center;flex:none}
 .tog.on .ck{background:var(--aqua);border-color:var(--aqua)}
 .linkbtn{background:none;border:0;color:var(--aqua);font-weight:700;font-size:13px;padding:6px 0}
@@ -245,9 +249,11 @@ nav.bot{
         <div id="noMaster" class="warn hide">Belum ada data property & teknisi. <button class="linkbtn" id="goMaster">Tambah di Master →</button></div>
         <div class="mb"><label class="f">Proyek / Lokasi</label><select class="in" id="fProp"></select></div>
         <div class="mb"><label class="f">Jenis Kolam *</label><select class="in" id="fPoolKategori"><option value="">— Pilih jenis kolam —</option><option value="main-pool">Main Pool</option><option value="swimming-pool">Swimming Pool</option></select></div>
-        <div class="mb"><label class="f">Teknisi bertugas <span style="font-weight:500">(bisa pilih lebih dari 1)</span></label>
-          <div id="tekChips"></div>
-          <button class="linkbtn hide" id="tekMore"></button>
+        <div class="mb"><label class="f">Staff yang bertugas</label>
+          <div id="staffRows"></div>
+          <button type="button" class="btn gh addstaff" id="addStaff">+ Tambah staff</button>
+          <datalist id="staffList"></datalist>
+          <datalist id="jabatanList"><option value="Teknisi"><option value="Helper"><option value="Leader"><option value="Supervisor"></datalist>
         </div>
         <div class="grid2 mb">
           <div><label class="f">Tanggal</label><input type="date" class="in" id="fTgl"></div>
@@ -612,7 +618,7 @@ async function processPhoto(file,label){
 }
 
 /* ================= FORM ================= */
-let form,showAllTek=false;
+let form;
 const POOL_KATEGORI={'main-pool':'Main Pool','swimming-pool':'Swimming Pool'};
 const poolKatLabel=r=>POOL_KATEGORI[r&&r.poolKategori]||'Belum berkategori';
 function newForm(){
@@ -623,21 +629,36 @@ function newForm(){
 }
 function renderPropSelect(){
   const m=S.master,sel=$('#fProp');
-  $('#noMaster').classList.toggle('hide',!!(m.properties.length&&m.teknisi.length));
+  $('#noMaster').classList.toggle('hide',!!m.properties.length);
   sel.innerHTML='<option value="">— Pilih property —</option>'+m.properties.map(p=>`<option value="${esc(p.id)}">${esc(p.nama)}</option>`).join('');
   if(form.propId&&!propById(form.propId))form.propId='';
   sel.value=form.propId||'';
-  renderTekChips();
+  renderStaffRows();
 }
-function renderTekChips(){
-  const all=S.master.teknisi;form.tekIds=form.tekIds.filter(id=>tekById(id));
-  const inCharge=form.propId?all.filter(t=>(t.propertyIds||[]).includes(form.propId)):all;
-  const others=form.propId?all.filter(t=>!inCharge.includes(t)):[];
-  const shown=showAllTek?inCharge.concat(others):inCharge.concat(others.filter(t=>form.tekIds.includes(t.id)));
-  const chip=t=>{const on=form.tekIds.includes(t.id);return`<span class="tog ${on?'on':''}" data-tekchip="${esc(t.id)}"><span class="ck">${on?'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4"><path d="M4 12l5 5L20 6"/></svg>':''}</span>${esc(t.nama)}</span>`};
-  $('#tekChips').innerHTML=!all.length?'<div class="note">Belum ada teknisi.</div>':(shown.length?shown.map(chip).join(''):'<div class="note">Belum ada teknisi in-charge di property ini.</div>');
-  const mb=$('#tekMore');const hiddenOthers=others.filter(t=>!form.tekIds.includes(t.id)).length;
-  if(others.length&&(showAllTek||hiddenOthers)){mb.classList.remove('hide');mb.textContent=showAllTek?'Sembunyikan teknisi dari property lain':`+ Teknisi bantuan dari property lain (${hiddenOthers})`}else mb.classList.add('hide');
+/* Staff yang bertugas ala laporan AC: baris nomor + nama + jabatan.
+   Nama bebas diketik, saran dari Data Master. PDF tetap memakai tekNama. */
+function ensureStaff(){
+  if(!Array.isArray(form.staff)||!form.staff.length){
+    const fromIds=(form.tekIds||[]).map(id=>(tekById(id)||{}).nama).filter(Boolean);
+    const names=fromIds.length?fromIds:String(form.tekNama||'').split(',').map(x=>x.trim()).filter(Boolean);
+    form.staff=names.length?names.map((nama,i)=>({nama,jabatan:i?'Helper':'Teknisi'})):[{nama:'',jabatan:'Teknisi'}];
+  }
+  return form.staff;
+}
+function syncTekIds(){
+  const ids=[];
+  ensureStaff().forEach(s=>{const t=S.master.teknisi.find(x=>x.nama.trim().toLowerCase()===String(s.nama||'').trim().toLowerCase());
+    if(t&&!ids.includes(t.id))ids.push(t.id)});
+  form.tekIds=ids;
+}
+function renderStaffRows(){
+  const staff=ensureStaff();
+  $('#staffList').innerHTML=S.master.teknisi.map(t=>`<option value="${esc(t.nama)}">`).join('');
+  $('#staffRows').innerHTML=staff.map((s,i)=>`<div class="srow" data-s="${i}"><span class="no">${i+1}</span>
+    <input class="in" type="text" data-sf="nama" value="${esc(s.nama)}" placeholder="Nama staff" list="staffList" aria-label="Nama staff ${i+1}">
+    <input class="in" type="text" data-sf="jabatan" value="${esc(s.jabatan||'')}" placeholder="Jabatan" list="jabatanList" aria-label="Jabatan staff ${i+1}">
+    <button type="button" data-sdel aria-label="Hapus staff ${i+1}">×</button></div>`).join('');
+  syncTekIds();
 }
 function renderPhotos(){
   $('#phGrid').innerHTML=PHOTOS.map(p=>{const v=form.photos[p.k];
@@ -666,7 +687,7 @@ function renderForm(){
   const eb=$('#editBar');
   if(form.id){eb.classList.remove('hide');eb.innerHTML=`Mengedit laporan <b>${esc(form.no)}</b> <button class="btn gh sm" id="cancelEdit" style="margin-left:6px">Batal edit</button>`;$('#cancelEdit').onclick=()=>{form=newForm();renderForm()}}
   else eb.classList.add('hide');
-  showAllTek=false;renderPropSelect();
+  renderPropSelect();
   $('#fPoolKategori').value=form.poolKategori||'';
   $('#fTgl').value=form.tgl;$('#fJam').value=form.jam;$('#fPengawas').value=form.pengawas||'';
   renderPhotos();renderKit();renderCek();renderAlat();
@@ -677,11 +698,18 @@ let curPh=null;
 function bindForm(){
   $('#goMaster').onclick=()=>show('master');
   $('#fProp').onchange=e=>{form.propId=e.target.value;
-    // otomatis pilih teknisi in-charge bila belum ada pilihan
-    if(!form.tekIds.length){const ic=S.master.teknisi.filter(t=>(t.propertyIds||[]).includes(form.propId));if(ic.length===1)form.tekIds=[ic[0].id]}
-    renderTekChips()};
-  $('#tekChips').onclick=e=>{const c=e.target.closest('[data-tekchip]');if(!c)return;const id=c.dataset.tekchip;const i=form.tekIds.indexOf(id);if(i>=0)form.tekIds.splice(i,1);else form.tekIds.push(id);renderTekChips()};
-  $('#tekMore').onclick=()=>{showAllTek=!showAllTek;renderTekChips()};
+    // otomatis isi staff in-charge bila baris staff masih kosong
+    if(!ensureStaff().some(s=>(s.nama||'').trim())){const ic=S.master.teknisi.filter(t=>(t.propertyIds||[]).includes(form.propId));
+      if(ic.length===1)form.staff=[{nama:ic[0].nama,jabatan:'Teknisi'}]}
+    renderStaffRows()};
+  $('#staffRows').addEventListener('input',e=>{const f=e.target.dataset.sf;if(!f)return;
+    ensureStaff()[+e.target.closest('.srow').dataset.s][f]=e.target.value;syncTekIds()});
+  $('#staffRows').addEventListener('click',e=>{if(!e.target.closest('[data-sdel]'))return;
+    const i=+e.target.closest('.srow').dataset.s;
+    if(form.staff.length>1)form.staff.splice(i,1);else form.staff[0]={nama:'',jabatan:''};
+    renderStaffRows()});
+  $('#addStaff').onclick=()=>{ensureStaff().push({nama:'',jabatan:''});renderStaffRows();
+    const ins=$('#staffRows').querySelectorAll('[data-sf=nama]');ins[ins.length-1].focus()};
   $('#fPoolKategori').onchange=e=>form.poolKategori=e.target.value;
   $('#fTgl').onchange=e=>form.tgl=e.target.value;
   $('#fJam').onchange=e=>form.jam=e.target.value;
@@ -711,7 +739,7 @@ function bindForm(){
   const onPick=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!curPh)return;busy(true,'Memproses foto…');
     try{form.photos[curPh]=await processPhoto(f,PHOTOS.find(p=>p.k===curPh).t);renderPhotos()}catch(err){toast('Foto gagal diproses')}finally{busy(false)}};
   $('#camPick').onchange=onPick;$('#galPick').onchange=onPick;
-  $('#btnReset').onclick=async()=>{if(await confirmBox('Kosongkan form?','Semua isian yang belum disimpan akan hilang.','Kosongkan',true)){form=newForm();form.tekIds=[];renderForm()}};
+  $('#btnReset').onclick=async()=>{if(await confirmBox('Kosongkan form?','Semua isian yang belum disimpan akan hilang.','Kosongkan',true)){form=newForm();form.tekIds=[];form.staff=[{nama:'',jabatan:'Teknisi'}];renderForm()}};
   $('#btnSave').onclick=()=>submitForm(false);
   $('#btnSavePdf').onclick=()=>submitForm(true);
 }
@@ -719,7 +747,7 @@ async function submitForm(withPdf){
   const errs=[];
   if(!form.propId)errs.push('Pilih property');
   if(!POOL_KATEGORI[form.poolKategori])errs.push('Pilih jenis kolam (Main Pool / Swimming Pool)');
-  if(!form.tekIds.length)errs.push('Pilih minimal 1 teknisi');
+  if(!ensureStaff().some(s=>(s.nama||'').trim()))errs.push('Isi minimal 1 staff yang bertugas');
   if(!form.tgl)errs.push('Isi tanggal');
   if(!form.photos.before)errs.push('Foto SEBELUM wajib');
   if(!form.photos.after)errs.push('Foto SESUDAH wajib');
@@ -734,7 +762,9 @@ async function submitForm(withPdf){
   const isNew=!form.id;
   const r=JSON.parse(JSON.stringify(form));
   if(isNew){r.id=uid();r.createdAt=Date.now();r.no='KR-'+r.tgl.replace(/-/g,'').slice(2)+'-'+r.id.slice(-4).toUpperCase()}
-  r.tekNama=r.tekIds.map(id=>(tekById(id)||{}).nama).filter(Boolean).join(', ');
+  r.staff=ensureStaff().filter(s=>(s.nama||'').trim()).map(s=>({nama:s.nama.trim(),jabatan:(s.jabatan||'').trim()}));
+  syncTekIds();r.tekIds=form.tekIds.slice();
+  r.tekNama=r.staff.map(s=>s.nama).join(', ');
   r.propNama=p?p.nama:'';r.propAlamat=p?(p.alamat||''):'';r.poolKategoriLabel=POOL_KATEGORI[r.poolKategori]||'';r.updatedAt=Date.now();
   busy(true,'Menyimpan…');
   try{await DB.put(r);S.reports=[r,...S.reports.filter(x=>x.id!==r.id)].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1145,7 +1175,7 @@ $('#btnCsv').onclick=exportCsv;
 $('#repList').onclick=e=>{const sh=e.target.closest('[data-share]');if(sh){const r=S.reports.find(x=>x.id===sh.dataset.share);if(r)sharePdf(r);return}const p=e.target.closest('[data-pdf]');if(p){const r=S.reports.find(x=>x.id===p.dataset.pdf);if(r)downloadPdf(r);return}const c=e.target.closest('[data-open]');if(c)openDetail(c.dataset.open)};
 
 /* OJ-MASTER-BRIDGE-v1 jembatan master terpusat */
-window.__OJ_POOL={getMaster:function(){return S.master},apply:function(m){saveMaster(m);renderPropSelect();show(cur)},
+window.__OJ_POOL={getMaster:function(){return S.master},getForm:function(){return form},getReports:function(){return S.reports},apply:function(m){saveMaster(m);renderPropSelect();show(cur)},
  setRenderMaster:function(f){renderMaster=f},setOpenWizard:function(f){openWizard=f}};
 form=newForm();bindForm();poolInitCloud();
 loadAll().then(()=>show('form')).catch(()=>{S.master=S.master||emptyMaster();show('form')});

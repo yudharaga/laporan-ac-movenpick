@@ -41,6 +41,10 @@ textarea.in{min-height:78px;resize:vertical}
 .tog{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:18px;padding:7px 11px;margin:4px 5px 0 0;font-size:13.5px;cursor:pointer;user-select:none;background:#fff}
 .tog .ck,.job .ck{width:16px;height:16px;border:2px solid #b8c2ce;border-radius:4px;flex:0 0 auto}
 .tog.on{border-color:var(--acc);background:#eef4ff}.tog.on .ck,.job.on .ck{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 2px #fff}
+.srow{display:grid;grid-template-columns:28px minmax(0,1.5fr) minmax(0,1fr) 40px;gap:8px;align-items:center;margin-bottom:8px}
+.srow .no{font-weight:700;color:var(--mute);text-align:center}
+.srow>button{width:40px;height:44px;border:1px solid var(--line);border-radius:9px;background:transparent;color:#b91c1c;font-size:1.2rem;cursor:pointer}
+.addstaff{width:100%;border-style:dashed}
 .job{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:8px;cursor:pointer}.job .ck{margin-top:2px}
 .job.on{border-color:var(--acc);background:#f6f9ff}
 .ck-row{padding:11px 0;border-bottom:1px solid #eef1f5}.ck-row:last-child{border-bottom:0}
@@ -682,9 +686,9 @@ function liReport(r){const t=TYPES[r.type],a=AKHIR.find(x=>x[0]===r.akhir)||AKHI
 /* =========================================================
    FORM SATU HALAMAN
    ========================================================= */
-function newForm(type,last){const t=TYPES[type];return{type,tgl:todayStr(),jam1:nowHM(),jam2:'',propId:last?.propId||(S.master.properties.length===1?S.master.properties[0].id:''),kategoriWarmadewa:last?.kategoriWarmadewa||'',tekId:last?.tekId||'',helpers:[],
+function newForm(type,last){const t=TYPES[type];return{type,tgl:todayStr(),jam1:nowHM(),jam2:'',propId:last?.propId||(S.master.properties.length===1?S.master.properties[0].id:''),kategoriWarmadewa:last?.kategoriWarmadewa||'',tekId:last?.tekId||'',helpers:[],staff:[],
   f:Object.fromEntries(t.ident.map(i=>[i.k,i.t==='select'?i.o[0]:''])),jenisWO:JENIS_WO[0],prep:prepList(t).map(()=>true),jobs:[],akhir:'normal',catatan:'',material:'',pic:''}}
-async function startForm(type){const m=S.master;if(!m.properties.length||!m.teknisi.length){toast('Isi Master Data dulu (property & teknisi)');return show('master')}
+async function startForm(type){const m=S.master;if(!m.properties.length){toast('Isi Master Data dulu (property)');return show('master')}
   const d=await kvGet('draft_'+type);F=d&&!d.id?d:newForm(type,await kvGet('last'));show('form')}
 async function saveDraft(){if(F&&!F.id)try{await kvSet('draft_'+F.type,F)}catch(e){}}
 function editReport(r){F=JSON.parse(JSON.stringify(r));show('form')}
@@ -696,20 +700,50 @@ const fld=(k,l,o={})=>{const v=getPath(F,k)??'';
   if(o.t==='ta')return `<div class="fld"><label>${l}</label><textarea class="in" data-k="${k}" placeholder="${esc(o.ph||'')}">${esc(v)}</textarea></div>`;
   return `<div class="fld"><label>${l}</label><input class="in" type="${o.t||'text'}" data-k="${k}" value="${esc(v)}" placeholder="${esc(o.ph||'')}" ${o.t==='number'?'inputmode="decimal" step="any"':''}></div>`};
 function togArr(a,v,el){const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);el.classList.toggle('on',i<0)}
+/* Staff yang bertugas ala laporan AC: baris nomor + nama + jabatan.
+   Nama bebas diketik, saran dari Data Master. PDF tetap tekNama/helperNama. */
+function ensureStaff(){
+  if(!Array.isArray(F.staff)||!F.staff.length){
+    const names=[];
+    const first=(tekById(F.tekId)||{}).nama||F.tekNama||'';
+    if(first)names.push(first);
+    (F.helpers||[]).forEach(id=>{const n=(tekById(id)||{}).nama;if(n&&!names.includes(n))names.push(n)});
+    (F.helperNama||[]).forEach(n=>{if(n&&!names.includes(n))names.push(n)});
+    F.staff=names.length?names.map((nama,i)=>({nama,jabatan:i?'Helper':'Teknisi'})):[{nama:'',jabatan:'Teknisi'}];
+  }
+  return F.staff;
+}
+function syncStaffIds(){
+  const ids=ensureStaff().map(s=>{const t=S.master.teknisi.find(x=>x.nama.trim().toLowerCase()===String(s.nama||'').trim().toLowerCase());return t?t.id:''});
+  F.tekId=ids[0]||'';F.helpers=ids.slice(1).filter(Boolean);
+}
+function staffRowsHtml(){
+  return ensureStaff().map((s,i)=>`<div class="srow" data-s="${i}"><span class="no">${i+1}</span>
+    <input class="in" type="text" data-sf="nama" value="${esc(s.nama)}" placeholder="Nama staff" list="staffList" aria-label="Nama staff ${i+1}" oninput="staffInput(this)">
+    <input class="in" type="text" data-sf="jabatan" value="${esc(s.jabatan||'')}" placeholder="Jabatan" list="jabatanList" aria-label="Jabatan staff ${i+1}" oninput="staffInput(this)">
+    <button type="button" aria-label="Hapus staff ${i+1}" onclick="staffDel(${i})">×</button></div>`).join('');
+}
+function staffInput(el){ensureStaff()[+el.closest('.srow').dataset.s][el.dataset.sf]=el.value;syncStaffIds()}
+function staffDel(i){if(F.staff.length>1)F.staff.splice(i,1);else F.staff[0]={nama:'',jabatan:''};syncStaffIds();keep(renderForm)}
+function staffAdd(){ensureStaff().push({nama:'',jabatan:''});keep(renderForm);
+  const ins=document.querySelectorAll('#staffRows [data-sf=nama]');if(ins.length)ins[ins.length-1].focus()}
 
 function renderForm(){const t=TYPES[F.type],m=S.master;
   setTop((F.id?'Edit ':'')+'Laporan '+t.name,F.no||'Draft — tersimpan otomatis',true);
   $('#steps').classList.add('hide');$('#fPrev').textContent='Simpan Draft';$('#fNext').textContent=F.id?'✔ Simpan Perubahan':'✔ Simpan Laporan';$('#fPrev').classList.toggle('hide',!!F.id);
-  const tekIn=m.teknisi.filter(x=>!F.propId||(x.propertyIds||[]).includes(F.propId)),tekList=F._allTek?m.teknisi:tekIn;
-  if(F.tekId&&!tekList.some(x=>x.id===F.tekId))F.tekId='';
+  ensureStaff();syncStaffIds();
   const pl=prepList(t);if(!F.pic&&propById(F.propId)?.pic)F.pic=propById(F.propId).pic;
   $('#view').innerHTML=`
   <div class="card"><div class="sec-t"><span class="n">1</span>Info</div>
    ${fld('propId','Property *',{t:'select',re:1,o:[['','— pilih property —'],...m.properties.map(p=>[p.id,p.nama])]})}
    ${fld('kategoriWarmadewa','Kategori Warmadewa *',{t:'select',o:[['','— pilih kategori —'],['warmadewa-pusat','Warmadewa Pusat'],['kedokteran','Kedokteran'],['bukan-warmadewa','Bukan Warmadewa (site lain)']]})}
-   <div class="row">${fld('tekId','Teknisi *',{t:'select',re:1,o:[['',tekList.length?'— pilih —':'— tidak ada in-charge —'],...tekList.map(x=>[x.id,x.nama])]})}${fld('tgl','Tanggal *',{t:'date'})}</div>
-   <label class="note" style="display:flex;gap:8px;align-items:center;margin:-4px 0 8px"><input type="checkbox" ${F._allTek?'checked':''} onchange="F._allTek=this.checked;keep(renderForm)"> tampilkan semua teknisi</label>
-   ${m.teknisi.length>1?`<div class="fld"><label>Teknisi bantuan</label><div>${m.teknisi.filter(x=>x.id!==F.tekId).map(x=>`<span class="tog ${F.helpers.includes(x.id)?'on':''}" onclick="togArr(F.helpers,'${x.id}',this)"><span class="ck"></span>${esc(x.nama)}</span>`).join('')}</div></div>`:''}
+   <div class="row">${fld('tgl','Tanggal *',{t:'date'})}</div>
+   <div class="fld"><label>Staff yang bertugas</label>
+    <div id="staffRows">${staffRowsHtml()}</div>
+    <button type="button" class="btn gh addstaff" onclick="staffAdd()">+ Tambah staff</button>
+    <datalist id="staffList">${m.teknisi.map(x=>`<option value="${esc(x.nama)}">`).join('')}</datalist>
+    <datalist id="jabatanList"><option value="Teknisi"><option value="Helper"><option value="Leader"><option value="Supervisor"></datalist>
+   </div>
    <div class="row">${t.ident.map(i=>fld('f.'+i.k,i.l+(i.req?' *':''),{...i})).join('')}</div>
    ${fld('jenisWO','Jenis pekerjaan',{t:'select',o:JENIS_WO})}</div>
 
@@ -750,15 +784,17 @@ async function addPh(ji,k){const im=await choosePhoto();if(!im)return;F.jobs[ji]
 async function addPx(ji){const im=await choosePhoto();if(!im)return;F.jobs[ji].px.push(im);await saveDraft();keep(renderForm)}
 $('#fPrev').onclick=async()=>{await saveDraft();toast('Draft tersimpan')};
 $('#fNext').onclick=()=>submitForm();
-function formErr(){const t=TYPES[F.type],e=[];if(!F.propId)e.push('Pilih property');if(!WARMADEWA_KATEGORI[F.kategoriWarmadewa])e.push('Pilih Kategori Warmadewa (Warmadewa Pusat / Kedokteran / site lain)');if(!F.tekId)e.push('Pilih teknisi');if(!F.tgl)e.push('Isi tanggal');
+function formErr(){const t=TYPES[F.type],e=[];if(!F.propId)e.push('Pilih property');if(!WARMADEWA_KATEGORI[F.kategoriWarmadewa])e.push('Pilih Kategori Warmadewa (Warmadewa Pusat / Kedokteran / site lain)');if(!ensureStaff().some(s=>(s.nama||'').trim()))e.push('Isi minimal 1 staff yang bertugas');if(!F.tgl)e.push('Isi tanggal');
   t.ident.forEach(i=>{if(i.req&&!String(F.f[i.k]||'').trim())e.push('Isi '+i.l)});if(!F.jobs.length)e.push('Pilih minimal 1 pekerjaan');
   F.jobs.forEach(J=>{const n=jobDef(F.type,J.k).n;if(!J.pb)e.push(`Foto SEBELUM: ${n}`);if(!J.pa)e.push(`Foto SESUDAH: ${n}`)});return e}
 async function submitForm(){const e=formErr();if(e.length){toast(e[0]+(e.length>1?` (+${e.length-1} lagi)`:''));return}
   const un=F.jobs.reduce((s,J)=>s+J.cek.filter(x=>!x).length,0);
   if(un&&!await confirmBox('Checklist belum lengkap',`${un} langkah belum dicentang. Langkah yang tidak dicentang tercatat "tidak dilakukan". Tetap simpan?`,'Tetap simpan'))return;
-  const t=TYPES[F.type],p=propById(F.propId),tk=tekById(F.tekId),isNew=!F.id;
+  const t=TYPES[F.type],p=propById(F.propId),isNew=!F.id;
+  const staffClean=ensureStaff().filter(s=>(s.nama||'').trim()).map(s=>({nama:s.nama.trim(),jabatan:(s.jabatan||'').trim()}));
+  F.staff=staffClean;syncStaffIds();
   if(isNew){F.id=uid();F.createdAt=Date.now();F.no=t.code+'-'+F.tgl.replace(/-/g,'').slice(2)+'-'+F.id.slice(-4).toUpperCase();F.jam2=nowHM()}
-  const r=Object.assign({},F,{propNama:p?.nama||'',propAlamat:p?.alamat||'',kategoriWarmadewaLabel:WARMADEWA_KATEGORI[F.kategoriWarmadewa]||'',tekNama:tk?.nama||'',helperNama:F.helpers.map(tekById).filter(Boolean).map(x=>x.nama),updatedAt:Date.now()});delete r._allTek;delete r._ex;
+  const r=Object.assign({},F,{propNama:p?.nama||'',propAlamat:p?.alamat||'',kategoriWarmadewaLabel:WARMADEWA_KATEGORI[F.kategoriWarmadewa]||'',tekNama:staffClean[0]?.nama||'',helperNama:staffClean.slice(1).map(s=>s.nama),updatedAt:Date.now()});delete r._allTek;delete r._ex;
   busy(true,'Menyimpan…');try{await repPut(r);if(isNew)await kvDel('draft_'+F.type);await kvSet('last',{propId:F.propId,kategoriWarmadewa:F.kategoriWarmadewa,tekId:F.tekId});await loadAll();busy(false);toast('Laporan tersimpan: '+r.no);detailId=r.id;F=null;show('detail')}
   catch(err){busy(false);toast('Gagal menyimpan: '+err.message)}}
 
