@@ -3959,6 +3959,19 @@ function propFormHtml(){
  +'<div class="ojm-actions" style="margin:0"><button type="button" class="btn" id="ojmSaveP">'+(f.idx>=0?'Simpan Perubahan':'Tambah Property')+'</button>'
  +'<button type="button" class="ojm-btn-del" id="ojmCancelP" style="border-color:var(--line);color:inherit">Batal</button></div></div>';
 }
+function siteBidangHtml(f){
+ if(!f.kategori.length)return '<label>Site penugasan</label><p class="card-sub" style="margin:0 0 10px">Pilih kategori / bidang dulu, daftar site-nya muncul otomatis di sini.</p>';
+ var h='';
+ KATS.forEach(function(k){
+  if(f.kategori.indexOf(k[0])<0)return;
+  var sites=M.properties.filter(function(p){return katOf(p).indexOf(k[0])>=0});
+  h+='<label>Site '+k[1]+'</label><div>';
+  h+=sites.length?sites.map(function(p){return '<label class="ojm-asg"><input type="checkbox" data-tasg value="'+esc(p.id)+'"'+(f.propertyIds.indexOf(p.id)>=0?' checked':'')+'>'+esc(p.nama)+'</label>'}).join('')
+    :'<p class="card-sub" style="margin:0 0 8px">Belum ada site kategori '+k[1]+' di Data Master.</p>';
+  h+='</div>'});
+ h+='<p class="card-sub" style="margin:0 0 10px">Centang site tempat teknisi ini bertugas. Daftar site mengikuti bidang yang dicentang.</p>';
+ return h;
+}
 function tekFormHtml(){
  var f=ui.tForm;
  return '<div class="ojm-form"><h3 style="margin:0 0 12px">'+(f.idx>=0?'Edit Teknisi':'Tambah Teknisi')+'</h3>'
@@ -3968,9 +3981,10 @@ function tekFormHtml(){
  +'<label>Kategori / Bidang *</label><div>'
  +KATS.map(function(k){return '<label class="ojm-asg"><input type="checkbox" data-tfkat value="'+k[0]+'"'+(f.kategori.indexOf(k[0])>=0?' checked':'')+'>'+k[1]+'</label>'}).join('')
  +'</div><p class="card-sub" style="margin:0 0 10px">Teknisi hanya muncul sebagai pilihan staff di laporan sesuai kategorinya. Centang lebih dari satu kalau bertugas di beberapa laporan.</p>'
- /* OJ-MASTER-TANPA-PENUGASAN-v1: UI Penugasan property dihapus atas
-    permintaan Yudha (tidak terpakai). propertyIds lama tetap dipertahankan
-    di data saat edit; teknisi baru propertyIds kosong. */
+ /* OJ-MASTER-SITE-BIDANG-v1: centang bidang -> otomatis muncul checkbox
+    semua site kategori bidang itu (mis. bidang Pool -> site Pool saja).
+    Menggantikan Penugasan property lama yang menampilkan semua site. */
+ +siteBidangHtml(f)
  +(f.err?'<p class="ojm-err">'+esc(f.err)+'</p>':'')
  +'<div class="ojm-actions" style="margin:0"><button type="button" class="btn" id="ojmSaveT">'+(f.idx>=0?'Simpan Perubahan':'Tambah Teknisi')+'</button>'
  +'<button type="button" class="ojm-btn-del" id="ojmCancelT" style="border-color:var(--line);color:inherit">Batal</button></div></div>';
@@ -4002,7 +4016,9 @@ function render(){
  if(!M.teknisi.length)h+='<p class="card-sub">Belum ada teknisi. Ketuk + Tambah Teknisi untuk membuat.</p>';
  M.teknisi.forEach(function(t,i){
   h+='<div class="ojm-item" data-titem="'+i+'"><div class="grow"><span class="nm">'+esc(t.nama)+'</span><span class="ojm-badge">'+esc(katLabel(t))+'</span>'
-  +'<div class="ojm-sub">'+esc([t.keahlian,t.hp].filter(Boolean).join(' \u00b7 ')||'—')+'</div></div>'
+  +'<div class="ojm-sub">'+esc([t.keahlian,t.hp].filter(Boolean).join(' \u00b7 ')||'—')+'</div>'
+  +((t.propertyIds||[]).length?'<div class="ojm-sub">Site: '+esc(t.propertyIds.map(function(id){var p=M.properties.filter(function(x){return x.id===id})[0];return p?p.nama:''}).filter(Boolean).join(', '))+'</div>':'')
+  +'</div>'
   +(ui.tDel?'<button type="button" class="ojm-item-del" data-tdel="'+i+'">Hapus</button>':'')
   +'</div>'});
  h+='</div></div>'
@@ -4066,7 +4082,12 @@ function render(){
   view.querySelectorAll('[data-tf]').forEach(function(i){i.oninput=function(){ui.tForm[i.dataset.tf]=i.value}});
   view.querySelectorAll('[data-tfkat]').forEach(function(c){c.onchange=function(){
    var k=ui.tForm.kategori,j=k.indexOf(c.value);
-   if(c.checked&&j<0)k.push(c.value);if(!c.checked&&j>=0)k.splice(j,1)}});
+   if(c.checked&&j<0)k.push(c.value);if(!c.checked&&j>=0)k.splice(j,1);
+   render();
+   var nc=view.querySelector('[data-tfkat][value="'+c.value+'"]');if(nc)nc.focus()}});
+  view.querySelectorAll('[data-tasg]').forEach(function(c){c.onchange=function(){
+   var ids=ui.tForm.propertyIds,j=ids.indexOf(c.value);
+   if(c.checked&&j<0)ids.push(c.value);if(!c.checked&&j>=0)ids.splice(j,1)}});
   document.getElementById('ojmCancelT').onclick=function(){ui.tForm=null;render()};
   document.getElementById('ojmSaveT').onclick=function(){
    var f=ui.tForm;f.nama=f.nama.trim();f.hp=f.hp.trim();f.keahlian=f.keahlian.trim();
@@ -4075,6 +4096,8 @@ function render(){
    if(!f.kategori.length){f.err='Pilih minimal satu kategori/bidang (AC/Pool/MEP).';render();return}
    var dupT=M.teknisi.some(function(t,i){return i!==f.idx&&t.nama.trim().toLowerCase()===f.nama.toLowerCase()});
    if(dupT){f.err='Nama teknisi "'+f.nama+'" sudah ada. Edit teknisi itu dan centang kategori tambahannya.';render();return}
+   f.propertyIds=f.propertyIds.filter(function(id){var p=M.properties.filter(function(x){return x.id===id})[0];
+    return p&&katOf(p).some(function(k){return f.kategori.indexOf(k)>=0})});
    if(f.idx>=0){var t=M.teknisi[f.idx];t.nama=f.nama;t.hp=f.hp;t.keahlian=f.keahlian;t.propertyIds=f.propertyIds;t.kategori=f.kategori}
    else M.teknisi.push({id:uid(),nama:f.nama,hp:f.hp,keahlian:f.keahlian,propertyIds:f.propertyIds,kategori:f.kategori});
    ui.tForm=null;dirty=true;render();save()};
