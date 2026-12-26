@@ -3925,7 +3925,10 @@ img,svg,video,iframe{max-width:100%}
 </script>
 <!-- OJ-REVISI-23DES-v1 rekap per site Main/Swimming Pool + Warmadewa Pusat/Kedokteran, user tanpa Gmail -->
 
-<!-- OJ-MASTER-ADMIN-v1+v2+v3: Data Master tunggal di dashboard admin (23 Des 2026).
+<!-- OJ-MASTER-SEARCH-v1 (26 Des 2026): kolom pencarian global Data Master —
+     ketik nama property/teknisi (juga alamat/PIC/keahlian/HP/site), kedua list
+     tersaring realtime; hanya tampilan, index edit/hapus tetap index asli.
+     OJ-MASTER-ADMIN-v1+v2+v3: Data Master tunggal di dashboard admin (23 Des 2026).
      v3 (24 Des malam): tampilan sederhana — list property/teknisi, tombol Tambah
      membuka form (nama site/alamat/PIC/kategori), tombol Hapus memunculkan
      tombol hapus di tiap item, ketuk item untuk edit, langsung tersimpan.
@@ -3958,12 +3961,20 @@ img,svg,video,iframe{max-width:100%}
 #view-master .ojm-form input[type=text],#view-master .ojm-form input:not([type]){width:100%;box-sizing:border-box;margin-bottom:11px}
 #view-master .ojm-err{color:#f87171;font-size:.86rem;font-weight:700;margin:0 0 10px}
 #view-master .ojm-form label.ojm-asg{display:inline-flex}
+#view-master .ojm-search{position:relative;margin-top:12px}
+#view-master .ojm-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;opacity:.65;pointer-events:none}
+#view-master .ojm-search input{width:100%;box-sizing:border-box;padding:12px 44px 12px 40px;border-radius:12px;font-size:1rem}
+#view-master .ojm-search input::placeholder{color:inherit;opacity:.55}
+#view-master .ojm-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+#view-master .ojm-search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:999px;background:rgba(255,255,255,.10);color:inherit;font-size:1.05rem;font-weight:800;cursor:pointer;line-height:1}
+#view-master .ojm-search-info{margin:8px 2px 0;font-size:.86rem;opacity:.75}
+#view-master .ojm-empty{margin:0 0 8px;padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center;opacity:.8}
 </style>
 <script>
 (function(){
 'use strict';
 var M=null,dirty=false,seeded=false;
-var ui={pForm:null,pDel:false,tForm:null,tDel:false};
+var ui={pForm:null,pDel:false,tForm:null,tDel:false,q:''};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function uid(){return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function db(){return firebase.firestore()}
@@ -4034,6 +4045,26 @@ function tekFormHtml(){
  +'<div class="ojm-actions" style="margin:0"><button type="button" class="btn" id="ojmSaveT">'+(f.idx>=0?'Simpan Perubahan':'Tambah Teknisi')+'</button>'
  +'<button type="button" class="ojm-btn-del" id="ojmCancelT" style="border-color:var(--line);color:inherit">Batal</button></div></div>';
 }
+function applySearch(){
+ var q=(ui.q||'').trim().toLowerCase(),toks=q?q.split(/\s+/):[];
+ function vis(sel){
+  var shown=0,total=0;
+  view.querySelectorAll(sel).forEach(function(el){
+   total++;
+   var hay=el.dataset.search||'';
+   var ok=!toks.length||toks.every(function(t){return hay.indexOf(t)>=0});
+   el.style.display=ok?'':'none';if(ok)shown++;
+  });
+  return{shown:shown,total:total};
+ }
+ var rp=vis('[data-pitem]'),rt=vis('[data-titem]');
+ var ep=document.getElementById('ojmEmptyP');if(ep)ep.style.display=(q&&rp.total&&!rp.shown)?'':'none';
+ var et=document.getElementById('ojmEmptyT');if(et)et.style.display=(q&&rt.total&&!rt.shown)?'':'none';
+ var info=document.getElementById('ojmSearchInfo');
+ if(info){info.style.display=q?'':'none';
+  info.textContent=q?('Hasil pencarian: '+rp.shown+' property \u00b7 '+rt.shown+' teknisi') :''}
+ var clr=document.getElementById('ojmSearchClear');if(clr)clr.style.display=q?'':'none';
+}
 function render(){
  if(!M){view.innerHTML='<div class="card"><p>Memuat data master…</p></div>';return}
  var kc={ac:0,pool:0,mep:0};M.properties.forEach(function(p){katOf(p).forEach(function(k){kc[k]++})});
@@ -4041,15 +4072,20 @@ function render(){
  var h='<div class="card"><h3 style="margin:0 0 6px">Data Master Terpusat</h3>'
  +'<p class="card-sub">Diubah di sini, langsung terkoneksi ke form laporan <b>AC, Pool, dan MEP</b> semua teknisi (realtime). Menu Master di Pool/MEP sekarang hanya lihat.</p>'
  +'<div class="ojm-row"><input data-f="company" placeholder="Nama perusahaan (kop PDF)" value="'+esc(M.company)+'"><input data-f="tagline" placeholder="Tagline" value="'+esc(M.tagline)+'"></div>'
- +'<div class="ojm-row"><input data-f="alamat" placeholder="Alamat" value="'+esc(M.alamat)+'"><input data-f="kontak" placeholder="Kontak" value="'+esc(M.kontak)+'"></div></div>'
+ +'<div class="ojm-row"><input data-f="alamat" placeholder="Alamat" value="'+esc(M.alamat)+'"><input data-f="kontak" placeholder="Kontak" value="'+esc(M.kontak)+'"></div>'
+ +'<div class="ojm-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>'
+ +'<input type="search" id="ojmSearch" placeholder="Cari property atau teknisi..." aria-label="Cari property atau teknisi" autocomplete="off" value="'+esc(ui.q)+'">'
+ +'<button type="button" class="ojm-search-clear" id="ojmSearchClear" aria-label="Hapus pencarian" title="Hapus pencarian">&times;</button></div>'
+ +'<p class="ojm-search-info" id="ojmSearchInfo" style="display:none"></p></div>'
  +'<div class="ojm-grid"><div class="card"><h3 style="margin:0 0 4px">Property / Site ('+M.properties.length+')</h3>'
  +'<p class="card-sub" style="margin:0 0 12px">AC '+kc.ac+' \u00b7 Pool '+kc.pool+' \u00b7 MEP '+kc.mep+'. Ketuk property untuk edit.</p>'
  +'<div class="ojm-actions"><button type="button" class="btn" id="ojmAddP">+ Tambah Property</button>'
  +'<button type="button" class="ojm-btn-del'+(ui.pDel?' on':'')+'" id="ojmDelModeP">'+(ui.pDel?'Selesai Hapus':'Hapus Property')+'</button></div>'
  +(ui.pForm?propFormHtml():'');
  if(!M.properties.length)h+='<p class="card-sub">Belum ada property. Ketuk + Tambah Property untuk membuat.</p>';
+ h+='<p class="ojm-empty" id="ojmEmptyP" style="display:none">Tidak ditemukan property untuk pencarian ini.</p>';
  M.properties.forEach(function(p,i){
-  h+='<div class="ojm-item" data-pitem="'+i+'"><div class="grow"><span class="nm">'+esc(p.nama)+'</span><span class="ojm-badge">'+esc(katLabel(p))+'</span>'
+  h+='<div class="ojm-item" data-pitem="'+i+'" data-search="'+esc([p.nama,p.alamat,p.pic,katLabel(p)].filter(Boolean).join(' ').toLowerCase())+'"><div class="grow"><span class="nm">'+esc(p.nama)+'</span><span class="ojm-badge">'+esc(katLabel(p))+'</span>'
   +'<div class="ojm-sub">'+esc([p.alamat,p.pic?'PIC: '+p.pic:''].filter(Boolean).join(' \u00b7 ')||'—')+'</div></div>'
   +(ui.pDel?'<button type="button" class="ojm-item-del" data-pdel="'+i+'">Hapus</button>':'')
   +'</div>'});
@@ -4059,8 +4095,10 @@ function render(){
  +'<button type="button" class="ojm-btn-del'+(ui.tDel?' on':'')+'" id="ojmDelModeT">'+(ui.tDel?'Selesai Hapus':'Hapus Teknisi')+'</button></div>'
  +(ui.tForm?tekFormHtml():'');
  if(!M.teknisi.length)h+='<p class="card-sub">Belum ada teknisi. Ketuk + Tambah Teknisi untuk membuat.</p>';
+ h+='<p class="ojm-empty" id="ojmEmptyT" style="display:none">Tidak ditemukan teknisi untuk pencarian ini.</p>';
  M.teknisi.forEach(function(t,i){
-  h+='<div class="ojm-item" data-titem="'+i+'"><div class="grow"><span class="nm">'+esc(t.nama)+'</span><span class="ojm-badge">'+esc(katLabel(t))+'</span>'
+  var siteNames=(t.propertyIds||[]).map(function(id){var pp=M.properties.filter(function(x){return x.id===id})[0];return pp?pp.nama:''}).filter(Boolean).join(' ');
+  h+='<div class="ojm-item" data-titem="'+i+'" data-search="'+esc([t.nama,t.hp,t.keahlian,siteNames,katLabel(t)].filter(Boolean).join(' ').toLowerCase())+'"><div class="grow"><span class="nm">'+esc(t.nama)+'</span><span class="ojm-badge">'+esc(katLabel(t))+'</span>'
   +'<div class="ojm-sub">'+esc([t.keahlian,t.hp].filter(Boolean).join(' \u00b7 ')||'—')+'</div>'
   +((t.propertyIds||[]).length?'<div class="ojm-sub">Site: '+esc(t.propertyIds.map(function(id){var p=M.properties.filter(function(x){return x.id===id})[0];return p?p.nama:''}).filter(Boolean).join(', '))+'</div>':'')
   +'</div>'
@@ -4071,6 +4109,12 @@ function render(){
  +'<span class="card-sub" id="ojmStat">'+(dirty?'Ada perubahan belum disimpan.':'Tersinkron ke semua laporan.')+'</span></div>';
  view.innerHTML=h;
  view.querySelectorAll('[data-f]').forEach(function(i){i.oninput=function(){M[i.dataset.f]=i.value;dirty=true}});
+ var srch=document.getElementById('ojmSearch');
+ if(srch){srch.oninput=function(){ui.q=srch.value;applySearch()};
+  srch.onkeydown=function(e){if(e.key==='Escape'&&ui.q){ui.q='';srch.value='';applySearch()}}}
+ var sclr=document.getElementById('ojmSearchClear');
+ if(sclr)sclr.onclick=function(){ui.q='';if(srch){srch.value='';srch.focus()}applySearch()};
+ applySearch();
  /* --- property: tambah / edit / hapus --- */
  var ap=document.getElementById('ojmAddP');
  if(ap)ap.onclick=function(){ui.pForm={idx:-1,nama:'',alamat:'',pic:'',kategori:[],err:''};ui.pDel=false;render();
