@@ -1525,6 +1525,28 @@ function renderPanels(ac,pool,mep){
     +'<div><b>'+esc(name)+'</b><span>Teknisi</span></div><span class="cnt">'+n+' laporan</span></div>').join('')
     :'<div class="empty">Belum ada data teknisi bulan ini.</div>';
 }
+/* OJ-POOL-PHOTO-CLOUD-v1: foto Pool di drawer admin dari path cloud */
+const POOL_PHOTO_LABEL={before:'Sebelum maintenance',after:'Sesudah maintenance',testkit:'Hasil test kit',work:'Pekerjaan / peralatan'};
+function poolDrawerPhotosHtml(r){
+  const items=Object.entries(r.photos||{}).filter(([,ph])=>ph&&(ph.path||ph.data||ph.w||ph.hasPhoto));
+  if(!items.length)return '';
+  return '<h3>Foto</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+    +items.map(([k,ph])=>'<figure style="margin:0">'
+      +(ph.data?'<img src="'+ph.data+'" alt="" style="width:100%;border-radius:8px;display:block">'
+        :ph.path?'<img data-pool-photo="'+esc(ph.path)+'" alt="" style="width:100%;border-radius:8px;display:none">'
+          +'<div data-pool-photo-note style="font-size:12px;opacity:.7;padding:14px 6px;text-align:center">Memuat foto…</div>'
+        :'<div style="font-size:12px;opacity:.7;padding:14px 6px;text-align:center">Foto di HP teknisi</div>')
+      +'<figcaption style="font-size:11px;opacity:.75;margin-top:3px">'+esc(POOL_PHOTO_LABEL[k]||k)+'</figcaption></figure>').join('')
+    +'</div>';
+}
+async function fillPoolDrawerPhotos(body){
+  for(const img of body.querySelectorAll('img[data-pool-photo]')){
+    const url=await photoSignedURL({path:img.dataset.poolPhoto});
+    const note=img.parentElement.querySelector('[data-pool-photo-note]');
+    if(url){img.src=url;img.style.display='block';if(note)note.remove()}
+    else if(note)note.textContent='Foto di HP teknisi';
+  }
+}
 function openDrawer(row){
   const r=row.raw,body=$('#drawerBody');
   if(row.kind==='mep'){
@@ -1553,7 +1575,9 @@ function openDrawer(row){
       +POOL_KIT_REF.map(p=>{const v=r.kit&&r.kit[p.k]&&r.kit[p.k].a;
         return '<div class="kv"><span>'+p.label+' (standar '+p.min+'–'+p.max+')</span><b>'+esc(v==null||v===''?'—':v)+'</b></div>'}).join('')
       +(bad.length?'<h3>Temuan</h3>'+bad.map(b=>'<div class="finding"><b>'+esc(b.label)+'</b> di luar standar: '+esc(b.val)+' (standar '+esc(b.ref)+')</div>').join('')
-        :'<h3>Temuan</h3><div class="okbox">Semua parameter test kit dalam standar.</div>');
+        :'<h3>Temuan</h3><div class="okbox">Semua parameter test kit dalam standar.</div>')
+      +poolDrawerPhotosHtml(r); /* OJ-POOL-PHOTO-CLOUD-v1 */
+    fillPoolDrawerPhotos(body);
   }else{
     const follow=acNeedsFollow(r);
     let h='<h2>Kamar '+esc(r.kamar||'—')+'</h2>'
@@ -2319,7 +2343,7 @@ function buildPoolPdf(list,katLabel){
       y+=h});
     y+=4;if(y+8>BOT){doc.addPage();y=14}
     doc.setFont('helvetica','normal');doc.setFontSize(7.2);
-    doc.splitTextToSize('Catatan: Pekerjaan utama dan tindak lanjut diringkas dari laporan kunjungan. Nilai pH/chlorine = hasil test kit sesudah maintenance; acuan kualitas air mengikuti standar fasilitas. Foto hanya tampil bila tersedia di cloud, selebihnya tersimpan di HP teknisi.',CW)
+    doc.splitTextToSize('Catatan: Pekerjaan utama dan tindak lanjut diringkas dari laporan kunjungan. Nilai pH/chlorine = hasil test kit sesudah maintenance; acuan kualitas air mengikuti standar fasilitas. Foto diambil dari cloud (thumbnail yang terunggah dari HP teknisi); bila belum terunggah, tampil keterangan Foto di HP teknisi.',CW)
       .forEach(l=>{txt(l,M,y,{size:7.2,color:MUTE});y+=3.6});
   });
   const n=doc.getNumberOfPages();
@@ -2597,6 +2621,24 @@ function setProgress(text,pct){
   $('#dlProgressText').textContent=text;
   $('#dlProgressBar').style.width=Math.round(pct||0)+'%';
 }
+/* OJ-POOL-PHOTO-CLOUD-v1: unduh thumbnail foto Pool dari path cloud
+   sebelum PDF rekap dibangun; gagal/tidak ada path -> fallback teks lama. */
+async function prepPoolPhotos(list,onProgress){
+  let tot=0,got=0;
+  const jobs=[];
+  const out=list.map(r=>{
+    const photos=Object.assign({},r.photos||{});
+    const ph=photos.after||photos.before;
+    if(ph&&ph.path&&!ph.data){tot++;jobs.push({photos,key:photos.after?'after':'before',ph})}
+    return Object.assign({},r,{photos});
+  });
+  await mapLimit(jobs,4,async j=>{
+    const url=await photoDataURL(j.ph);
+    if(url){j.photos[j.key]=Object.assign({},j.ph,{data:url});got++}
+  },onProgress);
+  prepPoolPhotos.lastGot=got;prepPoolPhotos.lastTot=tot;
+  return out;
+}
 async function photoDataURL(ph){
   if(typeof ph==='string')return ph.startsWith('data:')?ph:null;
   if(ph&&ph.path&&sb){
@@ -2687,12 +2729,20 @@ $('#dlPdf').addEventListener('click',async()=>{
       const meta=REKAP_META[state.rekapJenis],kat=rekapKatSel(state.rekapJenis),
         list=rekapKatList(state.rekapJenis);
       if(!list.length)throw new Error('Tidak ada '+meta.label+' kategori '+kat.label+' pada '+monthName(state.month)+'.');
+      let pdfList=list;
+      if(state.rekapJenis==='pool'){
+        setProgress('Mengunduh foto Pool dari cloud…',20);
+        pdfList=await prepPoolPhotos(list,(n,t)=>setProgress('Mengunduh foto Pool '+n+'/'+t+'…',20+n/Math.max(1,t)*40));
+      }
       setProgress('Menyusun PDF '+meta.label+'…',60);
       await new Promise(r=>setTimeout(r,30));
-      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolPdf(list,[rekapPoolSiteSel()?.nama,kat.v!=='semua'?kat.label:''].filter(Boolean).join(' — ')):buildMepPdf(list,kat.v!=='semua'?kat.label:''),
+      saveBlobAdmin(state.rekapJenis==='pool'?buildPoolPdf(pdfList,[rekapPoolSiteSel()?.nama,kat.v!=='semua'?kat.label:''].filter(Boolean).join(' — ')):buildMepPdf(list,kat.v!=='semua'?kat.label:''),
         meta.file+rekapKatFile(state.rekapJenis)+'-'+state.month+'.pdf');
       setProgress(null);
-      toast('PDF '+meta.label+(kat.v!=='semua'?' '+kat.label:'')+' '+monthName(state.month)+' terunduh.');
+      if(state.rekapJenis==='pool'&&prepPoolPhotos.lastTot&&prepPoolPhotos.lastGot<prepPoolPhotos.lastTot)
+        toast('PDF terunduh, tapi baru '+prepPoolPhotos.lastGot+' dari '+prepPoolPhotos.lastTot+' foto Pool yang ada di cloud. Buka halaman Pool sekali di HP teknisi (sudah login) supaya foto lama terunggah, lalu download lagi.');
+      else
+        toast('PDF '+meta.label+(kat.v!=='semua'?' '+kat.label:'')+' '+monthName(state.month)+' terunduh.');
       return;
     }
     const ac=[...monthAC()].sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')||

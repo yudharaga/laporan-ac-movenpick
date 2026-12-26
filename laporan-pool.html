@@ -436,12 +436,16 @@ const tekById=id=>S.master.teknisi.find(t=>t.id===id);
 /* ================= CLOUD — Pool (Firebase + Supabase, proyek sama dgn main app) =================
    Satu login dgn main app (sesi Firebase/Supabase dipakai bersama, origin sama).
    Firestore: koleksi pool_reports. Supabase: pool/pdfs/<id>.pdf + pool/backups/YYYY-MM-DD.json.
-   Foto base64 TIDAK pernah naik: hanya ada di HP & di dalam PDF. Tanpa login, semua tetap lokal. */
+   OJ-POOL-PHOTO-CLOUD-v1: thumbnail foto Pool (maks 640px) naik ke Supabase
+   pool/photos/<id>/<key>.jpg, path-nya tercatat di photos[key].path dokumen cloud.
+   Foto base64 TIDAK naik ke Firestore; foto asli tetap di HP. Tanpa login, semua tetap lokal. */
 const POOL_FIREBASE_CONFIG = { apiKey: "AIzaSyBTX5HcN--v-LKVjTKaukTBYiyE2YnT8ps", authDomain: "laporan-ac-movenpick.firebaseapp.com", projectId: "laporan-ac-movenpick", storageBucket: "laporan-ac-movenpick.firebasestorage.app", messagingSenderId: "949443782856", appId: "1:949443782856:web:a679b1da44184bfadeddfd" };
 const POOL_SUPABASE_CONFIG = { url: "https://hdadjbhwzbycldftniqd.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhkYWRqYmh3emJ5Y2xkZnRuaXFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzc4NjcsImV4cCI6MjExMTkxMzg2N30.7ZOMYG9bwOppdWir0s6uvH7utfWW49hEnCQ0NoYJAMI", bucket: "laporan-ac" };
 const POOL_LAST_BAK_KEY='pool-last-backup';
 const POOL_PDF_QUEUE_KEY='pool-pending-pdfs';
 const POOL_PDF_VER_KEY='pool-pdf-versions';
+const POOL_PHOTO_QUEUE_KEY='pool-pending-photos'; /* OJ-POOL-PHOTO-CLOUD-v1 */
+const POOL_PHOTO_VER_KEY='pool-photo-versions';
 const POOL={configured:false,user:null,db:null,auth:null,sb:null,sbUser:null,lastSync:0,syncing:false,pending:new Set(),backupBusy:false,pdfState:'unknown',lastPdfAt:0};
 const poolCloudConfigured=()=>!Object.values(POOL_FIREBASE_CONFIG).some(v=>!v||/^__.*__$/.test(String(v)));
 const poolCloudReady=()=>POOL.configured&&!!POOL.user;
@@ -459,8 +463,8 @@ function poolInitCloud(){
     POOL.configured=true;
     poolCloudSetStatus('☁ Menghubungkan…');
     if(POOL.sb){
-      POOL.sb.auth.getSession().then(({data})=>{POOL.sbUser=(data&&data.session&&data.session.user)||null;if(POOL.sbUser&&POOL.user){poolMaybeDailyBackup();poolRetryPendingPdfs()}}).catch(()=>{});
-      POOL.sb.auth.onAuthStateChange((_ev,session)=>{POOL.sbUser=(session&&session.user)||null;if(POOL.sbUser&&POOL.user){poolMaybeDailyBackup();poolRetryPendingPdfs()}});
+      POOL.sb.auth.getSession().then(({data})=>{POOL.sbUser=(data&&data.session&&data.session.user)||null;if(POOL.sbUser&&POOL.user){poolMaybeDailyBackup();poolRetryPendingPdfs();poolBackfillPhotos()}}).catch(()=>{});
+      POOL.sb.auth.onAuthStateChange((_ev,session)=>{POOL.sbUser=(session&&session.user)||null;if(POOL.sbUser&&POOL.user){poolMaybeDailyBackup();poolRetryPendingPdfs();poolBackfillPhotos()}});
     }
     POOL.auth.onAuthStateChanged(async u=>{
       POOL.user=u||null;
@@ -477,7 +481,7 @@ function poolCloudDoc(r){
 }
 function poolMergePhotos(cr,local){
   const m=JSON.parse(JSON.stringify(cr));
-  if(local&&local.photos){m.photos=m.photos||{};Object.keys(local.photos).forEach(k=>{const lp=local.photos[k];if(lp&&lp.data)m.photos[k]=lp})}
+  if(local&&local.photos){m.photos=m.photos||{};Object.keys(local.photos).forEach(k=>{const lp=local.photos[k];if(lp&&lp.data)m.photos[k]=Object.assign({},m.photos[k]||{},lp,{path:lp.path||(m.photos[k]&&m.photos[k].path)||undefined})})}
   return m;
 }
 async function poolCloudSyncReportOrig(r){
@@ -488,6 +492,7 @@ async function poolCloudSyncReportOrig(r){
   POOL.syncing=true;
   try{
     await POOL.db.collection('pool_reports').doc(r.id).set(poolCloudDoc(r));
+    try{await poolUploadReportPhotos(r)}catch(e){poolQueuePhotos(r.id)}
     POOL.lastSync=Date.now();
     poolCloudSetStatus('☁ Tersinkron ✓ '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
     poolUploadReportPdf(r);
@@ -537,13 +542,15 @@ async function poolCloudSyncFrom(){
     poolCloudSetStatus('☁ Tersinkron ✓ '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
     if(added||upd||del||pushed)toast('Cloud: '+added+' baru, '+upd+' diperbarui, '+pushed+' diunggah'+(del?', '+del+' dihapus':'')+'.');
     poolRetryPendingPdfs();
+    poolBackfillPhotos(); /* OJ-POOL-PHOTO-CLOUD-v1: foto lama di HP ini ikut naik */
   }catch(e){poolCloudSetStatus('☁ Tersimpan di HP • menunggu koneksi')}
 }
 async function poolCloudMarkDeleted(id){
   if(!poolCloudReady())return;
   try{await POOL.db.collection('pool_reports').doc(id).set({deleted:Date.now(),updatedAt:Date.now()},{merge:true})}catch(e){}
-  try{if(poolSbReady())await POOL.sb.storage.from(POOL_SUPABASE_CONFIG.bucket).remove(['pool/pdfs/'+id+'.pdf'])}catch(e){}
-  poolUnqueuePdf(id);
+  try{if(poolSbReady())await POOL.sb.storage.from(POOL_SUPABASE_CONFIG.bucket).remove(['pool/pdfs/'+id+'.pdf',...PHOTOS.map(p=>poolPhotoPath(id,p.k))])}catch(e){}
+  poolUnqueuePdf(id);poolUnqueuePhotos(id);
+  try{const v=poolPhotoVerLoad();delete v[id];poolPhotoVerSave(v)}catch(e){}
 }
 const POOL_PDF_FLIGHT=new Map();
 function poolPdfQueueLoad(){try{return JSON.parse(localStorage.getItem(POOL_PDF_QUEUE_KEY)||'[]')}catch(e){return[]}}
@@ -579,6 +586,84 @@ async function poolRetryPendingPdfs(){
     try{const r=await DB.get(id);if(r)await poolUploadReportPdf(r);else poolUnqueuePdf(id)}catch(e){}
   }
 }
+/* ===== OJ-POOL-PHOTO-CLOUD-v1: thumbnail foto Pool ke Supabase =====
+   Path pool/photos/<id>/<key>.jpg; path tercatat di photos[key].path dokumen
+   cloud (base64 tetap tidak naik). Tanda tangan isi foto disimpan lokal agar
+   foto yang sama tidak diunggah ulang; foto diganti -> upsert path sama.
+   Gagal/offline -> antre di localStorage, dicoba lagi saat sesi siap/online. */
+const POOL_PHOTO_FLIGHT=new Map();
+const poolPhotoPath=(id,key)=>'pool/photos/'+id+'/'+key+'.jpg';
+function poolPhotoQueueLoad(){try{return JSON.parse(localStorage.getItem(POOL_PHOTO_QUEUE_KEY)||'[]')}catch(e){return[]}}
+function poolPhotoQueueSave(a){try{localStorage.setItem(POOL_PHOTO_QUEUE_KEY,JSON.stringify(a))}catch(e){}}
+function poolQueuePhotos(id){const q=poolPhotoQueueLoad();if(!q.includes(id)){q.push(id);poolPhotoQueueSave(q)}}
+function poolUnqueuePhotos(id){poolPhotoQueueSave(poolPhotoQueueLoad().filter(x=>x!==id))}
+function poolPhotoVerLoad(){try{return JSON.parse(localStorage.getItem(POOL_PHOTO_VER_KEY)||'{}')}catch(e){return{}}}
+function poolPhotoVerSave(m){try{localStorage.setItem(POOL_PHOTO_VER_KEY,JSON.stringify(m))}catch(e){}}
+function poolPhotoSig(data){let h=5381;const s=String(data||'');for(let i=0;i<s.length;i+=7)h=((h<<5)+h+s.charCodeAt(i))>>>0;return s.length+':'+h.toString(36)}
+async function poolThumbBlob(data){
+  const img=await loadImg(data);
+  const k=Math.min(1,640/Math.max(img.naturalWidth||1,img.naturalHeight||1));
+  const w=Math.max(1,Math.round((img.naturalWidth||1)*k)),h=Math.max(1,Math.round((img.naturalHeight||1)*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+  return await new Promise(res=>{if(c.toBlob)c.toBlob(b=>res(b),'image/jpeg',0.6);else res(null)});
+}
+async function poolUploadReportPhotos(r){
+  if(!r||!r.id)return false;
+  if(POOL_PHOTO_FLIGHT.has(r.id))return POOL_PHOTO_FLIGHT.get(r.id);
+  const p=(async()=>{
+    const entries=Object.entries(r.photos||{}).filter(([,ph])=>ph&&ph.data&&/^data:/.test(ph.data));
+    if(!entries.length){poolUnqueuePhotos(r.id);return true}
+    if(!poolSbReady()){poolQueuePhotos(r.id);return false}
+    const vers=poolPhotoVerLoad();vers[r.id]=vers[r.id]||{};
+    let allOk=true,changed=false;
+    for(const [key,ph] of entries){
+      const path=poolPhotoPath(r.id,key),sig=poolPhotoSig(ph.data);
+      if(ph.path===path&&vers[r.id][key]===sig)continue; /* sudah naik, foto sama */
+      try{
+        const blob=await poolThumbBlob(ph.data);
+        if(!blob)throw new Error('thumbnail gagal');
+        const {error}=await POOL.sb.storage.from(POOL_SUPABASE_CONFIG.bucket)
+          .upload(path,blob,{contentType:'image/jpeg',upsert:true});
+        if(error)throw error;
+        ph.path=path;vers[r.id][key]=sig;changed=true;
+        if(poolCloudReady()){
+          try{await POOL.db.collection('pool_reports').doc(r.id)
+            .update({['photos.'+key+'.path']:path})}catch(e){}
+        }
+      }catch(e){allOk=false}
+    }
+    poolPhotoVerSave(vers);
+    if(changed){try{await DB.put(r)}catch(e){}}
+    if(allOk)poolUnqueuePhotos(r.id);else poolQueuePhotos(r.id);
+    return allOk;
+  })();
+  POOL_PHOTO_FLIGHT.set(r.id,p);
+  try{return await p}finally{POOL_PHOTO_FLIGHT.delete(r.id)}
+}
+async function poolRetryPendingPhotos(){
+  if(!poolSbReady())return;
+  for(const id of poolPhotoQueueLoad().slice()){
+    try{const r=await DB.get(id);if(r)await poolUploadReportPhotos(r);else poolUnqueuePhotos(id)}catch(e){}
+  }
+}
+let poolBackfillBusy=false;
+async function poolBackfillPhotos(){
+  if(poolBackfillBusy||!poolSbReady()||!poolCloudReady())return;
+  poolBackfillBusy=true;
+  try{
+    await poolRetryPendingPhotos();
+    const vers=poolPhotoVerLoad();
+    for(const r of (await DB.all())){
+      const need=Object.entries(r.photos||{}).some(([key,ph])=>ph&&ph.data&&/^data:/.test(ph.data)
+        &&!(ph.path===poolPhotoPath(r.id,key)&&(vers[r.id]||{})[key]===poolPhotoSig(ph.data)));
+      if(need)await poolUploadReportPhotos(r);
+    }
+  }catch(e){}
+  finally{poolBackfillBusy=false}
+}
+window.__OJ_POOL_PHOTOS={upload:poolUploadReportPhotos,backfill:poolBackfillPhotos,retry:poolRetryPendingPhotos,path:poolPhotoPath,sync:poolCloudSyncReportOrig,markDeleted:poolCloudMarkDeleted,setSbUser:u=>{POOL.sbUser=u}};
+window.addEventListener('online',function(){poolRetryPendingPhotos()});
 async function poolDoDailyBackup(force){
   if(!poolCloudReady()||POOL.backupBusy)return false;
   const t=todayStr();
